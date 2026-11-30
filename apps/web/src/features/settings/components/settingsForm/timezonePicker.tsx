@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { bindStyles } from "../../../../shared/utils/classNames";
+import {
+  canonicalTimezone,
+  timezoneSearchText,
+} from "../../../../shared/utils/timezone";
 import styles from "./timezonePicker.module.css";
 const cx = bindStyles(styles);
 const commonZones = [
@@ -28,13 +32,23 @@ export function TimezonePicker({
   const [device, setDevice] = useState("");
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    setDevice(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    setDevice(
+      canonicalTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone),
+    );
     if (typeof Intl.supportedValuesOf === "function") {
       setZones(Intl.supportedValuesOf("timeZone"));
     }
   }, []);
-  const options = [...new Set([...zones, ...commonZones, value, device])]
-    .filter((zone) => zone && normalize(zone).includes(normalize(search ?? "")))
+  const options = [
+    ...new Set(
+      [...zones, ...commonZones, value, device].map(canonicalTimezone),
+    ),
+  ]
+    .filter(
+      (zone) =>
+        zone &&
+        normalize(timezoneSearchText(zone)).includes(normalize(search ?? "")),
+    )
     .sort();
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
@@ -45,7 +59,7 @@ export function TimezonePicker({
     setActive(-1);
   };
   const choose = (zone: string) => {
-    onChange(zone);
+    onChange(canonicalTimezone(zone));
     close();
   };
   return (
@@ -65,7 +79,7 @@ export function TimezonePicker({
           }
           autoComplete="off"
           className={cx("", true)}
-          value={search ?? value}
+          value={search ?? canonicalTimezone(value)}
           onFocus={() => {
             setOpen(true);
             setActive(-1);
@@ -119,7 +133,7 @@ export function TimezonePicker({
                   key={zone}
                   id={`${id}-option-${index}`}
                   role="option"
-                  aria-selected={zone === value}
+                  aria-selected={zone === canonicalTimezone(value)}
                   className={cx(index === active ? "active" : "option")}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => choose(zone)}

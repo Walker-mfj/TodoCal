@@ -15,3 +15,9 @@ func ReadSettings(ctx context.Context, db DBTX, userID string, out *models.Setti
 func UpdateSettings(ctx context.Context, db DBTX, userID string, zone string, appearance string, focusMinutes int, shortBreakMinutes int, longBreakMinutes int, sound bool, timerSound string, soundVolume int) (pgconn.CommandTag, error) {
 	return db.Exec(ctx, `UPDATE settings SET timezone=$2,appearance=$3,focus_minutes=$4,short_break_minutes=$5,long_break_minutes=$6,sound=$7,timer_sound=$8,sound_volume=$9,revision=revision+1 WHERE user_id=$1`, userID, zone, appearance, focusMinutes, shortBreakMinutes, longBreakMinutes, sound, timerSound, soundVolume)
 }
+
+// TimezoneSupported checks the database's own tzdata without evaluating an
+// unsupported AT TIME ZONE expression (which would abort the transaction).
+func TimezoneSupported(ctx context.Context, db DBTX, zone string, supported *bool) error {
+	return db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=$1)`, zone).Scan(supported)
+}

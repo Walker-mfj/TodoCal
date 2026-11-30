@@ -1,4 +1,5 @@
 "use client";
+import { canonicalTimezone } from "../../../../shared/utils/timezone";
 import { bindStyles } from "../../../../shared/utils/classNames";
 const cx = bindStyles();
 
@@ -229,7 +230,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           email,
           password,
           ...(register
-            ? { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+            ? {
+                timezone: canonicalTimezone(
+                  Intl.DateTimeFormat().resolvedOptions().timeZone,
+                ),
+              }
             : {}),
         },
       }),

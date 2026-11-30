@@ -119,3 +119,41 @@ provider verification has passed. When enabling or changing telemetry:
 Browser instrumentation and tail sampling remain optional future work, not missing
 parts of the delivered server-side implementation. Do not mark live acceptance
 complete based solely on repository tests.
+
+## Timezone alias compatibility
+
+Browser ICU, Go's embedded tzdata and PostgreSQL's tzdata can expose different
+names. On 2026-11-30 production PostgreSQL rejected `Asia/Saigon`, although Go
+accepted it. Settlement runs before domain views/commands, so this caused 500s
+across screens as well as scheduler query failures; readiness remained healthy.
+
+The picker and API now use the same pinned IANA alias map. The picker searches
+both old and canonical names and emits the canonical name. On registration and before persisting
+settings changes, the API normalizes the name, validates it with Go and checks
+`pg_catalog.pg_timezone_names`; an unsupported name is a validation error, while
+a database lookup failure remains an internal error. Normalization happens
+before comparing old/new settings. A client-side check alone is insufficient
+because older tabs and direct API clients can submit aliases.
+
+The public-domain link snapshot is in `scripts/data/timezoneLinks.txt` (tzdb
+2026c-rearguard). To update it, extract the `L target alias` rows from the chosen
+IANA `tzdata.zi`, record the release/source, run
+`python3 scripts/generateTimezoneAliases.py`, and run the timezone tests.
+CI runs `python3 scripts/generateTimezoneAliases.py --check` to prevent frontend
+and backend maps drifting. UTC remains UTC. This map resolves IANA links, not
+arbitrary zones sharing today's offset. PostgreSQL validation is still required
+because deployed tzdata may lag behind this snapshot.
+
+This release prevents new unsupported settings; it does not rewrite snapshots,
+audit history or existing timezone values. Already affected accounts must be
+repaired before rollout acceptance: check settings and recurrence_series, plus
+daily_snapshots.timezone, task_events.timezone and the timezone field in
+daily_plan_entries.task_state. Restore missing alias support in the PostgreSQL
+runtime or perform a reviewed, targeted alias repair. Do not change task
+instants or rebuild finalized snapshots to fix a name alias. Merely changing
+settings can leave historical/recurrence queries broken. An ordinary Settings
+save may itself fail because settlement uses the previously stored zone first.
+
+After recovery, check authenticated Calendar/Tasks/Reports and scheduler logs;
+`/api/readyz` alone does not exercise timezone conversions. No database schema
+migration is needed for this preventative fix.

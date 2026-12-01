@@ -3,14 +3,14 @@ import { sessionStore } from "../utils/sessionStorage";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage, type RequestOptions } from "../api/apiClient";
 import type { Execute } from "../api/apiClient";
-type Command = {
+type Command<T> = {
   path: string;
   options: RequestOptions;
-  onSuccess?: () => void;
+  onSuccess?: (response: T) => void;
 };
 // Persist uncertain commands separately from form values; retries reuse exact bytes/key.
-export function useCommand(execute: Execute, storageKey?: string) {
-  const pending = useRef<Command | null>(null),
+export function useCommand<T = unknown>(execute: Execute, storageKey?: string) {
+  const pending = useRef<Command<T> | null>(null),
     mounted = useRef(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -39,7 +39,7 @@ export function useCommand(execute: Execute, storageKey?: string) {
     path: string,
     method: string,
     body: unknown,
-    onSuccess?: () => void,
+    onSuccess?: (response: T) => void,
   ) {
     if (busy) return;
     setBusy(true);
@@ -57,11 +57,11 @@ export function useCommand(execute: Execute, storageKey?: string) {
         JSON.stringify({ path: command.path, options: command.options }),
       );
     try {
-      await execute(command.path, command.options);
+      const response = await execute<T>(command.path, command.options);
       if (!mounted.current) return;
       clearPending();
       setUncertain(false);
-      (command.onSuccess || onSuccess)?.();
+      (command.onSuccess || onSuccess)?.(response);
     } catch (e) {
       if (!mounted.current) return;
       setError(errorMessage(e));

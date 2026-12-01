@@ -168,7 +168,7 @@ function SettingsEditor({
       );
     }
   };
-  const command = useCommand(
+  const command = useCommand<typeof combined>(
     execute,
     `focus:command:${owner}:workspace-settings`,
   );
@@ -235,14 +235,8 @@ function SettingsEditor({
                 expectedRevision: notificationRevision,
               },
             },
-            () => {
-              setCombined((old) => ({
-                settings: { ...old.settings, revision: revision + 1 },
-                notifications: {
-                  ...old.notifications,
-                  revision: notificationRevision + 1,
-                },
-              }));
+            (saved) => {
+              setCombined(saved);
               setNotice("Changes saved.");
               void refresh();
               void reload();

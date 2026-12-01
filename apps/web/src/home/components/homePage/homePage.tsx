@@ -51,6 +51,7 @@ import { DayDetailPanel } from "../dayDetailPanel/dayDetailPanel";
 import { CalendarWorkspace } from "../calendarWorkspace/calendarWorkspace";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { useTaskFilters } from "../../hooks/useTaskFilters";
+import { TimezoneGate } from "./timezoneGate";
 type Panel =
   | { type: "new"; seed?: Partial<Draft> }
   | {
@@ -66,7 +67,9 @@ export default function HomePage() {
   if (loading || !session) return <AuthScreen />;
   return (
     <ToastProvider key={session.user.id}>
-      <AccountWorkspace />
+      <TimezoneGate>
+        <AccountWorkspace />
+      </TimezoneGate>
     </ToastProvider>
   );
 }

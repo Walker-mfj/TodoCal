@@ -30,6 +30,10 @@ export const test = base.extend<{
         .getByRole("button", { name: "Create account", exact: true })
         .click();
       await expect(page.locator(".fc")).toBeVisible();
+      await expect(page.locator(".calendar-wrap")).not.toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
     });
     await provide(page);
   },

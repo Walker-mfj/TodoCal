@@ -33,3 +33,7 @@ COMPOSE_PROJECT_NAME=todocal-refactor POSTGRES_HOST_PORT=55439 make test-e2e
 ```
 
 The default database port remains 55432. Browser suites still share local web/API ports 3002/18080; run them sequentially. These commands never need a production database URL.
+
+## Frontend UI checks
+
+The mandatory UI001–UI005 rules are defined in [apps/web/AGENTS.md](../../apps/web/AGENTS.md#todocal-ui-rules). `npm run lint` runs `check:ui` and its regression fixtures. Automated checks cover direct color literals, loading JSX, route fallbacks and static SVG/image literals; review indirect expressions, action ownership and asset placement manually.

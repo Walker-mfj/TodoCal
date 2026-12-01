@@ -7,3 +7,17 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## TodoCal UI rules
+
+Mandatory for all frontend changes.
+
+- **UI001 — Colors:** Define fixed UI colors only in `src/shared/styles/tokens.css` or `src/shared/constants/colorValues.ts` (when CSS variables cannot be used). Reuse semantic tokens, light/dark overrides, currentColor or derived colors. No fixed color literals or duplicate palettes elsewhere. Allow validated user/API colors, test/generated data, intrinsic branding/illustration colors, mask stencil paint and forced-colors system colors. Document other narrow exceptions; preserve API color contracts.
+- **UI002 — Skeleton:** Use shared `Skeleton` for initial content, lazy imports, Suspense and missing inline values. No visible text-only placeholders or local skeletons. Keep layout stable, retain cached content during refetch, and distinguish empty/error/offline states.
+- **UI003 — LoadingIndicator:** Use the shared spinner only for the initiating in-flight action, pending toast or focus settlement. Track action identity; stop on settlement, failure or uncertain/offline states awaiting retry. Preserve labels, timer digits, disabled and retry behavior. No local spinners.
+- **UI004 — LoadingPage:** Use shared `LoadingPage` (composing LoadingIndicator) for genuine page/bootstrap loading, including session restoration. Keep existing workspace content during local loading/refetch/mutations; no unnecessary route fallbacks or global overlays. Never flash another account's content.
+- **UI005 — Assets:** Prefer Lucide; keep custom static SVG/images in `assets/` (brand/icons/illustrations). No authored image data URIs, Base64 or static inline SVG. Inline SVG is allowed for state-driven internal geometry/progress/interaction, not just size, color or CSS rotation. Use currentColor or token-colored masks for themed icons; external SVGs do not inherit page colors. Reserve `public/` for required stable root-relative URLs; keep Next.js metadata conventions. No duplicate assets or private data in public. See [asset inventory](assets/README.md) for documented paths and exceptions.
+
+Loading UI must preserve geometry and keyboard behavior, respect reduced motion, expose appropriate aria-busy and accessible status, and hide decorative indicators from assistive technology.
+
+Run format, lint (including UI001–UI005), architecture, typecheck and tests per [quality checks](../../docs/architecture/qualityChecks.md). Review indirect/computed cases and asset ownership manually; automated checks are not exhaustive.

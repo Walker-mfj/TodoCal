@@ -96,9 +96,11 @@ func (s *Auth) Register(ctx context.Context, in Credentials, ip string) (Session
 	if in.Timezone == "" {
 		in.Timezone = "UTC"
 	}
-	if _, e := time.LoadLocation(in.Timezone); e != nil {
-		return SessionResult{}, &Fault{Code: "validation", Message: "Choose a valid time zone"}
+	zone, err := validatedTimezone(ctx, s.Pool, in.Timezone)
+	if err != nil {
+		return SessionResult{}, err
 	}
+	in.Timezone = zone
 	hash := hashPassword(in.Password)
 	tx, e := s.Pool.Begin(ctx)
 	if e != nil {

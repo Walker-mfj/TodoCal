@@ -27,6 +27,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+      - name: Verify shared timezone alias maps
+        run: node ../../scripts/generateTimezoneAliases.mjs --check
+      - name: Test timezone alias generation
+        run: node --test ../../scripts/generateTimezoneAliases.test.mjs
       - name: Verify E2E runner lifecycle
         run: python3 ../../scripts/testE2eRunner.py
       - run: npm ci

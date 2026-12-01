@@ -1,6 +1,10 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export async function selectCalendarSlot(page: Page, time: string) {
+  // The grid mounts before its initial data arrives; selection is disabled then.
+  const calendar = page.locator(".calendar-wrap");
+  await expect(calendar).toBeVisible();
+  await expect(calendar).not.toHaveAttribute("aria-busy", "true");
   const row = page.locator(`.fc-timegrid-slot[data-time="${time}:00"]`).last();
   await row.scrollIntoViewIfNeeded();
   const column = (await page

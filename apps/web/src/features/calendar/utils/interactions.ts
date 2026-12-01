@@ -1,4 +1,5 @@
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../shared/utils/timezone";
 import type { Task } from "../../../shared/api/domainTypes";
 import { localScheduleEndpoint } from "../../../shared/utils/taskSchedule";
 
@@ -60,7 +61,9 @@ export function scheduleFromDrop(
   const fromTime = fromWall.toFormat("HH:mm");
   const endpoint = (day: string, clock: string, previous?: string | null) => {
     if (kind === "resize" && previous) {
-      const saved = DateTime.fromISO(previous).setZone(zone);
+      const saved = DateTime.fromISO(previous).setZone(
+        browserCompatibleTimezone(zone),
+      );
       if (saved.toISODate() === day && saved.toFormat("HH:mm") === clock)
         return saved;
     }

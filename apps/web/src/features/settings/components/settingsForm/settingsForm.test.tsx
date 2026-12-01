@@ -37,10 +37,44 @@ const settings = {
   soundVolume: 75,
   revision: 4,
 };
+it("replaces the persisted draft with the server response", async () => {
+  const saved = {
+    settings: { ...settings, timezone: "Asia/Ho_Chi_Minh", revision: 9 },
+    notifications: { ...notifications.preferences, revision: 7 },
+  };
+  const execute = vi.fn().mockResolvedValue(saved);
+  render(
+    <SettingsForm
+      owner="canonical-response"
+      settings={{ ...settings, timezone: "Asia/Saigon" }}
+      read={read}
+      execute={execute}
+      refresh={vi.fn()}
+      disabled={false}
+    />,
+  );
+  const input = await screen.findByRole("combobox", { name: "Timezone" });
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(input).toHaveValue("Asia/Ho_Chi_Minh"));
+  expect(execute.mock.calls[0][1].body.settings.timezone).toBe("Asia/Saigon");
+  await waitFor(() =>
+    expect(
+      JSON.parse(
+        sessionStorage.getItem(
+          "focus:form:canonical-response:workspace-settings",
+        )!,
+      ),
+    ).toEqual(saved),
+  );
+});
 it("persists Light/Dark with the account revision", async () => {
-  const save = vi
-    .fn()
-    .mockResolvedValue({ ...settings, appearance: "dark", revision: 5 });
+  const save = vi.fn().mockResolvedValue({
+    settings: { ...settings, appearance: "dark", revision: 5 },
+    notifications: { ...notifications.preferences, revision: 3 },
+  });
   const refresh = vi.fn();
   render(
     <SettingsForm
@@ -75,7 +109,10 @@ it("recovers a conflict without silently replacing the draft", async () => {
   const save = vi
     .fn()
     .mockRejectedValueOnce(new ApiError(409, "Changed elsewhere"))
-    .mockResolvedValue({});
+    .mockResolvedValue({
+      settings: { ...settings, revision: 5 },
+      notifications: { ...notifications.preferences, revision: 3 },
+    });
   const view = render(
     <SettingsForm
       read={read}
@@ -125,7 +162,10 @@ it("restores settings draft and exact uncertain command for the original account
   const save = vi
     .fn()
     .mockRejectedValueOnce(new ApiError(401, "Expired"))
-    .mockResolvedValue({});
+    .mockResolvedValue({
+      settings: { ...settings, revision: 5 },
+      notifications: { ...notifications.preferences, revision: 3 },
+    });
   const view = render(
     <SettingsForm
       read={read}
@@ -214,7 +254,10 @@ it.each([
 );
 
 it("saves the selected completion sound and disables selection when muted", async () => {
-  const save = vi.fn().mockResolvedValue({});
+  const save = vi.fn().mockResolvedValue({
+    settings: { ...settings, revision: 5 },
+    notifications: { ...notifications.preferences, revision: 3 },
+  });
   render(
     <SettingsForm
       read={read}
@@ -286,7 +329,10 @@ it("offers all eight cues and reports unavailable preview without saving", async
 });
 
 it("saves settings and notification drafts together in one command", async () => {
-  const execute = vi.fn().mockResolvedValue({});
+  const execute = vi.fn().mockResolvedValue({
+    settings: { ...settings, revision: 5 },
+    notifications: { ...notifications.preferences, revision: 3 },
+  });
   render(
     <SettingsForm
       owner="atomic"

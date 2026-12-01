@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { bindStyles } from "../../../../shared/utils/classNames";
+import { timezoneSearchText } from "../../../../shared/utils/timezone";
 import styles from "./timezonePicker.module.css";
 const cx = bindStyles(styles);
 const commonZones = [
@@ -34,7 +35,11 @@ export function TimezonePicker({
     }
   }, []);
   const options = [...new Set([...zones, ...commonZones, value, device])]
-    .filter((zone) => zone && normalize(zone).includes(normalize(search ?? "")))
+    .filter(
+      (zone) =>
+        zone &&
+        normalize(timezoneSearchText(zone)).includes(normalize(search ?? "")),
+    )
     .sort();
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView?.({ block: "nearest" });

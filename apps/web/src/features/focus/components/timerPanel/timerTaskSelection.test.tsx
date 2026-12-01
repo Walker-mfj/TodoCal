@@ -25,7 +25,12 @@ it("selects a task without a Pomodoro goal and uses its custom duration", async 
         } as any
       }
       settings={
-        { focusMinutes: 25, shortBreakMinutes: 5, longBreakMinutes: 15 } as any
+        {
+          timezone: "UTC",
+          focusMinutes: 25,
+          shortBreakMinutes: 5,
+          longBreakMinutes: 15,
+        } as any
       }
       focus={
         {

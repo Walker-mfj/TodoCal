@@ -12,6 +12,20 @@ The Go backend lives in `apps/api/internal`: HTTP controllers call services, ser
 
 Custom file and folder names use camelCase; CSS classes use kebab-case. Framework-required names and existing migration names remain unchanged. See the [folder structure guide](docs/architecture/folderStructure.md) for the current layout, module ownership, dependency boundaries, and placement rules. See the [technology stack guide](docs/architecture/techStack.md) for library usage rules and format/lint/typecheck coverage. See [local and CI quality checks](docs/architecture/qualityChecks.md) for the implemented commands, and [production architecture](docs/architecture/productionArchitecture.md) for topology and end-to-end flows.
 
+## Implementation languages
+
+| Area | Language/runtime |
+| --- | --- |
+| Frontend | TypeScript |
+| Backend | Go |
+| Code generation and lint tooling | Node.js, using `.mjs` scripts |
+| Infrastructure and deployment | Python or Shell where appropriate |
+
+Use the existing stack when it meets the requirement; do not add another
+language or runtime for that work. Existing Python infrastructure/deployment
+tools remain supported. Generated files must have a reproducible generator and
+a CI drift check; do not edit generated outputs by hand.
+
 ## Current implementation
 
 The backend provides account registration, login/logout, password changes, task CRUD and completion, group CRUD, account settings, filtering, pagination, and database migrations. Owned writes use account transactions, idempotency keys, and revision checks. Daily/every-N-days/weekly recurrence, calendar ranges, finalized daily plans, and request-driven historical planning catch-up are also implemented. The TodoCal workspace now connects to these APIs: authentication, task/group/settings forms, Day/Week/Month calendar, repeating tasks, account themes, and week/month grids of authoritative daily progress with drilldown. Calendar drag/drop, edge resizing, external task scheduling, and server-authoritative 10-second Undo are implemented. Optional account-wide Pomodoro is implemented with task-linked/free focus, pause/resume/early end, manual breaks, capped server time, and persistent cross-device state. Server-backed weekly/monthly analytics now include weighted plan completion, distinct completed tasks, focus time, Pomodoros, completed-plan days, matched prior-period comparisons, and daily drilldown. Final acceptance evidence and known limits are documented in [acceptance scenarios](docs/features/15-acceptance-scenarios.md). The visual prototype remains separate.

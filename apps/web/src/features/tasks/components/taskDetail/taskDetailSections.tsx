@@ -1,6 +1,7 @@
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskDetailSections.module.css";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
@@ -21,7 +22,7 @@ export function TaskRecurrenceDetails({
   series: QueryView<components["schemas"]["RecurrenceSeries"]>;
   zone: string;
   stopped: boolean;
-  stopDate: string;
+  stopDate?: string;
 }) {
   return (
     <section className={cx("series-summary")}>
@@ -68,10 +69,10 @@ export function TaskRecurrenceDetails({
               Each occurrence has its own focus goal and sessions. When editing,
               choose this occurrence or current and future occurrences.
             </small>
-            {(series.data.stoppedAfter || stopped) && (
+            {(series.data.stoppedAfter || (stopped && stopDate)) && (
               <p>
                 Recurrence stopped after{" "}
-                {dateLabel(series.data.stoppedAfter || stopDate)}.
+                {dateLabel(series.data.stoppedAfter || stopDate!)}.
               </p>
             )}
           </>
@@ -88,7 +89,9 @@ export function TaskFocusHistory({
   zone: string;
 }) {
   const timestamp = (value: string) =>
-    DateTime.fromISO(value).setZone(zone).toFormat("MMM d, yyyy HH:mm");
+    DateTime.fromISO(value)
+      .setZone(browserCompatibleTimezone(zone))
+      .toFormat("MMM d, yyyy HH:mm");
   return (
     <section className={cx("series-summary")}>
       <h3>Focus sessions</h3>

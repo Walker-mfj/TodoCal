@@ -38,11 +38,9 @@ func EditSettingsCommand(ctx context.Context, tx pgx.Tx, p Principal, zone strin
 	if e != nil {
 		return nil, 0, e
 	}
-	if in.Timezone == "" || in.Timezone == "Local" {
-		return nil, 0, Invalid("Choose an explicit IANA time zone")
-	}
-	if _, e = time.LoadLocation(in.Timezone); e != nil {
-		return nil, 0, Invalid("Choose a valid time zone")
+	in.Timezone, e = validatedTimezone(ctx, tx, in.Timezone)
+	if e != nil {
+		return nil, 0, e
 	}
 	if in.Appearance != "light" && in.Appearance != "dark" {
 		return nil, 0, Invalid("Choose light or dark appearance")

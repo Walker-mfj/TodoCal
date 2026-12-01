@@ -1,4 +1,5 @@
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "./timezone";
 import type { Task } from "../api/domainTypes";
 
 export function localScheduleEndpoint(
@@ -7,7 +8,9 @@ export function localScheduleEndpoint(
   zone: string,
 ) {
   const value = `${date}T${time}`;
-  const local = DateTime.fromISO(value, { zone });
+  const local = DateTime.fromISO(value, {
+    zone: browserCompatibleTimezone(zone),
+  });
   if (!local.isValid || local.toFormat("yyyy-MM-dd'T'HH:mm") !== value)
     return null;
   return local
@@ -17,8 +20,12 @@ export function localScheduleEndpoint(
 
 export function taskSchedule(task: Task, zone?: string) {
   if (zone && task.scheduledStartAt && task.scheduledEndAt) {
-    const start = DateTime.fromISO(task.scheduledStartAt, { zone });
-    const end = DateTime.fromISO(task.scheduledEndAt, { zone });
+    const start = DateTime.fromISO(task.scheduledStartAt, {
+      zone: browserCompatibleTimezone(zone),
+    });
+    const end = DateTime.fromISO(task.scheduledEndAt, {
+      zone: browserCompatibleTimezone(zone),
+    });
     if (start.isValid && end.isValid) {
       return {
         scheduledDate: start.toISODate(),

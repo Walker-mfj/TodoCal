@@ -7,6 +7,7 @@ import styles from "./progress.module.css";
 const cx = bindStyles(styles);
 
 import { DateTime } from "luxon";
+import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import { dateLabel } from "../../../../shared/utils/dateUtils";
 import {
   progressLevel,
@@ -106,30 +107,41 @@ export function DayStrip({
           { length: DateTime.fromISO(days[0].date).weekday - 1 },
           (_, i) => <span key={`blank-${i}`} aria-hidden="true" />,
         )}
-      {days.map((d) => (
-        <button
-          key={d.date}
-          className={cx(
-            `day-progress ${progressLevel(completionRatio(d))}`,
-            true,
-          )}
-          aria-pressed={selectedDate === d.date}
-          onClick={() => onOpen(d.date)}
-          title={dateLabel(d.date)}
-        >
-          <span>{dateLabel(d.date, "EEE d")}</span>
-          <Ring value={d.percentage} ratio={completionRatio(d)} small />
-          <small>
-            {d.date > DateTime.now().setZone(d.timezone).toISODate()!
-              ? "Upcoming"
-              : d.percentage === 100
-                ? "Plan complete"
-                : d.planned
-                  ? `${d.completed}/${d.planned}`
-                  : "No plan"}
-          </small>
-        </button>
-      ))}
+      {days.map((d) => {
+        const zone = d.finalized ? null : supportedBrowserTimezone(d.timezone);
+        const currentDate = zone
+          ? DateTime.now().setZone(zone).toISODate()
+          : null;
+        return (
+          <button
+            key={d.date}
+            className={cx(
+              `day-progress ${progressLevel(completionRatio(d))}`,
+              true,
+            )}
+            aria-pressed={selectedDate === d.date}
+            onClick={() => onOpen(d.date)}
+            title={dateLabel(d.date)}
+          >
+            <span>{dateLabel(d.date, "EEE d")}</span>
+            <Ring value={d.percentage} ratio={completionRatio(d)} small />
+            <small>
+              {currentDate && d.date > currentDate
+                ? "Upcoming"
+                : d.percentage === 100
+                  ? "Plan complete"
+                  : d.planned
+                    ? `${d.completed}/${d.planned}`
+                    : "No plan"}
+            </small>
+            {!d.finalized && !zone && (
+              <small>
+                Update your browser to compare dates in {d.timezone}.
+              </small>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

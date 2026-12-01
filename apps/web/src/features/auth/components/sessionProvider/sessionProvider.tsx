@@ -229,7 +229,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           email,
           password,
           ...(register
-            ? { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+            ? {
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              }
             : {}),
         },
       }),

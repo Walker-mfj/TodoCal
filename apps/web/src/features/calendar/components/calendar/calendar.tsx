@@ -8,6 +8,7 @@ import { CalendarEventContent } from "../eventContent/eventContent";
 import { priorityLabels } from "../../../../shared/constants/priorityLabels";
 import { draftEvent, type CalendarDraft } from "../../utils/draftPreview";
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { useMemo, useEffect, useRef, useCallback, useState } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -71,7 +72,7 @@ export default function Calendar({
   const currentTime = useCallback(
     () =>
       DateTime.now()
-        .setZone(timezoneRef.current)
+        .setZone(browserCompatibleTimezone(timezoneRef.current))
         .toFormat("yyyy-MM-dd'T'HH:mm:ss'Z'"),
     [],
   );

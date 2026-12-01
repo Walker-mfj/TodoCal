@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import type { Task } from "../../../../shared/api/domainTypes";
 const cx = bindStyles();
@@ -21,7 +22,7 @@ export function CompletionTimeForm({
     setCompletedAt(
       task.completedAt
         ? DateTime.fromISO(task.completedAt)
-            .setZone(zone)
+            .setZone(browserCompatibleTimezone(zone))
             .toFormat("yyyy-MM-dd'T'HH:mm")
         : "",
     );
@@ -30,7 +31,9 @@ export function CompletionTimeForm({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        const value = DateTime.fromISO(completedAt, { zone });
+        const value = DateTime.fromISO(completedAt, {
+          zone: browserCompatibleTimezone(zone),
+        });
         if (
           !value.isValid ||
           value.toFormat("yyyy-MM-dd'T'HH:mm") !== completedAt

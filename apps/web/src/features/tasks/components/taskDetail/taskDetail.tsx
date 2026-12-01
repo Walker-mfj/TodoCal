@@ -7,6 +7,7 @@ import { PriorityBadge } from "../../../../shared/components/priorityBadge/prior
 import { Dialog } from "../../../../shared/components/dialog/dialog";
 import { Repeat2 } from "lucide-react";
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { useState } from "react";
 import { SidebarPanel } from "../../../../shared/components/sidebarPanel/sidebarPanel";
 import { useOwnedQuery } from "../../../auth";
@@ -102,7 +103,9 @@ export function TaskDetail({
   const seriesZone = series.data?.timezone ?? zone;
   const stopDate = today(seriesZone);
   const timestamp = (value: string) =>
-    DateTime.fromISO(value).setZone(zone).toFormat("MMM d, yyyy HH:mm");
+    DateTime.fromISO(value)
+      .setZone(browserCompatibleTimezone(zone))
+      .toFormat("MMM d, yyyy HH:mm");
   const remove = () => {
     setDeleteChoice(false);
     void command.run(

@@ -4,6 +4,7 @@ import styles from "./progress.module.css";
 const cx = bindStyles(styles);
 
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { dateLabel } from "../../../../shared/utils/dateUtils";
 import {
   progressLevel,
@@ -110,7 +111,10 @@ export function DayStrip({
           <span>{dateLabel(d.date, "EEE d")}</span>
           <Ring value={d.percentage} ratio={completionRatio(d)} small />
           <small>
-            {d.date > DateTime.now().setZone(d.timezone).toISODate()!
+            {d.date >
+            DateTime.now()
+              .setZone(browserCompatibleTimezone(d.timezone))
+              .toISODate()!
               ? "Upcoming"
               : d.percentage === 100
                 ? "Plan complete"

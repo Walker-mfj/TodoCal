@@ -1,0 +1,18 @@
+# Extracted Link and PACKRATLIST rows, IANA tzdb 2026c, public domain.
+# Source: https://github.com/eggert/tz/blob/2026c/backzone
+Link Africa/Asmara Africa/Asmera
+#PACKRATLIST zone.tab Link Africa/Bamako Africa/Timbuktu
+#PACKRATLIST zone.tab Link America/Atikokan America/Coral_Harbour
+Link	America/Curacao	America/Kralendijk
+Link	America/Curacao	America/Lower_Princes
+Link America/Port_of_Spain America/Marigot
+Link America/Port_of_Spain America/St_Barthelemy
+Link America/St_Thomas America/Virgin
+Link Antarctica/McMurdo Antarctica/South_Pole
+Link Asia/Chongqing Asia/Chungking
+Link Atlantic/Reykjavik Iceland
+Link	Europe/Oslo	Arctic/Longyearbyen
+#PACKRATLIST zone.tab Link Europe/Oslo Atlantic/Jan_Mayen
+Link Pacific/Chuuk Pacific/Truk
+Link Pacific/Chuuk Pacific/Yap
+Link Pacific/Pohnpei Pacific/Ponape

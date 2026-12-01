@@ -48,3 +48,15 @@ func TestRegistrationCanonicalTimezone(t *testing.T) {
 		}
 	}
 }
+
+func TestAppearanceUpdatePreservesCountryTimezone(t *testing.T) {
+	s, pool := testServer(t)
+	c, csrf := register(t, s, "country-zone@example.com")
+	if _, err := pool.Exec(context.Background(), `UPDATE settings SET timezone='Asia/Kuala_Lumpur'`); err != nil {
+		t.Fatal(err)
+	}
+	result := object(t, command(s, "PATCH", "/api/v1/settings", map[string]any{"appearance": "dark", "expectedRevision": 1}, c, csrf, uuid.NewString()), 200)
+	if result["timezone"] != "Asia/Kuala_Lumpur" {
+		t.Fatal(result)
+	}
+}

@@ -6,7 +6,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { canonicalTimezone } from "../../../../shared/utils/timezone";
 import { SettingsForm } from "./settingsForm";
 const notifications = {
   publicKey: "",
@@ -438,16 +437,12 @@ it("searches timezones, selects by keyboard, and uses the device timezone", asyn
   expect(input).toHaveValue("Asia/Ho_Chi_Minh");
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Use device timezone" }));
-  expect(input).toHaveValue(
-    canonicalTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone),
-  );
+  expect(input).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
   fireEvent.focus(input);
   fireEvent.change(input, { target: { value: "not a timezone" } });
   expect(
     within(screen.getByRole("listbox")).queryByRole("option"),
   ).not.toBeInTheDocument();
   fireEvent.keyDown(input, { key: "Escape" });
-  expect(input).toHaveValue(
-    canonicalTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone),
-  );
+  expect(input).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
 });

@@ -1,4 +1,5 @@
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskDetailSections.module.css";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
@@ -74,7 +75,9 @@ export function TaskFocusHistory({
   zone: string;
 }) {
   const timestamp = (value: string) =>
-    DateTime.fromISO(value).setZone(zone).toFormat("MMM d, yyyy HH:mm");
+    DateTime.fromISO(value)
+      .setZone(browserCompatibleTimezone(zone))
+      .toFormat("MMM d, yyyy HH:mm");
   return (
     <section className={cx("series-summary")}>
       <h3>Focus sessions</h3>

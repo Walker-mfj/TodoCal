@@ -19,3 +19,16 @@ func TestCanonicalTimezone(t *testing.T) {
 		}
 	}
 }
+
+func TestCanonicalTimezonePreservesCountryIdentity(t *testing.T) {
+	for _, zone := range []string{"Asia/Kuala_Lumpur", "Europe/Amsterdam", "Europe/Stockholm", "Europe/Copenhagen", "Atlantic/Reykjavik", "Arctic/Longyearbyen"} {
+		if got := CanonicalTimezone(zone); got != zone {
+			t.Errorf("%s changed to %s", zone, got)
+		}
+	}
+	for alias, want := range map[string]string{"Pacific/Truk": "Pacific/Chuuk", "Iceland": "Atlantic/Reykjavik", "Atlantic/Jan_Mayen": "Arctic/Longyearbyen"} {
+		if got := CanonicalTimezone(alias); got != want {
+			t.Errorf("%s: got %s, want %s", alias, got, want)
+		}
+	}
+}

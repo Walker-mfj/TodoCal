@@ -7,20 +7,28 @@ import (
 	"time"
 )
 
-func validatedTimezone(ctx context.Context, db repository.DBTX, zone string) (string, error) {
-	zone = localdate.CanonicalTimezone(zone)
-	if zone == "" || zone == "Local" {
+func validatedTimezone(ctx context.Context, db repository.DBTX, original string) (string, error) {
+	if original == "" || original == "Local" {
 		return "", Invalid("Choose an explicit IANA time zone")
 	}
-	if _, err := time.LoadLocation(zone); err != nil {
-		return "", Invalid("Choose a valid time zone")
+	canonical := localdate.CanonicalTimezone(original)
+	candidates := []string{canonical}
+	if original != canonical {
+		candidates = append(candidates, original)
 	}
-	var supported bool
-	if err := repository.TimezoneSupported(ctx, db, zone, &supported); err != nil {
-		return "", err
+	for _, zone := range candidates {
+		// A renamed canonical name may be newer than either runtime's tzdata.
+		if _, err := time.LoadLocation(zone); err != nil {
+			continue
+		}
+		var supported bool
+		if err := repository.TimezoneSupported(ctx, db, zone, &supported); err != nil {
+			// Operational failures must not be disguised as compatibility failures.
+			return "", err
+		}
+		if supported {
+			return zone, nil
+		}
 	}
-	if !supported {
-		return "", Invalid("Choose a time zone supported by the server")
-	}
-	return zone, nil
+	return "", Invalid("Choose a time zone supported by the server")
 }

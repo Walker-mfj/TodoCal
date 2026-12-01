@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 )
 
-// Generated from the pinned IANA links by scripts/generateTimezoneAliases.py.
+// Generated from the pinned IANA links by scripts/generateTimezoneAliases.mjs.
 //
 //go:embed timezoneAliases.json
 var timezoneAliasJSON []byte

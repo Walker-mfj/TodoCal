@@ -1,4 +1,5 @@
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../shared/utils/timezone";
 import {
   localScheduleEndpoint,
   taskSchedule,
@@ -56,13 +57,17 @@ export function taskPayload(
       previousTask?.scheduledStartAt &&
       previous?.scheduledDate === d.scheduledDate &&
       previous?.startTime === d.startTime
-        ? DateTime.fromISO(previousTask.scheduledStartAt, { zone })
+        ? DateTime.fromISO(previousTask.scheduledStartAt, {
+            zone: browserCompatibleTimezone(zone),
+          })
         : localScheduleEndpoint(d.scheduledDate, d.startTime, zone);
     const end =
       previousTask?.scheduledEndAt &&
       previous?.scheduledEndDate === endDate &&
       previous?.endTime === d.endTime
-        ? DateTime.fromISO(previousTask.scheduledEndAt, { zone })
+        ? DateTime.fromISO(previousTask.scheduledEndAt, {
+            zone: browserCompatibleTimezone(zone),
+          })
         : localScheduleEndpoint(endDate, d.endTime, zone);
     if (!start || !end)
       throw new FieldError(
@@ -99,7 +104,9 @@ export function taskPayload(
   }
   let deadline: string | null = null;
   if (d.deadline) {
-    const local = DateTime.fromISO(d.deadline, { zone });
+    const local = DateTime.fromISO(d.deadline, {
+      zone: browserCompatibleTimezone(zone),
+    });
     if (!local.isValid || local.toFormat("yyyy-MM-dd'T'HH:mm") !== d.deadline)
       throw new FieldError(
         "deadline",
@@ -143,7 +150,7 @@ export function draftFromTask(task: Task, zone: string): Draft {
     endTime: schedule.endTime || "",
     deadline: task.deadline
       ? DateTime.fromISO(task.deadline)
-          .setZone(zone)
+          .setZone(browserCompatibleTimezone(zone))
           .toFormat("yyyy-MM-dd'T'HH:mm")
       : "",
     estimatedPomodoros: task.estimatedPomodoros?.toString() || "",

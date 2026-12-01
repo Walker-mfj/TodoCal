@@ -4,6 +4,7 @@ import styles from "./analyticsSummary.module.css";
 const cx = bindStyles(styles);
 
 import { DateTime } from "luxon";
+import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import type { components } from "../../../../shared/api/apiTypes.generated";
 import {
   completionRatio,
@@ -67,7 +68,7 @@ export function AnalyticsSummary({
         <strong>
           Compared with {dateLabel(c.from)} –{" "}
           {DateTime.fromISO(c.through)
-            .setZone(report.timezone)
+            .setZone(browserCompatibleTimezone(report.timezone))
             .toFormat("MMM d, yyyy HH:mm")}{" "}
           ({report.timezone})
         </strong>
@@ -82,7 +83,7 @@ export function AnalyticsSummary({
         <small>
           Current data through{" "}
           {DateTime.fromISO(report.through)
-            .setZone(report.timezone)
+            .setZone(browserCompatibleTimezone(report.timezone))
             .toFormat("MMM d, yyyy HH:mm")}
           . Future dates are excluded.
         </small>

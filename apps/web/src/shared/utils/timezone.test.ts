@@ -13,3 +13,13 @@ it.each([
 ])("canonicalizes %s to %s", (input, expected) => {
   expect(canonicalTimezone(input)).toBe(expected);
 });
+
+it.each([
+  "Asia/Kuala_Lumpur",
+  "Europe/Amsterdam",
+  "Europe/Stockholm",
+  "Europe/Copenhagen",
+  "Atlantic/Reykjavik",
+])("preserves the country identity of %s", (zone) => {
+  expect(canonicalTimezone(zone)).toBe(zone);
+});

@@ -1,5 +1,6 @@
 import type { EventInput } from "@fullcalendar/core";
 import type { Day, Group, Task } from "../../../shared/api/domainTypes";
+import { supportedBrowserTimezone } from "../../../shared/utils/timezone";
 import { taskSchedule } from "../../../shared/utils/taskSchedule";
 import type { CalendarDraft } from "../types/calendarTypes";
 import { clockChangeSegments } from "./clockChangeSegments";
@@ -55,7 +56,8 @@ export function calendarEvents({
   return Array.from(entries.values()).flatMap(
     ({ task, historical, date, groupColor, zone: eventZone }) => {
       if (task.id === hiddenTaskId || !filter(task)) return [];
-      const schedule = taskSchedule(task, eventZone);
+      const compatibleZone = supportedBrowserTimezone(eventZone);
+      const schedule = taskSchedule(task, compatibleZone ?? undefined);
       const startDate = historical ? date : schedule.scheduledDate || date;
       if (!startDate) return [];
       const start = schedule.startTime
@@ -64,27 +66,29 @@ export function calendarEvents({
       const end = schedule.endTime
         ? `${schedule.scheduledEndDate || startDate}T${schedule.endTime}:00`
         : undefined;
-      return clockChangeSegments(
-        {
-          id: task.id,
-          title: task.title,
-          start,
-          end,
-          allDay: !schedule.startTime,
-          editable: !disabled && !(historical && eventZone !== zone),
-          classNames: [
-            task.status === "complete" ? "event-complete" : "",
-            historical ? "event-historical" : "",
-          ],
-          borderColor:
-            groupColor ||
-            groups.find((g) => g.id === task.groupId)?.color ||
-            "#7391ba",
-          extendedProps: { task, historical, zone: eventZone },
-        },
-        task,
-        eventZone,
-      );
+      const event: EventInput = {
+        id: task.id,
+        title: compatibleZone
+          ? task.title
+          : `${task.title} · Saved schedule (${eventZone}); update your browser`,
+        start,
+        end,
+        allDay: !schedule.startTime,
+        editable:
+          !!compatibleZone && !disabled && !(historical && eventZone !== zone),
+        classNames: [
+          task.status === "complete" ? "event-complete" : "",
+          historical ? "event-historical" : "",
+        ],
+        borderColor:
+          groupColor ||
+          groups.find((g) => g.id === task.groupId)?.color ||
+          "#7391ba",
+        extendedProps: { task, historical, zone: eventZone },
+      };
+      return compatibleZone
+        ? clockChangeSegments(event, task, compatibleZone)
+        : [event];
     },
   );
 }

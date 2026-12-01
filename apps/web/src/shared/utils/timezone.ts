@@ -48,3 +48,13 @@ export function browserCompatibleTimezone(zone: string): string {
   }
   throw new RangeError(`This browser does not support timezone ${zone}`);
 }
+
+// Optional display calculations must not take down the surrounding workspace.
+export function supportedBrowserTimezone(zone: string): string | null {
+  try {
+    return browserCompatibleTimezone(zone);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return null;
+  }
+}

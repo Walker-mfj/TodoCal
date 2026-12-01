@@ -7,6 +7,7 @@ import { PriorityBadge } from "../../../../shared/components/priorityBadge/prior
 import { useEffect, useRef } from "react";
 import { Draggable } from "@fullcalendar/interaction";
 import { Check, Repeat2, GripVertical } from "lucide-react";
+import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import { taskSchedule } from "../../../../shared/utils/taskSchedule";
 import type { Task, Group } from "../../../../shared/api/domainTypes";
 export function TaskRow({
@@ -28,9 +29,11 @@ export function TaskRow({
   disabled?: boolean;
   draggable?: boolean;
 }) {
+  const compatibleZone = zone ? supportedBrowserTimezone(zone) : undefined;
+  const canDrag = draggable && !disabled && compatibleZone !== null;
   const element = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!draggable || disabled || !element.current) return;
+    if (!canDrag || !element.current) return;
     const drag = new Draggable(element.current, {
       itemSelector: ".drag-handle",
       eventData: () => ({
@@ -40,8 +43,8 @@ export function TaskRow({
       }),
     });
     return () => drag.destroy();
-  }, [task, draggable, disabled]);
-  const schedule = taskSchedule(task, zone);
+  }, [task, canDrag]);
+  const schedule = taskSchedule(task, compatibleZone ?? undefined);
   const group = groups.find((g) => g.id === task.groupId);
   return (
     <div
@@ -50,7 +53,7 @@ export function TaskRow({
         `task-row ${task.status === "complete" ? "completed" : ""}`,
       )}
     >
-      {draggable && (
+      {canDrag && (
         <span
           className={cx("drag-handle")}
           title="Drag to schedule; or open task to edit its date"
@@ -87,6 +90,8 @@ export function TaskRow({
             </>
           )}
           {group ? ` · ${group.name}` : ""}
+          {compatibleZone === null &&
+            ` · Saved schedule (${zone}); update your browser for timezone calculations.`}
         </span>
       </button>
       {task.status === "complete" && (

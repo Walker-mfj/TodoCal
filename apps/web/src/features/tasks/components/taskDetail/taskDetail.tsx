@@ -7,7 +7,10 @@ import { PriorityBadge } from "../../../../shared/components/priorityBadge/prior
 import { Dialog } from "../../../../shared/components/dialog/dialog";
 import { Repeat2 } from "lucide-react";
 import { DateTime } from "luxon";
-import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
+import {
+  browserCompatibleTimezone,
+  supportedBrowserTimezone,
+} from "../../../../shared/utils/timezone";
 import { useState } from "react";
 import { SidebarPanel } from "../../../../shared/components/sidebarPanel/sidebarPanel";
 import { useOwnedQuery } from "../../../auth";
@@ -88,7 +91,10 @@ export function TaskDetail({
   const scheduleZone = historical
     ? (historicalEntry?.timezone ?? historicalDay.data?.timezone)
     : zone;
-  const schedule = taskSchedule(task, scheduleZone);
+  const compatibleScheduleZone = scheduleZone
+    ? supportedBrowserTimezone(scheduleZone)
+    : undefined;
+  const schedule = taskSchedule(task, compatibleScheduleZone ?? undefined);
   const groupName = historical
     ? historicalDay.isPending
       ? "Loading…"
@@ -101,7 +107,8 @@ export function TaskDetail({
   const [confirmCompleted, setConfirmCompleted] = useState(false);
   const locked = disabled || command.busy || command.uncertain;
   const seriesZone = series.data?.timezone ?? zone;
-  const stopDate = today(seriesZone);
+  const compatibleSeriesZone = supportedBrowserTimezone(seriesZone);
+  const stopDate = compatibleSeriesZone ? today(compatibleSeriesZone) : null;
   const timestamp = (value: string) =>
     DateTime.fromISO(value)
       .setZone(browserCompatibleTimezone(zone))
@@ -118,6 +125,7 @@ export function TaskDetail({
   const stop = () => {
     if (
       !task.seriesId ||
+      !stopDate ||
       !deletionPreview.data ||
       deletionPreview.isFetching ||
       deletionPreview.error
@@ -154,6 +162,18 @@ export function TaskDetail({
       <p className={cx("description")}>
         {task.description || "No description added."}
       </p>
+      {compatibleScheduleZone === null && (
+        <p role="status">
+          Showing the saved schedule in {scheduleZone}. Update your browser for
+          timezone calculations.
+        </p>
+      )}
+      {!compatibleSeriesZone && (
+        <p role="status">
+          This browser does not support recurrence timezone {seriesZone}. Update
+          your browser to delete this and following occurrences.
+        </p>
+      )}
       <dl>
         <dt>Status</dt>
         <dd>{task.status === "complete" ? "Complete" : "To do"}</dd>
@@ -243,7 +263,7 @@ export function TaskDetail({
           series={series}
           zone={zone}
           stopped={stopped}
-          stopDate={stopDate}
+          stopDate={stopDate ?? undefined}
         />
       )}
       <TaskFocusHistory focus={focus} zone={zone} />
@@ -291,6 +311,7 @@ export function TaskDetail({
                 className={cx("danger", true)}
                 disabled={
                   locked ||
+                  !stopDate ||
                   !series.data ||
                   !!series.data.stoppedAfter ||
                   stopped ||
@@ -315,7 +336,10 @@ export function TaskDetail({
           <p>
             Delete this task and future repetitions starting{" "}
             {dateLabel(
-              task.originalOccurrenceDate || task.scheduledDate || stopDate,
+              task.originalOccurrenceDate ||
+                task.scheduledDate ||
+                stopDate ||
+                "",
             )}{" "}
             ({seriesZone}). Earlier repetitions stay unchanged.
           </p>

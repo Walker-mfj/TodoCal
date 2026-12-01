@@ -4,7 +4,7 @@ import styles from "./analyticsSummary.module.css";
 const cx = bindStyles(styles);
 
 import { DateTime } from "luxon";
-import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
+import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import type { components } from "../../../../shared/api/apiTypes.generated";
 import {
   completionRatio,
@@ -25,6 +25,11 @@ export function AnalyticsSummary({
   report: PeriodReport;
   onDay: (date: string) => void;
 }) {
+  const zone = supportedBrowserTimezone(report.timezone);
+  const timestamp = (value: string) =>
+    zone
+      ? DateTime.fromISO(value).setZone(zone).toFormat("MMM d, yyyy HH:mm")
+      : "Time unavailable — update your browser";
   const m = report.metrics,
     c = report.comparison;
   return (
@@ -66,11 +71,8 @@ export function AnalyticsSummary({
       </div>
       <div className={cx("period-comparison")}>
         <strong>
-          Compared with {dateLabel(c.from)} –{" "}
-          {DateTime.fromISO(c.through)
-            .setZone(browserCompatibleTimezone(report.timezone))
-            .toFormat("MMM d, yyyy HH:mm")}{" "}
-          ({report.timezone})
+          Compared with {dateLabel(c.from)} – {timestamp(c.through)} (
+          {report.timezone})
         </strong>
         <p>
           {c.percentagePointChange === null
@@ -81,11 +83,8 @@ export function AnalyticsSummary({
             : `${c.focusSecondsChange >= 0 ? "+" : "−"}${duration(c.focusSecondsChange)} focus time.`}
         </p>
         <small>
-          Current data through{" "}
-          {DateTime.fromISO(report.through)
-            .setZone(browserCompatibleTimezone(report.timezone))
-            .toFormat("MMM d, yyyy HH:mm")}
-          . Future dates are excluded.
+          Current data through {timestamp(report.through)}. Future dates are
+          excluded.
         </small>
       </div>
       <DailyChart days={report.days} type="completion" onDay={onDay} />

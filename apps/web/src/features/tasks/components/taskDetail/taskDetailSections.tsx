@@ -20,7 +20,7 @@ export function TaskRecurrenceDetails({
   series: QueryView<components["schemas"]["RecurrenceSeries"]>;
   zone: string;
   stopped: boolean;
-  stopDate: string;
+  stopDate?: string;
 }) {
   return (
     <section className={cx("series-summary")}>
@@ -55,10 +55,10 @@ export function TaskRecurrenceDetails({
               Each occurrence has its own focus goal and sessions. When editing,
               choose this occurrence or current and future occurrences.
             </small>
-            {(series.data.stoppedAfter || stopped) && (
+            {(series.data.stoppedAfter || (stopped && stopDate)) && (
               <p>
                 Recurrence stopped after{" "}
-                {dateLabel(series.data.stoppedAfter || stopDate)}.
+                {dateLabel(series.data.stoppedAfter || stopDate!)}.
               </p>
             )}
           </>

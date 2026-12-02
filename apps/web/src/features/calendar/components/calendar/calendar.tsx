@@ -116,8 +116,7 @@ export default function Calendar({
       return (
         <span
           className={cx(
-            "calendar-progress calendar-progress-placeholder",
-            true,
+            "calendar-progress calendar-progress-placeholder control",
           )}
           aria-hidden="true"
         >
@@ -135,7 +134,6 @@ export default function Calendar({
       <Button
         className={cx(
           `calendar-progress ${progressLevel(completionRatio(day))}`,
-          true,
         )}
         aria-label={`${label}, daily progress ${date}`}
         onClick={(event) => {

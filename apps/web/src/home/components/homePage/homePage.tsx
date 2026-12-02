@@ -333,9 +333,7 @@ function AccountWorkspace() {
                 Retry calendar change
               </Button>
             ) : (
-              <Button onClick={scheduling.dismiss}>
-                Dismiss
-              </Button>
+              <Button onClick={scheduling.dismiss}>Dismiss</Button>
             )}
           </ToastNotice>
         )}
@@ -357,9 +355,7 @@ function AccountWorkspace() {
           <ToastNotice tone="warning" duration={0}>
             You’re disconnected. Saved data may be out of date; changes are
             disabled.
-            <Button onClick={() => void refresh()}>
-              Reconnect
-            </Button>
+            <Button onClick={() => void refresh()}>Reconnect</Button>
           </ToastNotice>
         )}
         {scheduling.choice && (

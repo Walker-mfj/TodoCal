@@ -17,9 +17,7 @@ export default function GlobalError({
     <html lang="en">
       <body>
         <h1>Unable to open TodoCal</h1>
-        <Button onClick={reset}>
-          Try again
-        </Button>
+        <Button onClick={reset}>Try again</Button>
       </body>
     </html>
   );

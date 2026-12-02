@@ -17,9 +17,7 @@ export default function ErrorPage({
     <main>
       <h1>Something went wrong</h1>
       <p>Please try again.</p>
-      <Button onClick={reset}>
-        Try again
-      </Button>
+      <Button onClick={reset}>Try again</Button>
     </main>
   );
 }

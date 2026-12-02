@@ -91,9 +91,7 @@ export function SettingsForm(props: Props) {
             <Alert tone="error" variant="plain" role="alert">
               {error}
             </Alert>
-            <Button onClick={() => void load()}>
-              Retry loading settings
-            </Button>
+            <Button onClick={() => void load()}>Retry loading settings</Button>
           </>
         ) : (
           <p>

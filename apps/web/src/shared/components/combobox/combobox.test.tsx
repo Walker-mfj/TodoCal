@@ -50,7 +50,7 @@ it("uses unique stable option IDs and selects by keyboard identity", () => {
   expect(reopened[1].id).toBe(same[1].id);
 });
 
-it("filters search text, restores selection and supports pointer choice", () => {
+it("filters, restores selection and supports pointer choice", () => {
   const change = vi.fn();
   render(
     <Combobox
@@ -110,9 +110,7 @@ it("clears search and active option when disabled and reenabled", () => {
   expect(input).toHaveValue("Same");
   expect(input).not.toHaveAttribute("aria-activedescendant");
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-  view.rerender(
-    <Combobox value="one" options={options} onChange={change} />,
-  );
+  view.rerender(<Combobox value="one" options={options} onChange={change} />);
   expect(input).toBeEnabled();
   expect(input).toHaveAttribute("aria-expanded", "false");
   expect(input).toHaveValue("Same");

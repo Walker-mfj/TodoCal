@@ -76,9 +76,7 @@ export function ProgressPanel({
           >
             ←
           </Button>
-          <Button onClick={() => setPeriodDate(date)}>
-            Today
-          </Button>
+          <Button onClick={() => setPeriodDate(date)}>Today</Button>
           <Button
             aria-label="Next period"
             onClick={() =>

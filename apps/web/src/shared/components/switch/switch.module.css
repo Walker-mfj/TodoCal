@@ -1,0 +1,29 @@
+button.switch {
+  display: inline-flex;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
+  min-height: 20px;
+  padding: 2px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-muted);
+}
+button.switch:hover:not(:disabled) {
+  background: var(--color-muted);
+}
+button.switch[aria-checked="true"],
+button.switch[aria-checked="true"]:hover:not(:disabled) {
+  background: var(--color-accent);
+}
+.thumb {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--color-panel);
+}
+.switch[aria-checked="true"] > .thumb {
+  transform: translateX(14px);
+}

@@ -1,4 +1,5 @@
 "use client";
+import { Collapsible } from "../../../shared/components/collapsible/collapsible";
 import { Alert } from "../../../shared/components/alert/alert";
 import { FormField } from "../../../shared/components/formField/formField";
 import { Fieldset } from "../../../shared/components/fieldset/fieldset";
@@ -283,8 +284,7 @@ export function NotificationSettings({
             are skipped. Leave both fields empty to turn them off.
           </p>
         </Fieldset>
-        <details className={cx("details")}>
-          <summary>About delivery</summary>
+        <Collapsible className={cx("details")} summary="About delivery">
           <p>
             Delivery can be delayed by your browser or network. Reminders never
             start a timer. When TodoCal is open, the timer can also show a
@@ -293,7 +293,7 @@ export function NotificationSettings({
             notifications in your browser to stop both. Timer sound is
             controlled separately above.
           </p>
-        </details>
+        </Collapsible>
       </section>
       <section className={cx("section")} aria-labelledby="devices-heading">
         <h3 id="devices-heading">Devices</h3>

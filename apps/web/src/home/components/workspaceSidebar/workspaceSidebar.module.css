@@ -337,30 +337,6 @@
   font-size: 11px;
   color: var(--color-muted);
 }
-.sidebar .focus-switch {
-  display: inline-flex;
-  justify-content: flex-start;
-  flex-shrink: 0;
-  width: 34px;
-  height: 20px;
-  min-height: 20px;
-  padding: 2px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--color-muted);
-}
-.sidebar .focus-switch[aria-checked="true"] {
-  background: var(--color-accent);
-}
-.focus-switch > span {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--color-panel);
-}
-.focus-switch[aria-checked="true"] > span {
-  transform: translateX(14px);
-}
 :global(.sidebar-collapsed) .focus-preference-label {
   display: none;
 }

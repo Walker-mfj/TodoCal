@@ -41,6 +41,8 @@ Mandatory for all frontend changes.
 
 - **UI008 — Inline feedback:** Use shared `Alert` for inline notice/error surfaces and field errors. Preserve the existing announcement role (or absence of a live region), host semantics and caller-owned retry actions. Keep transient notifications in `Toast`; feature-specific live regions and specialized calendar overlays may retain their own markup.
 
+- **UI009 — Interactive primitives:** Use shared `Collapsible` for native disclosure, `Combobox` for searchable selection and `Switch` for binary preferences. Preserve native keyboard and focus behavior, controlled state and accessible names. Feature owners retain domain options, filtering rules and persistence. Do not use Switch as a substitute for a form Checkbox.
+
 Loading UI must preserve keyboard behavior, respect reduced motion, expose appropriate aria-busy and accessible status, and hide decorative indicators from assistive technology.
 
 Run format, lint (including UI001–UI005), architecture, typecheck and tests per [quality checks](../../docs/architecture/qualityChecks.md). Review indirect/computed cases and asset ownership manually; automated checks are not exhaustive.

@@ -56,7 +56,6 @@
   background: var(--color-panel);
 }
 .unscheduled-section summary {
-  cursor: pointer;
   padding: 12px 16px;
   font-size: 13px;
   font-weight: 600;

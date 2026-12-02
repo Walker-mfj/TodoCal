@@ -232,6 +232,13 @@ function SettingsEditor({
   }
   const field = (key: keyof Settings, value: string | number | boolean) =>
     setDraft((d) => ({ ...d, [key]: value }));
+  const formDisabled =
+    !ready ||
+    disabled ||
+    devicePending ||
+    recovering ||
+    command.busy ||
+    command.uncertain;
   return (
     <ContentCard>
       <p className={cx("eyebrow")}>MAKE IT YOURS</p>
@@ -268,16 +275,7 @@ function SettingsEditor({
           );
         }}
       >
-        <Fieldset
-          disabled={
-            !ready ||
-            disabled ||
-            devicePending ||
-            recovering ||
-            command.busy ||
-            command.uncertain
-          }
-        >
+        <Fieldset disabled={formDisabled}>
           <section className={cx("section")}>
             <h3>Workspace</h3>
             <FormField label="Appearance">
@@ -290,6 +288,7 @@ function SettingsEditor({
               </Select>
             </FormField>
             <TimezonePicker
+              disabled={formDisabled}
               value={draft.timezone}
               onChange={(zone) => field("timezone", zone)}
             />

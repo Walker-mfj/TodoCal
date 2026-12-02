@@ -59,3 +59,22 @@ it.each(["Asia/Kuala_Lumpur", "Europe/Amsterdam", "Atlantic/Reykjavik"])(
     expect(change).toHaveBeenCalledWith(zone);
   },
 );
+
+it("disables both timezone selection and the device action", () => {
+  const change = vi.fn();
+  const view = render(<TimezonePicker value="UTC" onChange={change} />);
+  const input = screen.getByRole("combobox");
+  const device = screen.getByRole("button", { name: "Use device timezone" });
+  fireEvent.change(input, { target: { value: "Tokyo" } });
+  expect(screen.getByRole("listbox")).toBeInTheDocument();
+  view.rerender(<TimezonePicker value="UTC" onChange={change} disabled />);
+  expect(input).toBeDisabled();
+  expect(device).toBeDisabled();
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  fireEvent.click(device);
+  expect(change).not.toHaveBeenCalled();
+  view.rerender(<TimezonePicker value="UTC" onChange={change} />);
+  expect(input).toBeEnabled();
+  expect(input).toHaveValue("UTC");
+  expect(input).toHaveAttribute("aria-expanded", "false");
+});

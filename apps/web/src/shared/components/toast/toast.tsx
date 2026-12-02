@@ -127,7 +127,7 @@ function ToastCard({ entry }: { entry: Entry }) {
       <Icon className={cx("toast-icon")} size={20} aria-hidden="true" />
       <div className={cx("toast-content")}>{entry.children}</div>
       <Button
-        className={cx("toast-close", true)}
+        className={cx("toast-close")}
         aria-label="Dismiss notification"
         onClick={entry.close}
       >

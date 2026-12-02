@@ -54,10 +54,7 @@ export function CalendarWorkspace({
         {calendar.error ? (
           <Alert tone="error" className={cx("calendar-retry")} role="alert">
             <span>{errorMessage(calendar.error)}</span>
-            <Button
-              onClick={() => void calendar.refetch()}
-              className={cx("", true)}
-            >
+            <Button onClick={() => void calendar.refetch()}>
               Retry calendar
             </Button>
           </Alert>
@@ -84,7 +81,7 @@ export function CalendarWorkspace({
         <div className={cx("unscheduled-content")}>
           <div className={cx("section-title")}>
             <h2>Without a date</h2>
-            <Button className={cx("text-button", true)} onClick={onViewAll}>
+            <Button className={cx("text-button")} onClick={onViewAll}>
               View all <ArrowUpRight size={14} />
             </Button>
           </div>
@@ -108,7 +105,7 @@ export function CalendarWorkspace({
                 />
               ))
           ) : (
-            <Button className={cx("empty-add", true)} onClick={onCreate}>
+            <Button className={cx("empty-add")} onClick={onCreate}>
               + Capture a task, no date needed
             </Button>
           )}

@@ -42,11 +42,7 @@ export function UndoToast({
     >
       <div className={cx("toast-message")}>Schedule saved · {label}</div>
       <div className={cx("toast-actions")}>
-        <Button
-          onClick={onUndo}
-          disabled={disabled || seconds === 0}
-          className={cx("", true)}
-        >
+        <Button onClick={onUndo} disabled={disabled || seconds === 0}>
           Undo
         </Button>
         <small>{seconds}s</small>

@@ -53,9 +53,31 @@ export function checkArchitecture(project = web) {
           details: ["Collapsible", "collapsible"],
           summary: ["Collapsible", "collapsible"],
         };
-        const owner = owners[tag];
+        const role = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(source) === "role",
+        )?.initializer;
+        const literalRole =
+          role && ts.isStringLiteral(role)
+            ? role.text
+            : role &&
+                ts.isJsxExpression(role) &&
+                role.expression &&
+                ts.isStringLiteralLike(role.expression)
+              ? role.expression.text
+              : undefined;
+        const interactiveOwners = {
+          combobox: ["Combobox", "combobox"],
+          switch: ["Switch", "switch"],
+        };
+        const owner =
+          (Object.hasOwn(owners, tag) ? owners[tag] : undefined) ||
+          (literalRole && Object.hasOwn(interactiveOwners, literalRole)
+            ? interactiveOwners[literalRole]
+            : undefined);
         if (
-          Object.hasOwn(owners, tag) &&
+          owner &&
           !owner.slice(1).some((dir) => {
             return relative === `shared/components/${dir}/${dir}.tsx`;
           })

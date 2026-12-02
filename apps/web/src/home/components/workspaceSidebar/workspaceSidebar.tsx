@@ -66,7 +66,7 @@ export function WorkspaceSidebar({
           </span>
         </div>
         <Button
-          className={cx("sidebar-toggle", true)}
+          className={cx("sidebar-toggle")}
           aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!sidebarCollapsed}
           onClick={toggleSidebar}
@@ -96,7 +96,7 @@ export function WorkspaceSidebar({
             aria-label={label}
             title={label}
             aria-current={page === key ? "page" : undefined}
-            className={cx(page === key ? "active" : "", true)}
+            className={cx(page === key ? "active" : "")}
             onClick={() => onPage(key)}
           >
             <Icon size={18} />
@@ -108,13 +108,7 @@ export function WorkspaceSidebar({
         <p className={cx("eyebrow")}>YOUR GROUPS</p>
         {allGroups.length ? (
           allGroups.map((g) => (
-            <Button
-              key={g.id}
-              onClick={() => {
-                onGroup(g.id);
-              }}
-              className={cx("", true)}
-            >
+            <Button key={g.id} onClick={() => { onGroup(g.id); }}>
               <i className={cx("dot")} style={{ background: g.color }} />
               {g.name}
             </Button>
@@ -122,10 +116,7 @@ export function WorkspaceSidebar({
         ) : (
           <p className={cx("muted")}>A little structure helps.</p>
         )}
-        <Button
-          className={cx("text-button", true)}
-          onClick={() => onPage("groups")}
-        >
+        <Button className={cx("text-button")} onClick={() => onPage("groups")}>
           <Plus size={14} />
           Manage groups
         </Button>
@@ -144,7 +135,7 @@ export function WorkspaceSidebar({
           />
         </div>
         <Button
-          className={cx("account-signout", true)}
+          className={cx("account-signout")}
           aria-label="Sign out"
           title="Sign out"
           disabled={!connected}

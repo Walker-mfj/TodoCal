@@ -80,7 +80,7 @@ export function TaskRow({
           {task.status === "complete" ? "✓" : "○"}
         </span>
       )}
-      <Button className={cx("task-open", true)} onClick={onOpen}>
+      <Button className={cx("task-open")} onClick={onOpen}>
         <strong>{task.title}</strong>
         <span>
           {schedule.scheduledDate || "Unscheduled"}

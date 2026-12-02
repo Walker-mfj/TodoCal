@@ -58,7 +58,7 @@ export function DailyProgress({
             : "No tasks planned yet. Start with one thing that matters."}
         </p>
       </div>
-      <Button onClick={() => onOpen(day.date)} className={cx("", true)}>
+      <Button onClick={() => onOpen(day.date)}>
         View day <span aria-hidden="true">↗</span>
       </Button>
     </section>

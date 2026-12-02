@@ -91,7 +91,7 @@ export function SettingsForm(props: Props) {
             <Alert tone="error" variant="plain" role="alert">
               {error}
             </Alert>
-            <Button className={cx("", true)} onClick={() => void load()}>
+            <Button onClick={() => void load()}>
               Retry loading settings
             </Button>
           </>
@@ -385,7 +385,6 @@ function SettingsEditor({
                   setPlaying(false);
                 } else void previewSound();
               }}
-              className={cx("", true)}
             >
               {playing ? "Stop preview" : "Preview sound"}
             </Button>

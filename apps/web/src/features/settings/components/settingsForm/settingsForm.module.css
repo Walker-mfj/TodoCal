@@ -25,8 +25,6 @@
   accent-color: var(--color-accent);
 }
 .section .check-label {
-  flex-direction: row;
-  align-items: center;
   gap: 10px;
   min-height: 44px;
   margin-bottom: 0;

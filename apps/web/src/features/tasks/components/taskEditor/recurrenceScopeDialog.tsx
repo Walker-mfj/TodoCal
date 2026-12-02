@@ -2,10 +2,8 @@ import { Alert } from "../../../../shared/components/alert/alert";
 import { Button } from "../../../../shared/components/button/button";
 import { Dialog } from "../../../../shared/components/dialog/dialog";
 import { Repeat2 } from "lucide-react";
-import { bindStyles } from "../../../../shared/utils/classNames";
 import type { Task } from "../../../../shared/api/domainTypes";
 import type { Draft } from "../../types/taskTypes";
-const cx = bindStyles();
 export function RecurrenceScopeDialog({
   task,
   draft,
@@ -33,7 +31,6 @@ export function RecurrenceScopeDialog({
             type="button"
             disabled={!!draft.cadence}
             onClick={() => onSave("one")}
-            className={cx("", true)}
           >
             This occurrence
           </Button>

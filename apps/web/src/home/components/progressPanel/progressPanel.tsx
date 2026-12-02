@@ -73,11 +73,10 @@ export function ProgressPanel({
                   .toISODate()!,
               )
             }
-            className={cx("", true)}
           >
             ←
           </Button>
-          <Button onClick={() => setPeriodDate(date)} className={cx("", true)}>
+          <Button onClick={() => setPeriodDate(date)}>
             Today
           </Button>
           <Button
@@ -89,7 +88,6 @@ export function ProgressPanel({
                   .toISODate()!,
               )
             }
-            className={cx("", true)}
           >
             →
           </Button>

@@ -49,7 +49,7 @@ export function AccountMenu({
     <div className={cx("account-control")}>
       <Button
         ref={trigger}
-        className={cx("account-trigger", true)}
+        className={cx("account-trigger")}
         popoverTarget={id}
         aria-expanded={open}
         aria-haspopup="dialog"

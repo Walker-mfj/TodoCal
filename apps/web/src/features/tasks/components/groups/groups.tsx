@@ -80,7 +80,6 @@ export function Groups({
                 setColor(g.color);
                 setCustom(!palette.some(([, hex]) => hex === g.color));
               }}
-              className={cx("", true)}
             >
               Edit
             </Button>
@@ -149,7 +148,7 @@ export function Groups({
                   <Button
                     key={hex}
                     type="button"
-                    className={cx("color-swatch", true)}
+                    className={cx("color-swatch")}
                     aria-label={name}
                     title={name}
                     aria-pressed={color === hex}
@@ -171,7 +170,6 @@ export function Groups({
                     custom || !palette.some(([, hex]) => hex === color)
                   }
                   onClick={() => setCustom(true)}
-                  className={cx("", true)}
                 >
                   Custom color
                 </Button>
@@ -209,12 +207,7 @@ export function Groups({
               : "Create group"}
         </Button>
         {editing && !command.uncertain && (
-          <Button
-            type="button"
-            disabled={command.busy}
-            onClick={clear}
-            className={cx("", true)}
-          >
+          <Button type="button" disabled={command.busy} onClick={clear}>
             Cancel
           </Button>
         )}

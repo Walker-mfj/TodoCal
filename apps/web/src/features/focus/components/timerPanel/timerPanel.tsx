@@ -105,7 +105,6 @@ export function TimerPanel({
           ref={close}
           onClick={onClose}
           aria-label="Close focus timer — Back to calendar"
-          className={cx("", true)}
         >
           <span aria-hidden="true">↗</span> Back to calendar
         </Button>
@@ -150,7 +149,6 @@ export function TimerPanel({
                 disabled={!!active || focus.blocked}
                 aria-pressed={currentKind === mode}
                 onClick={() => setKind(mode)}
-                className={cx("", true)}
               >
                 {kindLabel[mode]}
               </Button>

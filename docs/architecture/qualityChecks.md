@@ -40,4 +40,14 @@ Follow [UI007 in apps/web/AGENTS.md](../../apps/web/AGENTS.md#todocal-ui-rules).
 
 ## Frontend UI checks
 
-The mandatory UI001–UI005 rules are defined in [apps/web/AGENTS.md](../../apps/web/AGENTS.md#todocal-ui-rules). `npm run lint` runs `check:ui` and its regression fixtures. Automated checks cover direct color literals, loading JSX, route fallbacks and static SVG/image literals; review indirect expressions, action ownership and asset placement manually.
+The mandatory UI001–UI010 rules are defined in [apps/web/AGENTS.md](../../apps/web/AGENTS.md#todocal-ui-rules). `npm run lint` runs `check:ui` and its regression fixtures. Automated checks cover direct color literals, loading JSX, route fallbacks and static SVG/image literals; review indirect expressions, action ownership and asset placement manually.
+
+The architecture check also guards native button, input, select, textarea, fieldset, details and summary JSX, and literal combobox/switch roles outside their shared owners. Tests and unstyled semantic labels are intentionally not banned. Computed roles and component behavior still require review.
+
+## Shared UI ownership
+
+The shared form controls, FormField/FormLabel, Fieldset, Alert, Collapsible, Combobox and Switch live in their own component folders with colocated CSS/tests. Button owns the control hook and loading state; the single-argument class binding helper retains semantic class names alongside CSS Modules. The remaining shared utility stylesheet contains reusable layout, typography, brand and progress utilities, not native control or alert styles.
+
+LoadingIndicator remains independent. Its current production consumers are Button (in-flight action), LoadingPage (bootstrap), TimerBar and TimerClock (focus settlement), and HomePage (pending calendar-save toast). No clickable consumer needs a separately nested spinner. Retain these non-button uses rather than simulating them with disabled Buttons.
+
+TaskDetail's plain native label for confirmation of completed-occurrence deletion is an intentional semantic exception. Form-field errors retain their association and semantic hook; feature-specific layout and retry actions remain with their owners. Verify layout, focus, light/dark and responsive behavior manually when possible; UI007 limits new cosmetic E2E coverage.

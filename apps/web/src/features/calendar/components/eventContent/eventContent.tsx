@@ -212,7 +212,6 @@ export function CalendarEventContent({
                   onOpenFocus?.();
                 }
               }}
-              className={cx("", true)}
             >
               {own && active.status === "running" ? (
                 <Pause size={13} aria-hidden="true" />
@@ -244,15 +243,10 @@ export function CalendarEventContent({
                 onOpenFocus?.();
                 setConflict(false);
               }}
-              className={cx("", true)}
             >
               Open current timer
             </Button>
-            <Button
-              type="button"
-              onClick={() => setConflict(false)}
-              className={cx("", true)}
-            >
+            <Button type="button" onClick={() => setConflict(false)}>
               Dismiss
             </Button>
           </div>,

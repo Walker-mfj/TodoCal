@@ -3,9 +3,6 @@ import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
 import { Button } from "../../../shared/components/button/button";
 
-import { bindStyles } from "../../../shared/utils/classNames";
-const cx = bindStyles();
-
 import {
   ToastProvider,
   ToastNotice,
@@ -332,12 +329,11 @@ function AccountWorkspace() {
               <Button
                 disabled={!connected || scheduling.busy}
                 onClick={scheduling.retry}
-                className={cx("", true)}
               >
                 Retry calendar change
               </Button>
             ) : (
-              <Button onClick={scheduling.dismiss} className={cx("", true)}>
+              <Button onClick={scheduling.dismiss}>
                 Dismiss
               </Button>
             )}
@@ -361,7 +357,7 @@ function AccountWorkspace() {
           <ToastNotice tone="warning" duration={0}>
             You’re disconnected. Saved data may be out of date; changes are
             disabled.
-            <Button onClick={() => void refresh()} className={cx("", true)}>
+            <Button onClick={() => void refresh()}>
               Reconnect
             </Button>
           </ToastNotice>
@@ -438,7 +434,6 @@ function AccountWorkspace() {
                   .then((task) => open({ type: "edit", task }))
                   .catch((e) => setMessage(errorMessage(e)));
               }}
-              className={cx("", true)}
             >
               Resume draft
             </Button>
@@ -455,7 +450,6 @@ function AccountWorkspace() {
                   setSaveNotice("Drafts discarded.");
                 }
               }}
-              className={cx("", true)}
             >
               Discard
             </Button>

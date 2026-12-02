@@ -259,11 +259,11 @@ export function TaskDetail({
         >
           {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
         </Button>
-        <Button disabled={locked} onClick={onEdit} className={cx("", true)}>
+        <Button disabled={locked} onClick={onEdit}>
           Edit task
         </Button>
         {onFocus && (
-          <Button disabled={locked} onClick={onFocus} className={cx("", true)}>
+          <Button disabled={locked} onClick={onFocus}>
             Focus on this task
           </Button>
         )}

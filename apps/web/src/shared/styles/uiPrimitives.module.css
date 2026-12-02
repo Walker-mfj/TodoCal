@@ -11,21 +11,12 @@
 .wide {
   width: 100%;
 }
-.loading {
-  padding: 64px;
-  text-align: center;
-  color: var(--color-muted);
-}
 .form-row {
   display: flex;
   gap: 12px;
 }
 .form-row > label {
   flex: 1;
-}
-.check-label {
-  flex-direction: row;
-  align-items: center;
 }
 .brand {
   display: flex;
@@ -81,11 +72,6 @@
 }
 .empty {
   --level: var(--color-level-zero);
-}
-@media (max-width: 480px) {
-  .form-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 .sr-only {
   position: absolute;

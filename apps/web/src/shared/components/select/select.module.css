@@ -16,7 +16,10 @@ select:where(.select):focus-visible {
   border-color: var(--color-invalid);
   outline-color: var(--color-invalid);
 }
-select:where(.select) {
+select:where(.select)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-invalid);
+}
+:where(.select-wrap[data-select-dropdown]) > select:where(.select) {
   appearance: none;
   padding-right: 36px;
 }
@@ -27,7 +30,7 @@ select:where(.select) {
   min-width: 0;
   vertical-align: middle;
 }
-.select-wrap::after {
+.select-wrap[data-select-dropdown]::after {
   content: "";
   position: absolute;
   width: 16px;
@@ -41,11 +44,11 @@ select:where(.select) {
   mask-size: contain;
   mask-repeat: no-repeat;
 }
-.select-wrap:has(select:disabled)::after {
+.select-wrap[data-select-dropdown]:has(select:disabled)::after {
   opacity: 0.5;
 }
 @media (forced-colors: active) {
-  .select-wrap::after {
+  .select-wrap[data-select-dropdown]::after {
     background-color: ButtonText;
     forced-color-adjust: none;
   }

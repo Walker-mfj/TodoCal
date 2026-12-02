@@ -32,6 +32,7 @@ it("owns the chevron wrapper and preserves native select semantics", () => {
   expect(select).toHaveClass("control", "custom");
   expect(select.parentElement).toHaveClass("select-wrap", "layout");
   expect(select.parentElement).not.toHaveAttribute("tabindex");
+  expect(select.parentElement).toHaveAttribute("data-select-dropdown", "true");
   expect(select).toBeInvalid();
   fireEvent.change(select, { target: { value: "high" } });
   expect(onChange).toHaveBeenCalledOnce();
@@ -43,4 +44,50 @@ it("owns the chevron wrapper and preserves native select semantics", () => {
   );
   expect(ref.current).toBeDisabled();
   expect(ref.current).toHaveValue("high");
+});
+
+it("preserves listbox semantics without dropdown styling", () => {
+  const ref = createRef<HTMLSelectElement>();
+  const view = render(
+    <form>
+      <Select
+        ref={ref}
+        multiple
+        size={5}
+        name="priority"
+        aria-label="Priorities"
+        defaultValue={["low", "high"]}
+      >
+        <option value="low">Low</option>
+        <option value="high">High</option>
+      </Select>
+    </form>,
+  );
+  const listbox = screen.getByRole("listbox", { name: "Priorities" });
+  expect(ref.current).toBe(listbox);
+  expect(listbox).toHaveAttribute("multiple");
+  expect(listbox).toHaveAttribute("size", "5");
+  expect(listbox.parentElement).not.toHaveAttribute("data-select-dropdown");
+  expect(listbox).toHaveValue(["low", "high"]);
+  expect(new FormData(listbox.closest("form")!).getAll("priority")).toEqual([
+    "low",
+    "high",
+  ]);
+  view.rerender(
+    <Select ref={ref} size={3} aria-label="Priorities" defaultValue="low">
+      <option value="low">Low</option>
+    </Select>,
+  );
+  expect(screen.getByRole("listbox").parentElement).not.toHaveAttribute(
+    "data-select-dropdown",
+  );
+  view.rerender(
+    <Select ref={ref} size={1} aria-label="Priorities" defaultValue="low">
+      <option value="low">Low</option>
+    </Select>,
+  );
+  expect(screen.getByRole("combobox").parentElement).toHaveAttribute(
+    "data-select-dropdown",
+    "true",
+  );
 });

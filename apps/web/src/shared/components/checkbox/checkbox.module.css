@@ -16,6 +16,9 @@ input:where(.checkbox):focus-visible {
   border-color: var(--color-invalid);
   outline-color: var(--color-invalid);
 }
+input:where(.checkbox)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-invalid);
+}
 input:where(.checkbox)[type="checkbox"] {
   width: 16px;
   height: 16px;

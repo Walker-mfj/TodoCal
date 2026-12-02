@@ -16,6 +16,9 @@ textarea:where(.text-area):focus-visible {
   border-color: var(--color-invalid);
   outline-color: var(--color-invalid);
 }
+textarea:where(.text-area)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-invalid);
+}
 textarea:where(.text-area) {
   resize: vertical;
 }

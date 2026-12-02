@@ -16,6 +16,9 @@ input:where(.input):focus-visible {
   border-color: var(--color-invalid);
   outline-color: var(--color-invalid);
 }
+input:where(.input)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-invalid);
+}
 input:where(.input)[type="color"] {
   padding: 3px;
   height: 40px;

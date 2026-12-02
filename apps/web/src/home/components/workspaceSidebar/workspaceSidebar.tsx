@@ -1,4 +1,5 @@
 "use client";
+import { Switch } from "../../../shared/components/switch/switch";
 import { Button } from "../../../shared/components/button/button";
 import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./workspaceSidebar.module.css";
@@ -134,16 +135,13 @@ export function WorkspaceSidebar({
           <span className={cx("focus-preference-label")}>
             <Timer size={16} /> Focus widget
           </span>
-          <Button
-            className={cx("focus-switch", true)}
-            role="switch"
+          <Switch
+            className={cx("focus-switch")}
             aria-label="Show floating focus timer"
-            aria-checked={!focusHidden}
+            checked={!focusHidden}
             title="Show floating focus timer"
-            onClick={() => onToggleFocus()}
-          >
-            <span />
-          </Button>
+            onCheckedChange={() => onToggleFocus()}
+          />
         </div>
         <Button
           className={cx("account-signout", true)}

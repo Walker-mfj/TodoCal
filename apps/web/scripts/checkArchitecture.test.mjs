@@ -116,3 +116,27 @@ test("requires shared native form controls in production JSX", (t) => {
     "app/view.tsx:1 must use shared Fieldset",
   ]);
 });
+
+test("requires shared Collapsible for native disclosure JSX", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "todocal-disclosure-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, "src/app"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "src/shared/components/collapsible"), {
+    recursive: true,
+  });
+  fs.writeFileSync(path.join(dir, "tsconfig.json"), "{}");
+  fs.writeFileSync(
+    path.join(dir, "src/shared/components/collapsible/collapsible.tsx"),
+    "const view = <details><summary>More</summary></details>;",
+  );
+  const view = path.join(dir, "src/app/view.tsx");
+  fs.writeFileSync(view, 'const view = <Collapsible summary="More" />;');
+  assert.deepEqual(checkArchitecture(dir), []);
+  fs.writeFileSync(
+    view,
+    "const view = <details><summary>More</summary></details>;",
+  );
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Collapsible",
+  ]);
+});

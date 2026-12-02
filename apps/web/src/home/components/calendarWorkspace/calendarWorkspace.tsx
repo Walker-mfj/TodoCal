@@ -1,4 +1,5 @@
 "use client";
+import { Collapsible } from "../../../shared/components/collapsible/collapsible";
 import { Alert } from "../../../shared/components/alert/alert";
 import { Button } from "../../../shared/components/button/button";
 import type { ReactNode } from "react";
@@ -70,14 +71,16 @@ export function CalendarWorkspace({
           skipped: {calendar.data.warnings.map((w) => w.date).join(", ")}.
         </ToastNotice>
       )}
-      <details
+      <Collapsible
         className={cx("unscheduled-section")}
         open={unscheduledOpen}
-        onToggle={(event) => setUnscheduledOpen(event.currentTarget.open)}
+        onOpenChange={setUnscheduledOpen}
+        summary={
+          <>
+            Without a date <span>{unscheduled.data?.items.length || 0}</span>
+          </>
+        }
       >
-        <summary>
-          Without a date <span>{unscheduled.data?.items.length || 0}</span>
-        </summary>
         <div className={cx("unscheduled-content")}>
           <div className={cx("section-title")}>
             <h2>Without a date</h2>
@@ -110,7 +113,7 @@ export function CalendarWorkspace({
             </Button>
           )}
         </div>
-      </details>
+      </Collapsible>
     </>
   );
 }

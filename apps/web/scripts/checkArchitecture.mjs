@@ -50,6 +50,8 @@ export function checkArchitecture(project = web) {
           select: ["Select", "select"],
           textarea: ["TextArea", "textArea"],
           fieldset: ["Fieldset", "fieldset"],
+          details: ["Collapsible", "collapsible"],
+          summary: ["Collapsible", "collapsible"],
         };
         const owner = owners[tag];
         if (

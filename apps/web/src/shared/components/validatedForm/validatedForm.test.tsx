@@ -261,9 +261,8 @@ it("removes its temporary label and follows a renamed implicit label", () => {
   expect(field).toHaveAccessibleName("New title");
   fireEvent.input(field, { target: { value: "" } });
   fireEvent.click(screen.getByText("Save"));
-  expect(screen.getByRole("alert")).toHaveTextContent(
-    "New title is required.",
-  );
+  const error = screen.getByRole("alert");
+  expect(error).toHaveTextContent("New title is required.");
   expect(field).toHaveAccessibleName("New title");
 });
 

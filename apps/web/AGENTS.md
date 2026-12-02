@@ -37,6 +37,8 @@ Mandatory for all frontend changes.
 
 - **UI006 — Shared controls:** Use shared `Button`, `Input`, `Select`, `TextArea`, `Checkbox` and `Fieldset` for production JSX rather than direct native elements outside their owners. Preserve native props, refs and semantics; keep feature-specific layout in consumers. Use `FormField` for ordinary labeled controls and `FormLabel` for specialized or standalone labels; unstyled semantic labels may remain native.
 
+- **UI007 — Proportionate testing:** Do not add E2E or browser layout tests solely for minor visual/CSS fixes (spacing, alignment, colors, wrapping, or moving an existing validation message to another row) that do not change user behavior. Review the affected UI manually at relevant viewport sizes and themes when possible; report any unverified visual checks. Use unit/component tests for changed behavior, validation and accessibility semantics. Add E2E coverage only for meaningful user workflows or significant browser-specific, responsive, accessibility or interaction regressions that lower-level tests cannot adequately cover. Keep existing relevant E2E tests and all required CI quality gates enabled.
+
 Loading UI must preserve keyboard behavior, respect reduced motion, expose appropriate aria-busy and accessible status, and hide decorative indicators from assistive technology.
 
 Run format, lint (including UI001–UI005), architecture, typecheck and tests per [quality checks](../../docs/architecture/qualityChecks.md). Review indirect/computed cases and asset ownership manually; automated checks are not exhaustive.

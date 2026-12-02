@@ -57,7 +57,7 @@ export function FloatingFocus({
       }
     >
       <Button
-        className={cx("floating-focus", true)}
+        className={cx("floating-focus")}
         aria-label={
           focus.active ? `Focus timer ${timerLabel(remaining)}` : "Focus timer"
         }

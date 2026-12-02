@@ -140,3 +140,61 @@ test("requires shared Collapsible for native disclosure JSX", (t) => {
     "app/view.tsx:1 must use shared Collapsible",
   ]);
 });
+
+test("requires shared interactive primitives for literal roles", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "todocal-roles-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  function put(file, body) {
+    const dest = path.join(dir, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, body);
+  }
+  put("tsconfig.json", "{}");
+  put(
+    "src/shared/components/combobox/combobox.tsx",
+    'const view = <Input role="combobox" />;',
+  );
+  put(
+    "src/shared/components/switch/switch.tsx",
+    'const view = <Button role="switch" />;',
+  );
+  put("src/app/view.test.tsx", 'const view = <Button role="switch" />;');
+  put("src/app/view.tsx", "const view = <><Combobox /><Switch /></>;");
+  assert.deepEqual(checkArchitecture(dir), []);
+  put(
+    "src/app/view.tsx",
+    'const view = <><Input role="combobox" /><Button role={"switch"} /></>;',
+  );
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Combobox",
+    "app/view.tsx:1 must use shared Switch",
+  ]);
+
+  put("src/app/view.tsx", "const view = <><Combobox /><Switch /></>;");
+  put(
+    "src/shared/components/button/button.tsx",
+    'const view = <button role="switch" />;',
+  );
+  put(
+    "src/shared/components/input/input.tsx",
+    'const view = <input role={"combobox"} />;',
+  );
+  assert.deepEqual(checkArchitecture(dir).sort(), [
+    "shared/components/button/button.tsx:1 must use shared Switch",
+    "shared/components/input/input.tsx:1 must use shared Combobox",
+  ]);
+  put("src/shared/components/button/button.tsx", "const view = <button />;");
+  put("src/shared/components/input/input.tsx", "const view = <input />;");
+  assert.deepEqual(checkArchitecture(dir), []);
+
+  put("src/app/view.tsx", 'const view = <button role="switch" />;');
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Button",
+    "app/view.tsx:1 must use shared Switch",
+  ]);
+  put("src/app/view.tsx", 'const view = <input role="combobox" />;');
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Input or Checkbox",
+    "app/view.tsx:1 must use shared Combobox",
+  ]);
+});

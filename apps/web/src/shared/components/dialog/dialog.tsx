@@ -129,13 +129,7 @@ export function Dialog({
       <p id={`${id}-description`}>{description}</p>
       {children}
       <div className={cx("app-dialog-actions")}>
-        <Button
-          ref={cancel}
-          type="button"
-          disabled={busy}
-          onClick={dismiss}
-          className={cx("", true)}
-        >
+        <Button ref={cancel} type="button" disabled={busy} onClick={dismiss}>
           {cancelLabel}
         </Button>
         {actions}

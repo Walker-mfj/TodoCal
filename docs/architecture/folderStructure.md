@@ -111,7 +111,7 @@ app/ → home/ → features/ → shared/
 
 - **`shared` must never import `features`, `home` or `app`.** Features must not import `home` or `app`.
 - Compose cross-feature workflows in `home` where possible; avoid deep imports of private components, hooks and editor-only types across features. Prefer small props/callbacks or a stable public feature API for deliberate dependencies; avoid circular feature imports.
-- **Promote code to `shared` only after real reuse:** it must serve multiple independent consumers and have no dependency on feature-private logic. Keep Task, Calendar and Focus business-specific behavior with its owning feature.
+- **Promote code to `shared` after real reuse, or for explicitly approved domain-neutral UI primitives:** it must have no dependency on feature-private logic. Combobox and Switch are approved reusable primitives with a single initial consumer and independent component tests. Keep Task, Calendar and Focus business-specific behavior with its owning feature.
 - Session provider and authentication hooks live in `features/auth`. Provider *wiring* stays in `app/providers.tsx`. Auth access across features may use stable public exports; do not move `useOwnedQuery` unchanged into `shared` while it imports Auth. Shared query infrastructure must not import auth just to get a session.
 - The server owns task state, recurrence, scheduling, Focus time and analytics. React may manage drafts, UI state and cache invalidation, not duplicate server-authoritative business rules.
 - `apiTypes.generated.ts` is generated from `api/openapi.yaml`; **never edit generated types directly**.
@@ -120,7 +120,7 @@ app/ → home/ → features/ → shared/
 
 1. **Colocation:** `taskEditor.module.css` belongs beside `taskEditor.tsx`; a component with no unique styles does not require an empty CSS file.
 2. **CSS class casing:** use kebab-case, e.g. `.task-title` and `.is-active`. With CSS Modules, reference as `styles["task-title"]` (or the repository's existing class-name binding helper).
-3. **Global stylesheet scope:** `tokens.css` owns tokens/theme, `reset.css` owns reset, `globals.css` owns document foundations (e.g. `html`/`body`). Shared buttons, dialogs and toasts should own their module styles, not add component selectors to globals.
+3. **Global stylesheet scope:** `tokens.css` owns tokens/theme, `reset.css` owns reset, `globals.css` owns document foundations (e.g. `html`/`body`). Shared buttons, form controls, alerts, disclosures, comboboxes, switches, dialogs and toasts own their module styles, not component selectors in globals. Keep only reusable utilities in `uiPrimitives.module.css`; `bindStyles` takes a single class-name argument and components own their semantic hooks.
 4. **Third-party styling:** scope FullCalendar overrides **inside the owning Calendar CSS Module**, under a local wrapper and only use `:global(...)` for third-party class selectors. Do not style all calendars globally.
 5. **Regression checks:** dark/light mode, breakpoints, portal/dialog stacking, hover/focus states, drag-and-drop and Calendar rendering. Dynamic values may use CSS custom properties or inline styles; static layout rules belong in CSS Modules.
 

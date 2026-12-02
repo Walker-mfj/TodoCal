@@ -66,7 +66,7 @@ export function TimezonePicker({
       />
       <Button
         type="button"
-        className={cx("device", true)}
+        className={cx("device")}
         disabled={disabled || !device}
         onClick={() => onChange(device)}
       >

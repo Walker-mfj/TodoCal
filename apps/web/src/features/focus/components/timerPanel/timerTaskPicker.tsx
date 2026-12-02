@@ -59,11 +59,7 @@ export function TimerTaskPicker({
         </small>
       )}
       {choices.error && (
-        <Button
-          type="button"
-          onClick={() => void choices.refetch()}
-          className={cx("", true)}
-        >
+        <Button type="button" onClick={() => void choices.refetch()}>
           Retry loading tasks
         </Button>
       )}

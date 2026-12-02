@@ -285,7 +285,6 @@ export function TaskEditor({
                 onSaved();
               }
             }}
-            className={cx("", true)}
           >
             Discard draft and reload
           </Button>

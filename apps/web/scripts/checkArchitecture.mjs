@@ -53,18 +53,43 @@ export function checkArchitecture(project = web) {
           details: ["Collapsible", "collapsible"],
           summary: ["Collapsible", "collapsible"],
         };
-        const owner = owners[tag];
-        if (
-          Object.hasOwn(owners, tag) &&
-          !owner.slice(1).some((dir) => {
-            return relative === `shared/components/${dir}/${dir}.tsx`;
-          })
-        ) {
-          const position = node.getStart(source);
-          const { line } = source.getLineAndCharacterOfPosition(position);
-          problems.add(
-            relative + ":" + (line + 1) + " must use shared " + owner[0],
-          );
+        const role = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(source) === "role",
+        )?.initializer;
+        const literalRole =
+          role && ts.isStringLiteral(role)
+            ? role.text
+            : role &&
+                ts.isJsxExpression(role) &&
+                role.expression &&
+                ts.isStringLiteralLike(role.expression)
+              ? role.expression.text
+              : undefined;
+        const interactiveOwners = {
+          combobox: ["Combobox", "combobox"],
+          switch: ["Switch", "switch"],
+        };
+        const requiredOwners = [
+          Object.hasOwn(owners, tag) ? owners[tag] : undefined,
+          literalRole && Object.hasOwn(interactiveOwners, literalRole)
+            ? interactiveOwners[literalRole]
+            : undefined,
+        ];
+        for (const owner of requiredOwners) {
+          if (
+            owner &&
+            !owner.slice(1).some((dir) => {
+              return relative === `shared/components/${dir}/${dir}.tsx`;
+            })
+          ) {
+            const position = node.getStart(source);
+            const { line } = source.getLineAndCharacterOfPosition(position);
+            problems.add(
+              relative + ":" + (line + 1) + " must use shared " + owner[0],
+            );
+          }
         }
       }
       let specifier;

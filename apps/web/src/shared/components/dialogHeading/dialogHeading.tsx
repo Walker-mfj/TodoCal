@@ -29,7 +29,7 @@ export function DialogHeading({
       <h2 id={id}>{title}</h2>
       <Button
         type="button"
-        className={cx("app-dialog-close icon-button", true)}
+        className={cx("app-dialog-close icon-button")}
         aria-label="Close dialog"
         disabled={disabled}
         onClick={onClose}

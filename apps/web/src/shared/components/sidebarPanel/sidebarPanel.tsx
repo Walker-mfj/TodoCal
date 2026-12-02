@@ -71,7 +71,7 @@ export function SidebarPanel({
         </div>
         <Button
           type="button"
-          className={cx("icon-button", true)}
+          className={cx("icon-button")}
           aria-label={closeLabel}
           disabled={disabled}
           onClick={() => void onClose()}

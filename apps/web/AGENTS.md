@@ -43,6 +43,8 @@ Mandatory for all frontend changes.
 
 - **UI009 — Interactive primitives:** Use shared `Collapsible` for native disclosure, `Combobox` for searchable selection and `Switch` for binary preferences. Preserve native keyboard and focus behavior, controlled state and accessible names. Feature owners retain domain options, filtering rules and persistence. Do not use Switch as a substitute for a form Checkbox.
 
+- **UI010 — Style ownership:** Shared primitives own their intrinsic styles and semantic hooks. Use `bindStyles(value)` only to bind local or genuinely shared utility classes; do not add a second control flag or manually attach an owned control class. Keep feature layout in consumers, retain existing semantic selectors needed by integrations, and do not recreate removed form, alert, or spinner styles in utility CSS. Button owns its loading presentation; retain independent LoadingIndicator for legitimate non-button pending states under UI003/UI004.
+
 Loading UI must preserve keyboard behavior, respect reduced motion, expose appropriate aria-busy and accessible status, and hide decorative indicators from assistive technology.
 
 Run format, lint (including UI001–UI005), architecture, typecheck and tests per [quality checks](../../docs/architecture/qualityChecks.md). Review indirect/computed cases and asset ownership manually; automated checks are not exhaustive.

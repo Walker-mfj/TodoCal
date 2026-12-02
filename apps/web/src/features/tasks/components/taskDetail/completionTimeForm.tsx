@@ -6,9 +6,7 @@ import { Button } from "../../../../shared/components/button/button";
 import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
-import { bindStyles } from "../../../../shared/utils/classNames";
 import type { Task } from "../../../../shared/api/domainTypes";
-const cx = bindStyles();
 export function CompletionTimeForm({
   task,
   zone,

@@ -43,7 +43,7 @@ export function Alert({
     .join(" ");
   const content = showIcon ? (
     <>
-      <Icon size={14} aria-hidden="true" />
+      <Icon size={14} className={styles.icon} aria-hidden="true" />
       {children}
     </>
   ) : (

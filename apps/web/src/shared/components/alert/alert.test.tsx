@@ -23,10 +23,8 @@ it("keeps tones independent from announcement policy", () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Urgent warning");
   const status = screen.getByRole("status");
   expect(status).toHaveTextContent("Saved");
-  expect(status.querySelector("svg")).toHaveAttribute(
-    "aria-hidden",
-    "true",
-  );
+  const icon = status.querySelector("svg");
+  expect(icon).toHaveAttribute("aria-hidden", "true");
 });
 
 it("supports native hosts, refs and compact field errors", () => {

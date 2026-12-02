@@ -38,12 +38,10 @@ test("recurrence dialog fits mobile/desktop in both themes", async ({
         expect(
           await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true);
-        await expect(
-          dialog.getByRole("button", { name: "This occurrence", exact: true }),
-        ).toBeVisible();
-        await expect(
-          dialog.getByRole("button", { name: "This and following", exact: true }),
-        ).toBeVisible();
+        for (const name of ["This occurrence", "This and following"]) {
+          const action = dialog.getByRole("button", { name, exact: true });
+          await expect(action).toBeVisible();
+        }
       });
     }
   }

@@ -88,7 +88,9 @@ export function SettingsForm(props: Props) {
         <h2>Settings</h2>
         {error ? (
           <>
-            <Alert tone="error" variant="plain" role="alert">{error}</Alert>
+            <Alert tone="error" variant="plain" role="alert">
+              {error}
+            </Alert>
             <Button className={cx("", true)} onClick={() => void load()}>
               Retry loading settings
             </Button>

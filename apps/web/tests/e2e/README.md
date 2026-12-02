@@ -6,7 +6,7 @@ Use one test per coherent user journey, with `test.step()` for meaningful phases
 
 | Original coverage                                                                                          | Owner after refactor                | Decision                                                                                          |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Dialog: mobile/desktop viewport fit | `dialogLayout.spec.tsx` | Keep overflow and visible action checks; omit cosmetic alignment assertions |
+| Dialog: mobile/desktop viewport fit                                                                        | `dialogLayout.spec.tsx`             | Keep overflow and visible action checks; omit cosmetic alignment assertions                       |
 | Calendar range selection, validation, immediate saves, off-week creation; create preview from draftPreview | `calendar.spec.ts` creation journey | Select → validate → preview → save → recurring save → off-week save                               |
 | Draft editing, discard, slot retargeting                                                                   | `draftPreview.spec.ts`              | Independent API seed; verify saved identity and unsaved data                                      |
 | Past-month creation in toast; historical completion/edit/report in taskUx                                  | `taskUx.spec.ts` historical journey | UI creation → completion → edit → daily report                                                    |

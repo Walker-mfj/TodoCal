@@ -44,6 +44,10 @@
 .success svg {
   vertical-align: middle;
 }
+.icon {
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
 .surface.field {
   display: block;
   font-weight: 400;

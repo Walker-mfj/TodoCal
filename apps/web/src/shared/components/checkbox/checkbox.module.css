@@ -1,0 +1,23 @@
+input:where(.checkbox) {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 9px 10px;
+  background: var(--color-panel);
+  color: var(--color-ink);
+}
+input:where(.checkbox):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+:where(.checkbox)[aria-invalid="true"] {
+  border-color: var(--color-invalid);
+  outline-color: var(--color-invalid);
+}
+input:where(.checkbox)[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-accent);
+}

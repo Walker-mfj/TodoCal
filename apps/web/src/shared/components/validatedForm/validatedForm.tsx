@@ -66,7 +66,12 @@ export function ValidatedForm({
           .trim();
         if (label) field.setAttribute("aria-label", label);
       }
-      setHost(field.parentElement);
+      const parent = field.parentElement;
+      setHost(
+        parent?.hasAttribute("data-select-wrapper")
+          ? parent.parentElement
+          : parent,
+      );
       setError(text);
       field.focus();
     },

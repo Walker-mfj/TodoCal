@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
 import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
@@ -389,8 +390,7 @@ export function TaskDetail({
                 history are retained.
               </p>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={confirmCompleted}
                   onChange={(event) =>
                     setConfirmCompleted(event.target.checked)

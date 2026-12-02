@@ -1,4 +1,7 @@
 "use client";
+import { Input } from "../../../../shared/components/input/input";
+import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
+import { Select } from "../../../../shared/components/select/select";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 import { Button } from "../../../../shared/components/button/button";
 import { useSuccessToast } from "../../../../shared/components/toast/toast";
@@ -275,16 +278,13 @@ function SettingsEditor({
             <h3>Workspace</h3>
             <label className={cx("", true)}>
               Appearance
-              <span className={cx("select-wrap")}>
-                <select
-                  value={draft.appearance}
-                  onChange={(e) => field("appearance", e.target.value)}
-                  className={cx("", true)}
-                >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                </select>
-              </span>
+              <Select
+                value={draft.appearance}
+                onChange={(e) => field("appearance", e.target.value)}
+              >
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </Select>
             </label>
             <TimezonePicker
               value={draft.timezone}
@@ -302,38 +302,35 @@ function SettingsEditor({
             <div className={cx("form-row")}>
               <label className={cx("", true)}>
                 Focus minutes
-                <input
+                <Input
                   type="number"
                   required
                   min={1}
                   max={180}
                   value={draft.focusMinutes}
                   onChange={(e) => field("focusMinutes", +e.target.value)}
-                  className={cx("", true)}
                 />
               </label>
               <label className={cx("", true)}>
                 Short break minutes
-                <input
+                <Input
                   type="number"
                   required
                   min={1}
                   max={60}
                   value={draft.shortBreakMinutes}
                   onChange={(e) => field("shortBreakMinutes", +e.target.value)}
-                  className={cx("", true)}
                 />
               </label>
               <label className={cx("", true)}>
                 Long break minutes
-                <input
+                <Input
                   type="number"
                   required
                   min={1}
                   max={60}
                   value={draft.longBreakMinutes}
                   onChange={(e) => field("longBreakMinutes", +e.target.value)}
-                  className={cx("", true)}
                 />
               </label>
             </div>
@@ -341,35 +338,29 @@ function SettingsEditor({
           <section className={cx("section")}>
             <h3>Sound</h3>
             <label className={cx("check-label", true)}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={draft.sound}
                 onChange={(e) => field("sound", e.target.checked)}
-                className={cx("", true)}
               />
               Timer sound
             </label>
             <label className={cx("", true)}>
               Completion sound
-              <span className={cx("select-wrap")}>
-                <select
-                  value={draft.timerSound ?? "classic"}
-                  disabled={!draft.sound}
-                  onChange={(e) => field("timerSound", e.target.value)}
-                  className={cx("", true)}
-                >
-                  {timerSounds.map((sound) => (
-                    <option key={sound.value} value={sound.value}>
-                      {sound.label}
-                    </option>
-                  ))}
-                </select>
-              </span>
+              <Select
+                value={draft.timerSound ?? "classic"}
+                disabled={!draft.sound}
+                onChange={(e) => field("timerSound", e.target.value)}
+              >
+                {timerSounds.map((sound) => (
+                  <option key={sound.value} value={sound.value}>
+                    {sound.label}
+                  </option>
+                ))}
+              </Select>
             </label>
             <label className={cx("", true)}>
               Sound volume
-              <input
-                className={cx("", true)}
+              <Input
                 type="range"
                 aria-label="Sound volume"
                 min={0}

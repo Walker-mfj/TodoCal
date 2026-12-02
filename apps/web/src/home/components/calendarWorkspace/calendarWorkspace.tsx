@@ -50,8 +50,8 @@ export function CalendarWorkspace({
     <>
       <div className={cx("calendar-card")}>
         {calendar.error ? (
-          <p className={cx("error")} role="alert">
-            {errorMessage(calendar.error)}
+          <p className={cx("error calendar-retry")} role="alert">
+            <span>{errorMessage(calendar.error)}</span>
             <Button
               onClick={() => void calendar.refetch()}
               className={cx("", true)}

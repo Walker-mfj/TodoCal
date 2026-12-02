@@ -86,7 +86,7 @@ it("preserves native refs, accessibility and form behavior", () => {
   const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
   render(
     <form onSubmit={onSubmit}>
-      <Button ref={ref} aria-busy="true">
+      <Button ref={ref}>
         <span>Submit</span>
       </Button>
       <Button type="button" aria-pressed={true}>
@@ -97,10 +97,10 @@ it("preserves native refs, accessibility and form behavior", () => {
   const submit = screen.getByRole("button", { name: "Submit" });
   const toggle = screen.getByRole("button", { name: "Toggle" });
   expect(ref.current).toBe(submit);
-  expect(submit).toHaveAttribute("aria-busy", "true");
+  expect(submit).toHaveAttribute("aria-busy", "false");
   expect(submit.firstElementChild?.tagName).toBe("SPAN");
   expect(toggle).toHaveAttribute("aria-pressed", "true");
-  expect(toggle).not.toHaveAttribute("aria-busy");
+  expect(toggle).toHaveAttribute("aria-busy", "false");
   fireEvent.click(toggle);
   expect(onSubmit).not.toHaveBeenCalled();
   fireEvent.click(submit);

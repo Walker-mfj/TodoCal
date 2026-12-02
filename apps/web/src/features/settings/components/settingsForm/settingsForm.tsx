@@ -432,26 +432,28 @@ function SettingsEditor({
               Your input is kept. Review the latest settings before applying it
               again.
             </p>
-            <Button
-              type="button"
-              disabled={recovering || disabled}
-              onClick={() =>
-                void actions.run("reapply", () => recoverDraft(true))
-              }
-              loading={Boolean(actions.isPending("reapply"))}
-            >
-              Reapply draft to latest settings
-            </Button>
-            <Button
-              type="button"
-              disabled={recovering || disabled}
-              onClick={() =>
-                void actions.run("discard", () => recoverDraft(false))
-              }
-              loading={Boolean(actions.isPending("discard"))}
-            >
-              Discard draft and reload settings
-            </Button>
+            <div className={cx("conflict-actions")}>
+              <Button
+                type="button"
+                disabled={recovering || disabled}
+                onClick={() =>
+                  void actions.run("reapply", () => recoverDraft(true))
+                }
+                loading={Boolean(actions.isPending("reapply"))}
+              >
+                Reapply draft to latest settings
+              </Button>
+              <Button
+                type="button"
+                disabled={recovering || disabled}
+                onClick={() =>
+                  void actions.run("discard", () => recoverDraft(false))
+                }
+                loading={Boolean(actions.isPending("discard"))}
+              >
+                Discard draft and reload settings
+              </Button>
+            </div>
           </div>
         )}
         <Button

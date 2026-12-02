@@ -90,3 +90,10 @@
     gap: 12px;
   }
 }
+
+.calendar-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

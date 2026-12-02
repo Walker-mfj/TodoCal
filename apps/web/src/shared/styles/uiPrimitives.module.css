@@ -43,12 +43,6 @@
   background: var(--color-accent-soft);
   border: 1px solid var(--color-border);
 }
-.notice button {
-  margin-left: 8px;
-}
-.error button {
-  margin-left: 8px;
-}
 .notice svg {
   vertical-align: middle;
 }

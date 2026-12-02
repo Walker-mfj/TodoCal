@@ -3,7 +3,7 @@ import { Pause } from "lucide-react";
 import { expect, it, vi } from "vitest";
 import { Button } from "./button";
 
-it("keeps the full label, replaces the icon, and disables only while pending", () => {
+it("keeps the label and replaces the icon while loading", () => {
   const onClick = vi.fn();
   const view = render(
     <Button loading={false} icon={<Pause />} onClick={onClick}>
@@ -53,7 +53,7 @@ it("preserves native button props and icon-only controls", () => {
   expect(button).toHaveAttribute("aria-busy", "false");
 });
 
-it("defaults to neutral outlined without requiring color or variant", () => {
+it("defaults to neutral outlined", () => {
   render(<Button className="wide">Cancel</Button>);
   const button = screen.getByRole("button", { name: "Cancel" });
   expect(button).toBeEnabled();
@@ -63,24 +63,27 @@ it("defaults to neutral outlined without requiring color or variant", () => {
   expect(button).not.toHaveAttribute("color");
 });
 
-it.each(["neutral", "primary", "danger"] as const)(
-  "supports every variant independently of the %s color",
-  (color) => {
-    const variants = ["outlined", "dashed", "solid", "filled"] as const;
-    render(
-      <>
-        {variants.map((variant) => (
-          <Button key={variant} color={color} variant={variant}>
-            {variant}
+it("supports all color and variant combinations", () => {
+  const colors = ["neutral", "primary", "danger"] as const;
+  const variants = ["outlined", "dashed", "solid", "filled"] as const;
+  render(
+    <>
+      {colors.flatMap((color) =>
+        variants.map((variant) => (
+          <Button key={color + variant} color={color} variant={variant}>
+            {color} {variant}
           </Button>
-        ))}
-      </>,
-    );
+        )),
+      )}
+    </>,
+  );
+  for (const color of colors) {
     for (const variant of variants) {
-      const button = screen.getByRole("button", { name: variant });
+      const name = color + " " + variant;
+      const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("data-button-color", color);
       expect(button).toHaveAttribute("data-button-variant", variant);
       expect(button).toBeEnabled();
     }
-  },
-);
+  }
+});

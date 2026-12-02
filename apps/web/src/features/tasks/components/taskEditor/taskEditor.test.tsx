@@ -558,7 +558,8 @@ it("keeps the initiating label while saving and retrying", async () => {
         reject = fail;
       }),
   );
-  render(<TaskEditor {...base} owner="label" execute={execute as never} />);
+  const props = { ...base, owner: "label", execute: execute as never };
+  render(<TaskEditor {...props} />);
   fireEvent.change(screen.getByLabelText("Task title"), {
     target: { value: "Read" },
   });

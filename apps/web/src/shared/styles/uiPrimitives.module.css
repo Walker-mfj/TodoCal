@@ -8,34 +8,8 @@
   color: var(--color-muted);
   margin-bottom: 10px;
 }
-.primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 600;
-}
-.primary:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--color-accent) 85%, var(--color-ink));
-}
 .wide {
   width: 100%;
-}
-.text-button {
-  border: 0;
-  background: transparent;
-  padding: 8px 0;
-  color: var(--color-accent);
-}
-.icon-button {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  flex-shrink: 0;
-}
-.danger {
-  color: var(--color-danger-text);
 }
 .error {
   padding: 12px;
@@ -164,32 +138,6 @@
   padding: 14px 16px;
   border-left-width: 4px;
 }
-button.danger:hover:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--color-danger-action) 12%,
-    var(--color-panel)
-  );
-  color: var(--color-ink);
-  border-color: var(--color-danger-action);
-}
-
-button.danger-solid {
-  background: var(--color-danger-action);
-  border-color: var(--color-danger-action);
-  color: var(--color-on-danger-action);
-}
-button.danger-solid:hover:not(:disabled) {
-  background: var(--color-danger-action-hover);
-  border-color: var(--color-danger-action-hover);
-  color: var(--color-on-danger-action);
-}
-button.danger-solid:focus-visible {
-  background: var(--color-danger-action-hover);
-  border-color: var(--color-danger-action-hover);
-  color: var(--color-on-danger-action);
-}
-
 .sr-only {
   position: absolute;
   width: 1px;

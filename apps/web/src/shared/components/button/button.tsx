@@ -1,11 +1,9 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { LoadingIndicator } from "../loadingIndicator/loadingIndicator";
-import { bindStyles } from "../../utils/classNames";
-
-const cx = bindStyles();
+import styles from "./button.module.css";
 
 type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy" | "color"> & {
-  color?: "neutral" | "primary" | "danger";
+  color?: "default" | "primary" | "danger";
   variant?: "outlined" | "dashed" | "solid" | "filled";
   loading?: boolean;
   icon?: ReactNode;
@@ -14,7 +12,7 @@ type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy" | "color"> & {
 
 export function Button({
   loading,
-  color = "neutral",
+  color = "default",
   variant = "outlined",
   icon,
   spinnerSize,
@@ -23,7 +21,9 @@ export function Button({
   className,
   ...props
 }: Props) {
-  const classes = [cx("", true), className].filter(Boolean).join(" ");
+  const classes = ["control", styles.button, className]
+    .filter(Boolean)
+    .join(" ");
   const hasLoadingContent = loading !== undefined || icon !== undefined;
   return (
     <button

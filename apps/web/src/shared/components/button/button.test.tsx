@@ -53,18 +53,18 @@ it("preserves native button props and icon-only controls", () => {
   expect(button).toHaveAttribute("aria-busy", "false");
 });
 
-it("defaults to neutral outlined", () => {
+it("defaults to default outlined", () => {
   render(<Button className="wide">Cancel</Button>);
   const button = screen.getByRole("button", { name: "Cancel" });
   expect(button).toBeEnabled();
   expect(button).toHaveClass("wide");
-  expect(button).toHaveAttribute("data-button-color", "neutral");
+  expect(button).toHaveAttribute("data-button-color", "default");
   expect(button).toHaveAttribute("data-button-variant", "outlined");
   expect(button).not.toHaveAttribute("color");
 });
 
 it("supports all color and variant combinations", () => {
-  const colors = ["neutral", "primary", "danger"] as const;
+  const colors = ["default", "primary", "danger"] as const;
   const variants = ["outlined", "dashed", "solid", "filled"] as const;
   render(
     <>

@@ -138,13 +138,17 @@ select:where(.control) {
   appearance: none;
   padding-right: 36px;
 }
-/* Reserve symmetric spinner space and all pending/idle labels to keep text centered. */
+/* Reserve labels; add symmetric spinner padding only while it is rendered. */
 button:where(.control)[data-pending-control] {
   position: relative;
   display: inline-grid;
   grid-template-areas: "label";
-  padding-inline: 36px;
   text-align: center;
+}
+button:where(.control)[data-pending-control]:has(
+  > [data-button-content] :global(.lucide-loader-circle)
+) {
+  padding-inline: 36px;
 }
 button:where(.control)[data-pending-control] > [data-button-content],
 button:where(.control)[data-pending-control] > [data-button-reserve] {

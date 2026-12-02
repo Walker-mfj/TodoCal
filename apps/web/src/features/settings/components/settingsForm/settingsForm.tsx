@@ -1,7 +1,7 @@
 "use client";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
-import { ToastNotice } from "../../../../shared/components/toast/toast";
+import { useSuccessToast } from "../../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 
@@ -137,7 +137,7 @@ function SettingsEditor({
   const setNotifications = (notifications: NotificationPreferences) =>
     setCombined((old) => ({ ...old, notifications }));
   const [devicePending, setDevicePending] = useState(false);
-  const [savedCount, setSavedCount] = useState(0);
+  const notifySuccess = useSuccessToast();
   const actions = usePendingAction();
   const [recovering, setRecovering] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
@@ -253,7 +253,7 @@ function SettingsEditor({
             },
             (saved) => {
               setCombined(saved);
-              setSavedCount((count) => count + 1);
+              notifySuccess("Changes saved.");
               void refresh();
               void reload();
             },
@@ -421,11 +421,6 @@ function SettingsEditor({
         />
         {loadError && <p role="alert">{loadError}</p>}
         {recoveryError && <p role="alert">{recoveryError}</p>}
-        {savedCount > 0 && (
-          <ToastNotice tone="success" resetKey={String(savedCount)}>
-            Changes saved.
-          </ToastNotice>
-        )}
         {command.error && (
           <p role="alert" className={cx("error")}>
             {command.error}

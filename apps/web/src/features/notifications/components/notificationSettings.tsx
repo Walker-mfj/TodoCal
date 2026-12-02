@@ -2,7 +2,7 @@
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 
 import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
-import { ToastNotice } from "../../../shared/components/toast/toast";
+import { useSuccessToast } from "../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
@@ -46,9 +46,7 @@ export function NotificationSettings({
   const [checking, setChecking] = useState(true);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState({ message: "", sequence: 0 });
-  const notifySuccess = (message: string) =>
-    setNotice((old) => ({ message, sequence: old.sequence + 1 }));
+  const notifySuccess = useSuccessToast();
   const alive = useRef(false);
   const command = useCommand(
     execute,
@@ -237,11 +235,6 @@ export function NotificationSettings({
           <p role="alert" className={cx("error")}>
             {error || command.error}
           </p>
-        )}
-        {notice.message && (
-          <ToastNotice tone="success" resetKey={String(notice.sequence)}>
-            {notice.message}
-          </ToastNotice>
         )}
         <fieldset className={cx("", true)} disabled={disabled || pending}>
           <legend className={cx("sr-only")}>Reminder types</legend>

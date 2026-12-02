@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import { timezoneSearchText } from "../../../../shared/utils/timezone";
+import {
+  canonicalTimezone,
+  timezoneSearchText,
+} from "../../../../shared/utils/timezone";
 import styles from "./timezonePicker.module.css";
 const cx = bindStyles(styles);
 const commonZones = [
@@ -34,7 +37,13 @@ export function TimezonePicker({
       setZones(Intl.supportedValuesOf("timeZone"));
     }
   }, []);
-  const options = [...new Set([...zones, ...commonZones, value, device])]
+  // Labels use canonical names; values retain the original identifier for BE fallback.
+  const identifiers = new Map<string, string>();
+  for (const zone of [value, device, ...zones, ...commonZones]) {
+    if (zone && !identifiers.has(canonicalTimezone(zone)))
+      identifiers.set(canonicalTimezone(zone), zone);
+  }
+  const options = [...identifiers.keys()]
     .filter(
       (zone) =>
         zone &&
@@ -70,7 +79,7 @@ export function TimezonePicker({
           }
           autoComplete="off"
           className={cx("", true)}
-          value={search ?? value}
+          value={search ?? canonicalTimezone(value)}
           onFocus={() => {
             setOpen(true);
             setActive(-1);
@@ -100,8 +109,10 @@ export function TimezonePicker({
               );
             } else if (e.key === "Enter" && open) {
               e.preventDefault();
-              if (active >= 0 && options[active]) choose(options[active]);
-              else if (options.length === 1) choose(options[0]);
+              if (active >= 0 && options[active])
+                choose(identifiers.get(options[active])!);
+              else if (options.length === 1)
+                choose(identifiers.get(options[0])!);
             } else if (e.key === "Escape" && open) {
               e.preventDefault();
               e.stopPropagation();
@@ -124,10 +135,10 @@ export function TimezonePicker({
                   key={zone}
                   id={`${id}-option-${index}`}
                   role="option"
-                  aria-selected={zone === value}
+                  aria-selected={zone === canonicalTimezone(value)}
                   className={cx(index === active ? "active" : "option")}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => choose(zone)}
+                  onClick={() => choose(identifiers.get(zone)!)}
                 >
                   {zone}
                 </li>
@@ -147,7 +158,7 @@ export function TimezonePicker({
       </button>
       {device && (
         <small className={cx("hint")}>
-          Device: {device}. Apply with Save changes.
+          Device: {canonicalTimezone(device)}. Apply with Save changes.
         </small>
       )}
     </div>

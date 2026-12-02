@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
 
 import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
@@ -61,19 +61,9 @@ export function CompletionTimeForm({
         />
       </label>
       <small>Time uses {zone}; the scheduled date stays unchanged.</small>
-      <button
-        disabled={locked}
-        className={cx("", true)}
-        data-pending-control="true"
-        aria-busy={Boolean(saving)}
-      >
-        <span data-button-content="true">
-          {saving && <LoadingIndicator />}Save completion time
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Save completion time
-        </span>
-      </button>
+      <Button disabled={locked} loading={Boolean(saving)}>
+        Save completion time
+      </Button>
       {completionError && <p role="alert">{completionError}</p>}
     </form>
   );

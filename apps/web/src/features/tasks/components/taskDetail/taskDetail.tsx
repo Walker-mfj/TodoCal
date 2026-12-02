@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -248,24 +248,15 @@ export function TaskDetail({
         </p>
       )}
       <div className={cx("button-stack")}>
-        <button
-          className={cx("primary", true)}
+        <Button
+          color="primary"
+          variant="solid"
           disabled={locked}
           onClick={() => void actions.run("complete", () => onComplete(task))}
-          data-pending-control="true"
-          aria-busy={Boolean(actions.isPending("complete"))}
+          loading={Boolean(actions.isPending("complete"))}
         >
-          <span data-button-content="true">
-            {actions.isPending("complete") && <LoadingIndicator />}
-            {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Mark incomplete
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Mark complete
-          </span>
-        </button>
+          {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
+        </Button>
         <button disabled={locked} onClick={onEdit} className={cx("", true)}>
           Edit task
         </button>
@@ -305,42 +296,27 @@ export function TaskDetail({
           {command.error}
         </p>
       )}
-      <button
-        className={cx("danger wide", true)}
+      <Button
+        color="danger"
+        className={cx("wide")}
         disabled={locked}
         onClick={() => {
           setConfirmCompleted(false);
           if (task.seriesId) setDeleteChoice(true);
           else remove();
         }}
-        data-pending-control="true"
-        aria-busy={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
+        loading={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
       >
-        <span data-button-content="true">
-          {actions.isPending(`DELETE:/tasks/${task.id}`) && (
-            <LoadingIndicator />
-          )}
-          Delete task
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Delete task
-        </span>
-      </button>
+        Delete task
+      </Button>
       {command.uncertain && (
-        <button
+        <Button
           disabled={command.busy}
           onClick={() => void runCommand("", "", null)}
-          className={cx("", true)}
-          data-pending-control="true"
-          aria-busy={Boolean(actions.isPending(":"))}
+          loading={Boolean(actions.isPending(":"))}
         >
-          <span data-button-content="true">
-            {actions.isPending(":") && <LoadingIndicator />}Retry request
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry request
-          </span>
-        </button>
+          Retry request
+        </Button>
       )}
       {deleteChoice && (
         <Dialog
@@ -350,15 +326,11 @@ export function TaskDetail({
           description="Choose what to remove. Focus session history is retained."
           actions={
             <>
-              <button
-                className={cx("danger", true)}
-                disabled={locked}
-                onClick={remove}
-              >
+              <Button color="danger" disabled={locked} onClick={remove}>
                 Delete this occurrence
-              </button>
-              <button
-                className={cx("danger", true)}
+              </Button>
+              <Button
+                color="danger"
                 disabled={
                   locked ||
                   !stopDate ||
@@ -375,7 +347,7 @@ export function TaskDetail({
                 onClick={stop}
               >
                 This and following
-              </button>
+              </Button>
             </>
           }
         >

@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -182,8 +182,8 @@ export function TimerPanel({
           settlementPending={focus.query.isFetching}
         />
         <div className={cx("focus-actions")}>
-          <button
-            className={cx("focus-start", true)}
+          <Button
+            className={cx("focus-start")}
             disabled={
               focus.blocked ||
               (!active && !valid) ||
@@ -198,88 +198,43 @@ export function TimerPanel({
                   : focus.start(kind, selectedTask?.id, minutes),
               )
             }
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending("primary") && focus.connected)}
+            loading={Boolean(actions.isPending("primary") && focus.connected)}
           >
-            <span data-button-content="true">
-              {actions.isPending("primary") && focus.connected && (
-                <LoadingIndicator />
-              )}
-              {active
-                ? active.status === "paused"
-                  ? "Resume"
-                  : "Pause"
-                : "Start session"}
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Resume
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Pause
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Start session
-            </span>
-          </button>
+            {active
+              ? active.status === "paused"
+                ? "Resume"
+                : "Pause"
+              : "Start session"}
+          </Button>
           {active && (
-            <button
+            <Button
               disabled={focus.blocked}
               onClick={() => void actions.run("end", () => focus.change("end"))}
-              className={cx("", true)}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending("end") && focus.connected)}
+              loading={Boolean(actions.isPending("end") && focus.connected)}
             >
-              <span data-button-content="true">
-                {actions.isPending("end") && focus.connected && (
-                  <LoadingIndicator />
-                )}
-                End session
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
-                End session
-              </span>
-            </button>
+              End session
+            </Button>
           )}
         </div>
         {focus.command.error && <p role="alert">{focus.command.error}</p>}
         {focus.command.uncertain && (
-          <button
+          <Button
             disabled={!focus.connected || focus.command.busy}
             onClick={() => void actions.run("retry", focus.retry)}
-            className={cx("", true)}
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending("retry") && focus.connected)}
+            loading={Boolean(actions.isPending("retry") && focus.connected)}
           >
-            <span data-button-content="true">
-              {actions.isPending("retry") && focus.connected && (
-                <LoadingIndicator />
-              )}
-              Retry timer action
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Retry timer action
-            </span>
-          </button>
+            Retry timer action
+          </Button>
         )}
         {focus.query.error && (
-          <button
+          <Button
             onClick={() =>
               void actions.run("refresh", () => focus.query.refetch())
             }
-            className={cx("", true)}
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending("refresh") && focus.connected)}
+            loading={Boolean(actions.isPending("refresh") && focus.connected)}
           >
-            <span data-button-content="true">
-              {actions.isPending("refresh") && focus.connected && (
-                <LoadingIndicator />
-              )}
-              Refresh timer
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Refresh timer
-            </span>
-          </button>
+            Refresh timer
+          </Button>
         )}
         {!active && focus.state?.last && (
           <p role="status" className={cx("focus-session-result")}>
@@ -300,22 +255,15 @@ export function TimerPanel({
           Settings → Notifications. Timer sound is a separate setting.
         </p>
         {focus.permission === "default" && (
-          <button
-            className={cx("focus-free", true)}
+          <Button
+            className={cx("focus-free")}
             onClick={() =>
               void actions.run("permission", focus.enableNotifications)
             }
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending("permission"))}
+            loading={Boolean(actions.isPending("permission"))}
           >
-            <span data-button-content="true">
-              {actions.isPending("permission") && <LoadingIndicator />}Enable
-              completion notifications
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Enable completion notifications
-            </span>
-          </button>
+            Enable completion notifications
+          </Button>
         )}
         {focus.permission === "denied" && (
           <p role="status">

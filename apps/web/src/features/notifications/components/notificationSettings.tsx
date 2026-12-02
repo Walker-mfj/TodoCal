@@ -1,7 +1,8 @@
 "use client";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 
-import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../shared/components/button/button";
+import { useSuccessToast } from "../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
@@ -45,7 +46,7 @@ export function NotificationSettings({
   const [checking, setChecking] = useState(true);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const notifySuccess = useSuccessToast();
   const alive = useRef(false);
   const command = useCommand(
     execute,
@@ -92,9 +93,8 @@ export function NotificationSettings({
   );
   function revokeButton(device: NotificationState["subscriptions"][number]) {
     return (
-      <button
+      <Button
         type="button"
-        className={cx("", true)}
         disabled={busy}
         aria-label={`Revoke notifications for ${device.deviceName || "browser"}`}
         onClick={() =>
@@ -103,32 +103,22 @@ export function NotificationSettings({
             "DELETE",
             {},
             () => {
-              setNotice("Device notifications revoked.");
+              notifySuccess("Device notifications revoked.");
               void reload();
             },
           )
         }
-        data-pending-control="true"
-        aria-busy={Boolean(
+        loading={Boolean(
           actions.isPending(`DELETE:/notifications/subscriptions/${device.id}`),
         )}
       >
-        <span data-button-content="true">
-          {actions.isPending(
-            `DELETE:/notifications/subscriptions/${device.id}`,
-          ) && <LoadingIndicator />}
-          Revoke
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Revoke
-        </span>
-      </button>
+        Revoke
+      </Button>
     );
   }
   async function enable() {
     setPreparing(true);
     setError("");
-    setNotice("");
     try {
       const subscription = await subscribeBrowserPush(state.publicKey || "");
       if (!alive.current) return;
@@ -137,7 +127,7 @@ export function NotificationSettings({
         "POST",
         subscription,
         () => {
-          setNotice("Device notifications enabled.");
+          notifySuccess("Device notifications enabled.");
           void reload();
         },
       );
@@ -186,31 +176,14 @@ export function NotificationSettings({
             !currentDevice &&
             state.publicKey &&
             supportsBrowserPush() && (
-              <button
+              <Button
                 type="button"
-                className={cx("", true)}
                 disabled={busy}
                 onClick={() => void enable()}
-                data-pending-control="true"
-                aria-busy={Boolean(preparing)}
+                loading={Boolean(preparing)}
               >
-                <span data-button-content="true">
-                  {preparing ? (
-                    <>
-                      <LoadingIndicator />
-                      Enabling…
-                    </>
-                  ) : (
-                    "Enable on this device"
-                  )}
-                </span>
-                <span aria-hidden="true" data-button-reserve="true">
-                  Enabling…
-                </span>
-                <span aria-hidden="true" data-button-reserve="true">
-                  Enable on this device
-                </span>
-              </button>
+                Enable on this device
+              </Button>
             )}
         </div>
         {!state.publicKey && (
@@ -234,11 +207,6 @@ export function NotificationSettings({
         {(error || command.error) && (
           <p role="alert" className={cx("error")}>
             {error || command.error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" style={{ flex: 1, minWidth: 0 }}>
-            {notice}
           </p>
         )}
         <fieldset className={cx("", true)} disabled={disabled || pending}>
@@ -351,9 +319,8 @@ export function NotificationSettings({
           </ul>
         )}
         {command.conflict && (
-          <button
+          <Button
             type="button"
-            className={cx("", true)}
             disabled={busy}
             onClick={() =>
               void actions.run("refresh-devices", async () => {
@@ -361,35 +328,20 @@ export function NotificationSettings({
                 command.dismissError();
               })
             }
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending("refresh-devices"))}
+            loading={Boolean(actions.isPending("refresh-devices"))}
           >
-            <span data-button-content="true">
-              {actions.isPending("refresh-devices") && <LoadingIndicator />}
-              Refresh devices
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Refresh devices
-            </span>
-          </button>
+            Refresh devices
+          </Button>
         )}
         {command.uncertain && (
-          <button
+          <Button
             type="button"
-            className={cx("", true)}
             disabled={disabled || command.busy}
             onClick={() => void runCommand("", "", {}, () => void reload())}
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending(":"))}
+            loading={Boolean(actions.isPending(":"))}
           >
-            <span data-button-content="true">
-              {actions.isPending(":") && <LoadingIndicator />}Retry unconfirmed
-              device change
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Retry unconfirmed device change
-            </span>
-          </button>
+            Retry unconfirmed device change
+          </Button>
         )}
       </section>
     </>

@@ -31,10 +31,6 @@ export function useCommand<T = unknown>(execute: Execute, storageKey?: string) {
       mounted.current = false;
     };
   }, [storageKey]);
-  const clearPending = () => {
-    pending.current = null;
-    if (storageKey) sessionStore.removeItem(storageKey);
-  };
   async function run(
     path: string,
     method: string,
@@ -51,25 +47,32 @@ export function useCommand<T = unknown>(execute: Execute, storageKey?: string) {
       onSuccess,
     };
     pending.current = command;
-    if (storageKey)
-      sessionStore.setItem(
-        storageKey,
-        JSON.stringify({ path: command.path, options: command.options }),
-      );
+    const serialized = JSON.stringify({
+      path: command.path,
+      options: command.options,
+    });
+    if (storageKey) sessionStore.setItem(storageKey, serialized);
+    const clearPending = () => {
+      if (pending.current === command) pending.current = null;
+      // Settlement owns the persisted command even after navigation unmounts
+      // the form. Never remove a different command saved in the meantime.
+      if (storageKey && sessionStore.getItem(storageKey) === serialized)
+        sessionStore.removeItem(storageKey);
+    };
     try {
       const response = await execute<T>(command.path, command.options);
-      if (!mounted.current) return;
       clearPending();
+      if (!mounted.current) return;
       setUncertain(false);
       (command.onSuccess || onSuccess)?.(response);
     } catch (e) {
-      if (!mounted.current) return;
-      setError(errorMessage(e));
       const ambiguous =
         !(e instanceof ApiError) || e.status >= 500 || e.status === 401;
+      if (!ambiguous) clearPending();
+      if (!mounted.current) return;
+      setError(errorMessage(e));
       setUncertain(ambiguous);
       setConflict(e instanceof ApiError && e.status === 409);
-      if (!ambiguous) clearPending();
     } finally {
       if (mounted.current) setBusy(false);
     }

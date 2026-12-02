@@ -1,6 +1,3 @@
-button:where(.control) {
-  font: inherit;
-}
 input:where(.control) {
   font: inherit;
 }
@@ -9,31 +6,6 @@ select:where(.control) {
 }
 textarea:where(.control) {
   font: inherit;
-}
-button:where(.control) {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-panel);
-  color: var(--color-ink);
-  padding: 8px 12px;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-button:where(.control):hover:not(:disabled) {
-  background: var(--color-accent-soft);
-}
-button:where(.control):disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-button:where(.control):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
 }
 input:where(.control):focus-visible {
   outline: 2px solid var(--color-accent);
@@ -137,24 +109,4 @@ textarea:where(.control):focus-visible {
 select:where(.control) {
   appearance: none;
   padding-right: 36px;
-}
-/* Reserve both icon and all existing pending/idle labels in the same grid cell. */
-button:where(.control)[data-pending-control] {
-  position: relative;
-  display: inline-grid;
-  grid-template-areas: "label";
-  padding-inline-start: 36px;
-}
-button:where(.control)[data-pending-control] > [data-button-content],
-button:where(.control)[data-pending-control] > [data-button-reserve] {
-  grid-area: label;
-}
-button:where(.control)[data-pending-control] > [data-button-reserve] {
-  visibility: hidden;
-  pointer-events: none;
-}
-button:where(.control)[data-pending-control] :global(.lucide-loader-circle) {
-  position: absolute;
-  inset-inline-start: 12px;
-  top: calc(50% - 8px);
 }

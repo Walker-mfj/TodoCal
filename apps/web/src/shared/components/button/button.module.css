@@ -1,0 +1,168 @@
+button:where(.button) {
+  font: inherit;
+}
+button:where(.button) {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-ink);
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+button:where(.button):hover:not(:disabled) {
+  background: var(--color-accent-soft);
+}
+button:where(.button):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button:where(.button):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+/* Colors define the palette; variants independently select its presentation. */
+button:where(.button[data-button-color="default"]) {
+  --button-foreground: var(--color-ink);
+  --button-border: var(--color-border);
+  --button-solid: var(--color-ink);
+  --button-on-solid: var(--color-panel);
+  --button-solid-hover: color-mix(
+    in oklch,
+    var(--color-ink) 85%,
+    var(--color-panel)
+  );
+  --button-filled: color-mix(in oklch, var(--color-ink) 8%, var(--color-panel));
+  --button-hover: var(--color-accent-soft);
+}
+button:where(.button[data-button-color="primary"]) {
+  --button-foreground: var(--color-accent);
+  --button-border: var(--color-accent);
+  --button-solid: var(--color-accent);
+  --button-on-solid: var(--color-on-accent);
+  --button-solid-hover: color-mix(
+    in oklch,
+    var(--color-accent) 85%,
+    var(--color-ink)
+  );
+  --button-filled: var(--color-accent-soft);
+  --button-hover: var(--color-accent-soft);
+}
+button:where(.button[data-button-color="danger"]) {
+  --button-foreground: var(--color-danger-text);
+  --button-border: var(--color-danger-text);
+  --button-solid: var(--color-danger-action);
+  --button-on-solid: var(--color-on-danger-action);
+  --button-solid-hover: var(--color-danger-action-hover);
+  --button-filled: color-mix(
+    in srgb,
+    var(--color-danger-action) 12%,
+    var(--color-panel)
+  );
+  --button-hover: var(--button-filled);
+}
+button:where(.button[data-button-variant="outlined"]),
+button:where(.button[data-button-variant="dashed"]) {
+  background: var(--color-panel);
+  color: var(--button-foreground);
+  border-color: var(--button-border);
+}
+button:where(.button[data-button-variant="dashed"]) {
+  border-style: dashed;
+}
+button:where(.button[data-button-variant="outlined"]):hover:not(:disabled),
+button:where(.button[data-button-variant="dashed"]):hover:not(:disabled) {
+  background: var(--button-hover);
+}
+button:where(.button[data-button-variant="solid"]) {
+  background: var(--button-solid);
+  color: var(--button-on-solid);
+  border-color: var(--button-solid);
+  font-weight: 600;
+}
+button:where(.button[data-button-variant="solid"]):hover:not(:disabled),
+button:where(.button[data-button-variant="solid"]):focus-visible {
+  background: var(--button-solid-hover);
+  border-color: var(--button-solid-hover);
+}
+button:where(.button[data-button-variant="filled"]) {
+  background: var(--button-filled);
+  color: var(--button-foreground);
+  border-color: transparent;
+}
+button:where(.button[data-button-variant="filled"]):hover:not(:disabled) {
+  background: color-mix(
+    in oklch,
+    var(--button-filled) 85%,
+    var(--button-foreground)
+  );
+}
+/* Pending buttons use normal layout and the control's own padding and gap. */
+button:where(.button)[data-pending-control] > [data-button-content] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: inherit;
+  white-space: normal;
+}
+button:where(.button)[data-pending-control] > [data-button-content] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.text-button {
+  border: 0;
+  background: transparent;
+  padding: 8px 0;
+  color: var(--color-accent);
+}
+.icon-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  flex-shrink: 0;
+}
+.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+.primary:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-accent) 85%, var(--color-ink));
+}
+.danger {
+  color: var(--color-danger-text);
+}
+button.danger:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--color-danger-action) 12%,
+    var(--color-panel)
+  );
+  color: var(--color-ink);
+  border-color: var(--color-danger-action);
+}
+
+button.danger-solid {
+  background: var(--color-danger-action);
+  border-color: var(--color-danger-action);
+  color: var(--color-on-danger-action);
+}
+button.danger-solid:hover:not(:disabled) {
+  background: var(--color-danger-action-hover);
+  border-color: var(--color-danger-action-hover);
+  color: var(--color-on-danger-action);
+}
+button.danger-solid:focus-visible {
+  background: var(--color-danger-action-hover);
+  border-color: var(--color-danger-action-hover);
+  color: var(--color-on-danger-action);
+}

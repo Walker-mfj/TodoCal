@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskEditor.module.css";
@@ -81,22 +81,30 @@ export function TaskEditor({
     storageKey,
     dirty,
   } = useTaskDraft({ owner, task, zone, seed, defaultFocusMinutes });
-  const { save, busy, error, setError, conflict, fieldError, setFieldError } =
-    useTaskSave({
-      task,
-      draft,
-      baseline,
-      zone,
-      pending,
-      setPending,
-      baseRevision,
-      seriesRevision,
-      seriesRule,
-      storageKey,
-      execute,
-      onSaved,
-      setScopePrompt,
-    });
+  const {
+    save,
+    busy,
+    retrying,
+    error,
+    setError,
+    conflict,
+    fieldError,
+    setFieldError,
+  } = useTaskSave({
+    task,
+    draft,
+    baseline,
+    zone,
+    pending,
+    setPending,
+    baseRevision,
+    seriesRevision,
+    seriesRule,
+    storageKey,
+    execute,
+    onSaved,
+    setScopePrompt,
+  });
   useEffect(() => {
     if (!task?.seriesId || !ready || seriesRule !== null) return;
     let active = true;
@@ -283,39 +291,15 @@ export function TaskEditor({
             Discard draft and reload
           </button>
         )}
-        <button
-          className={cx("primary wide", true)}
+        <Button
+          color="primary"
+          variant="solid"
+          className={cx("wide")}
           disabled={busy || disabled || conflict || !ready}
-          data-pending-control="true"
-          aria-busy={Boolean(busy)}
+          loading={Boolean(busy)}
         >
-          <span data-button-content="true">
-            {busy ? (
-              <>
-                <LoadingIndicator />
-                Saving…
-              </>
-            ) : pending ? (
-              "Retry save"
-            ) : task ? (
-              "Save changes"
-            ) : (
-              "Create task"
-            )}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Saving…
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry save
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Save changes
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Create task
-          </span>
-        </button>
+          {retrying ? "Retry save" : task ? "Save changes" : "Create task"}
+        </Button>
       </ValidatedForm>
       {scopePrompt && (
         <RecurrenceScopeDialog

@@ -94,36 +94,17 @@ it("shows the indicator only on the selected scope until its request finishes", 
   render(<Harness />);
   const following = screen.getByRole("button", { name: "This and following" });
   const occurrence = screen.getByRole("button", { name: "This occurrence" });
-  const reservation = [
-    ...occurrence.querySelectorAll("[data-button-reserve]"),
-  ].map((el) => el.textContent?.trim());
-  expect(reservation).toEqual(
-    expect.arrayContaining(["Saving…", "This occurrence"]),
-  );
-  expect(
-    [...following.querySelectorAll("[data-button-reserve]")].map((el) =>
-      el.textContent?.trim(),
-    ),
-  ).toEqual(expect.arrayContaining(["Saving…", "This and following"]));
+  expect(occurrence.querySelector("svg")).toBeNull();
   fireEvent.click(occurrence);
   expect(occurrence).toHaveAttribute("aria-busy", "true");
-  expect(
-    [...occurrence.querySelectorAll("[data-button-reserve]")].map((el) =>
-      el.textContent?.trim(),
-    ),
-  ).toEqual(reservation);
-  expect(
-    screen.getByRole("button", { name: "Saving…" }).querySelector("svg"),
-  ).not.toBeNull();
+  expect(occurrence).toBeDisabled();
+  expect(occurrence).toHaveAccessibleName("This occurrence");
+  expect(occurrence.querySelector("svg")).not.toBeNull();
   expect(following.querySelector("svg")).toBeNull();
   expect(following).toBeDisabled();
   await act(async () => resolve());
-  expect(screen.queryByRole("button", { name: "Saving…" })).toBeNull();
-  expect(screen.getByRole("button", { name: "This occurrence" })).toBeEnabled();
+  expect(occurrence).toBeEnabled();
   expect(occurrence).toHaveAttribute("aria-busy", "false");
-  expect(
-    [...occurrence.querySelectorAll("[data-button-reserve]")].map((el) =>
-      el.textContent?.trim(),
-    ),
-  ).toEqual(reservation);
+  expect(occurrence).toHaveAccessibleName("This occurrence");
+  expect(occurrence.querySelector("svg")).toBeNull();
 });

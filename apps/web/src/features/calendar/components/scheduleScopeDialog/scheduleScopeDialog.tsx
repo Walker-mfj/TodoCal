@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 const cx = bindStyles();
@@ -38,56 +38,24 @@ export function ScheduleScopeDialog({
       description="Apply this schedule to this occurrence, or this and following occurrences? Finalized history stays unchanged. Other task details stay the same."
       actions={
         <>
-          <button
+          <Button
             type="button"
             disabled={busy}
             onClick={() => void choose("one")}
-            className={cx("", true)}
-            data-pending-control="true"
-            aria-busy={Boolean(busy && selected === "one")}
+            loading={Boolean(busy && selected === "one")}
           >
-            <span data-button-content="true">
-              {busy && selected === "one" ? (
-                <>
-                  <LoadingIndicator />
-                  Saving…
-                </>
-              ) : (
-                "This occurrence"
-              )}
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Saving…
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              This occurrence
-            </span>
-          </button>
-          <button
+            This occurrence
+          </Button>
+          <Button
             type="button"
-            className={cx("primary", true)}
+            color="primary"
+            variant="solid"
             disabled={busy || !allAvailable}
             onClick={() => void choose("following")}
-            data-pending-control="true"
-            aria-busy={Boolean(busy && selected === "following")}
+            loading={Boolean(busy && selected === "following")}
           >
-            <span data-button-content="true">
-              {busy && selected === "following" ? (
-                <>
-                  <LoadingIndicator />
-                  Saving…
-                </>
-              ) : (
-                "This and following"
-              )}
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Saving…
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              This and following
-            </span>
-          </button>
+            This and following
+          </Button>
         </>
       }
     >

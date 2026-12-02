@@ -1,6 +1,7 @@
 "use client";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
+import { useSuccessToast } from "../../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 
@@ -136,7 +137,7 @@ function SettingsEditor({
   const setNotifications = (notifications: NotificationPreferences) =>
     setCombined((old) => ({ ...old, notifications }));
   const [devicePending, setDevicePending] = useState(false);
-  const [notice, setNotice] = useState("");
+  const notifySuccess = useSuccessToast();
   const actions = usePendingAction();
   const [recovering, setRecovering] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
@@ -233,7 +234,6 @@ function SettingsEditor({
       <ValidatedForm
         onSubmit={(e) => {
           e.preventDefault();
-          setNotice("");
           const { revision, ...body } = draft;
           const { revision: notificationRevision, ...notifications } =
             combined.notifications;
@@ -253,7 +253,7 @@ function SettingsEditor({
             },
             (saved) => {
               setCombined(saved);
-              setNotice("Changes saved.");
+              notifySuccess("Changes saved.");
               void refresh();
               void reload();
             },
@@ -421,7 +421,6 @@ function SettingsEditor({
         />
         {loadError && <p role="alert">{loadError}</p>}
         {recoveryError && <p role="alert">{recoveryError}</p>}
-        {notice && <p role="status">{notice}</p>}
         {command.error && (
           <p role="alert" className={cx("error")}>
             {command.error}
@@ -433,46 +432,31 @@ function SettingsEditor({
               Your input is kept. Review the latest settings before applying it
               again.
             </p>
-            <button
+            <Button
               type="button"
               disabled={recovering || disabled}
               onClick={() =>
                 void actions.run("reapply", () => recoverDraft(true))
               }
-              className={cx("", true)}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending("reapply"))}
+              loading={Boolean(actions.isPending("reapply"))}
             >
-              <span data-button-content="true">
-                {actions.isPending("reapply") && <LoadingIndicator />}Reapply
-                draft to latest settings
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
-                Reapply draft to latest settings
-              </span>
-            </button>
-            <button
+              Reapply draft to latest settings
+            </Button>
+            <Button
               type="button"
               disabled={recovering || disabled}
               onClick={() =>
                 void actions.run("discard", () => recoverDraft(false))
               }
-              className={cx("", true)}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending("discard"))}
+              loading={Boolean(actions.isPending("discard"))}
             >
-              <span data-button-content="true">
-                {actions.isPending("discard") && <LoadingIndicator />}Discard
-                draft and reload settings
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
-                Discard draft and reload settings
-              </span>
-            </button>
+              Discard draft and reload settings
+            </Button>
           </div>
         )}
-        <button
-          className={cx("primary", true)}
+        <Button
+          color="primary"
+          variant="solid"
           disabled={
             !ready ||
             disabled ||
@@ -482,31 +466,10 @@ function SettingsEditor({
             command.conflict ||
             !ready
           }
-          data-pending-control="true"
-          aria-busy={Boolean(command.busy)}
+          loading={Boolean(command.busy)}
         >
-          <span data-button-content="true">
-            {command.busy ? (
-              <>
-                <LoadingIndicator />
-                Saving…
-              </>
-            ) : command.uncertain ? (
-              "Retry save"
-            ) : (
-              "Save changes"
-            )}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Saving…
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry save
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Save changes
-          </span>
-        </button>
+          {command.uncertain ? "Retry save" : "Save changes"}
+        </Button>
       </ValidatedForm>
     </ContentCard>
   );

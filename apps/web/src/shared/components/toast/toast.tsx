@@ -135,6 +135,26 @@ function ToastCard({ entry }: { entry: Entry }) {
     </div>
   );
 }
+/** Show a transient confirmation directly from a successful action. */
+export function useSuccessToast() {
+  const context = useContext(Context);
+  if (!context) throw Error("useSuccessToast requires ToastProvider");
+  const { put, remove } = context;
+  return useCallback(
+    (message: string) => {
+      // Unlike useId (one ID per component), each success is a new event.
+      const id = crypto.randomUUID();
+      put({
+        id,
+        tone: "success",
+        children: message,
+        duration: 3000,
+        close: () => remove(id),
+      });
+    },
+    [put, remove],
+  );
+}
 /** Declarative adapter: updates actions without duplicating or restarting a toast. */
 export function ToastNotice({
   children,

@@ -3,7 +3,7 @@ import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskRow.module.css";
 const cx = bindStyles(styles);
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
 
 import { PriorityBadge } from "../../../../shared/components/priorityBadge/priorityBadge";
 import { useEffect, useRef } from "react";
@@ -66,19 +66,15 @@ export function TaskRow({
         </span>
       )}
       {onComplete && !historical ? (
-        <button
-          className={cx("complete-button", true)}
+        <Button
+          className={cx("complete-button")}
           aria-label={`${task.status === "complete" ? "Reopen" : "Complete"} ${task.title}`}
           disabled={disabled}
           onClick={() => void actions.run("complete", () => onComplete(task))}
-          aria-busy={Boolean(actions.isPending("complete"))}
-        >
-          {actions.isPending("complete") ? (
-            <LoadingIndicator size={14} />
-          ) : (
-            task.status === "complete" && <Check size={14} />
-          )}
-        </button>
+          loading={actions.isPending("complete")}
+          icon={task.status === "complete" && <Check size={14} />}
+          spinnerSize={14}
+        />
       ) : (
         <span className={cx("task-status")}>
           {task.status === "complete" ? "✓" : "○"}

@@ -552,12 +552,11 @@ it("preserves an interval through the repeated DST hour during a content-only ed
 
 it("keeps the initiating label while saving and retrying", async () => {
   let reject!: (error: Error) => void;
-  const execute = vi.fn(
-    () =>
-      new Promise((_, fail) => {
-        reject = fail;
-      }),
-  );
+  const execute = vi.fn(() => {
+    return new Promise<never>((_, fail) => {
+      reject = fail;
+    });
+  });
   const props = { ...base, owner: "label", execute: execute as never };
   render(<TaskEditor {...props} />);
   fireEvent.change(screen.getByLabelText("Task title"), {

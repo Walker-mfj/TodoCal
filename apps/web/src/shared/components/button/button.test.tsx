@@ -46,9 +46,7 @@ it("preserves native button props and icon-only controls", () => {
   const button = screen.getByRole("button", { name: "Complete task" });
   expect(button).toHaveAttribute("type", "button");
   expect(button.querySelector("svg")).toHaveAttribute("width", "14");
-  view.rerender(
-    <Button loading={false} disabled aria-label="Complete task" />,
-  );
+  view.rerender(<Button disabled loading={false} aria-label="Complete task" />);
   expect(button).toBeDisabled();
   expect(button).toHaveAttribute("aria-busy", "false");
 });
@@ -66,24 +64,18 @@ it("defaults to default outlined", () => {
 it("supports all color and variant combinations", () => {
   const colors = ["default", "primary", "danger"] as const;
   const variants = ["outlined", "dashed", "solid", "filled"] as const;
-  render(
-    <>
-      {colors.flatMap((color) =>
-        variants.map((variant) => (
-          <Button key={color + variant} color={color} variant={variant}>
-            {color} {variant}
-          </Button>
-        )),
-      )}
-    </>,
-  );
   for (const color of colors) {
     for (const variant of variants) {
-      const name = color + " " + variant;
-      const button = screen.getByRole("button", { name });
+      const view = render(
+        <Button color={color} variant={variant}>
+          Action
+        </Button>,
+      );
+      const button = screen.getByRole("button", { name: "Action" });
       expect(button).toHaveAttribute("data-button-color", color);
       expect(button).toHaveAttribute("data-button-variant", variant);
       expect(button).toBeEnabled();
+      view.unmount();
     }
   }
 });

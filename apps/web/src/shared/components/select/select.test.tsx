@@ -86,8 +86,10 @@ it("preserves listbox semantics without dropdown styling", () => {
       <option value="low">Low</option>
     </Select>,
   );
-  expect(screen.getByRole("combobox").parentElement).toHaveAttribute(
-    "data-select-dropdown",
-    "true",
-  );
+  // The DOM role matcher treats an explicit size=1 as a listbox.
+  const single = screen.getByLabelText("Priorities");
+  expect(ref.current).toBe(single);
+  expect(single).toHaveAttribute("size", "1");
+  expect(single).not.toHaveAttribute("multiple");
+  expect(single.parentElement).toHaveAttribute("data-select-dropdown", "true");
 });

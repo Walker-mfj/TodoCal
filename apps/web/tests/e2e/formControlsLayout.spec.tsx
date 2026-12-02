@@ -31,6 +31,9 @@ test("form controls preserve invalid focus and native listbox styling", async ({
       <Select aria-label="Sized" size={3}>
         <option>High</option>
       </Select>
+      <Select aria-label="Single row" size={1}>
+        <option>High</option>
+      </Select>
     </form>,
   );
   const styles = layoutStyles(
@@ -67,6 +70,15 @@ test("form controls preserve invalid focus and native listbox styling", async ({
     await expect(dropdown).toHaveCSS("padding-right", "36px");
     expect(
       await dropdown.evaluate(
+        (el) => getComputedStyle(el.parentElement!, "::after").content,
+      ),
+    ).not.toBe("none");
+    const single = page.getByRole("combobox", { name: "Single row" });
+    await expect(single).toHaveAttribute("size", "1");
+    await expect(single).toHaveCSS("appearance", "none");
+    await expect(single).toHaveCSS("padding-right", "36px");
+    expect(
+      await single.evaluate(
         (el) => getComputedStyle(el.parentElement!, "::after").content,
       ),
     ).not.toBe("none");

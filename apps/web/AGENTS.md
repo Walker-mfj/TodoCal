@@ -8,6 +8,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## TodoCal implementation rules
+
+Mandatory for all frontend changes.
+
+- **No counter-based state or lifecycle workarounds:**
+  Do not use artificial counters, sequence numbers,
+  or reset/version counters to control rendering,
+  remounting, retries, notifications, or event identity.
+
+  Model actual state and lifecycle explicitly.
+  Derive values from source data and use real
+  event identity when necessary.
+
+  Counters that measure actual events for metrics,
+  observability, diagnostics, benchmarks, and
+  statistics are allowed.
+
 ## TodoCal UI rules
 
 Mandatory for all frontend changes.
@@ -18,6 +35,10 @@ Mandatory for all frontend changes.
 - **UI004 — LoadingPage:** Use shared `LoadingPage` (composing LoadingIndicator) for genuine page/bootstrap loading, including session restoration. Keep existing workspace content during local loading/refetch/mutations; no unnecessary route fallbacks or global overlays. Never flash another account's content.
 - **UI005 — Assets:** Prefer Lucide; keep custom static SVG/images in `assets/` (brand/icons/illustrations). No authored image data URIs, Base64 or static inline SVG. Inline SVG is allowed for state-driven internal geometry/progress/interaction, not just size, color or CSS rotation. Use currentColor or token-colored masks for themed icons; external SVGs do not inherit page colors. Reserve `public/` for required stable root-relative URLs; keep Next.js metadata conventions. No duplicate assets or private data in public. See [asset inventory](assets/README.md) for documented paths and exceptions.
 
-Loading UI must preserve geometry and keyboard behavior, respect reduced motion, expose appropriate aria-busy and accessible status, and hide decorative indicators from assistive technology.
+- **UI006 — Shared controls:** Use shared `Button`, `Input`, `Select`, `TextArea`, `Checkbox` and `Fieldset` for production JSX rather than direct native elements outside their owners. Preserve native props, refs and semantics; keep feature-specific layout in consumers. Use `FormField` for ordinary labeled controls and `FormLabel` for specialized or standalone labels; unstyled semantic labels may remain native.
+
+- **UI007 — Proportionate testing:** Do not add E2E or browser layout tests solely for minor visual/CSS fixes (spacing, alignment, colors, wrapping, or moving an existing validation message to another row) that do not change user behavior. Review the affected UI manually at relevant viewport sizes and themes when possible; report any unverified visual checks. Use unit/component tests for changed behavior, validation and accessibility semantics. Add E2E coverage only for meaningful user workflows or significant browser-specific, responsive, accessibility or interaction regressions that lower-level tests cannot adequately cover. Keep existing relevant E2E tests and all required CI quality gates enabled.
+
+Loading UI must preserve keyboard behavior, respect reduced motion, expose appropriate aria-busy and accessible status, and hide decorative indicators from assistive technology.
 
 Run format, lint (including UI001–UI005), architecture, typecheck and tests per [quality checks](../../docs/architecture/qualityChecks.md). Review indirect/computed cases and asset ownership manually; automated checks are not exhaustive.

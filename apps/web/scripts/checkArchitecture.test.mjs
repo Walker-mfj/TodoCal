@@ -54,3 +54,65 @@ test("resolves aliases, re-exports, lazy imports and cycles across feature APIs"
   );
   assert.ok(errors.some((e) => e.startsWith("Feature dependency cycle:")));
 });
+
+test("requires shared Button in production JSX", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "todocal-buttons-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  function put(file, body) {
+    const dest = path.join(dir, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, body);
+  }
+  put("tsconfig.json", JSON.stringify({ compilerOptions: {} }));
+  put(
+    "src/shared/components/button/button.tsx",
+    "export const Button = () => <button />;",
+  );
+  put("src/app/view.test.tsx", "export const Fixture = () => <button />;");
+  put("src/app/view.tsx", "export const View = () => <Button />;");
+  assert.deepEqual(checkArchitecture(dir), []);
+  put("src/app/view.tsx", "export const View = () => <button>Open</button>;");
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Button",
+  ]);
+  put("src/app/view.tsx", "export const View = () => <button />;");
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Button",
+  ]);
+});
+
+test("requires shared native form controls in production JSX", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "todocal-controls-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  function put(file, body) {
+    const dest = path.join(dir, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, body);
+  }
+  put("tsconfig.json", JSON.stringify({ compilerOptions: {} }));
+  for (const [folder, tag] of [
+    ["input", "input"],
+    ["checkbox", "input"],
+    ["select", "select"],
+    ["textArea", "textarea"],
+    ["fieldset", "fieldset"],
+  ]) {
+    put(
+      `src/shared/components/${folder}/${folder}.tsx`,
+      `export const Control = () => <${tag} />;`,
+    );
+  }
+  put("src/app/view.test.tsx", "const fixture = <input />;");
+  put("src/app/view.tsx", "const view = <Select><option /></Select>;");
+  assert.deepEqual(checkArchitecture(dir), []);
+  put(
+    "src/app/view.tsx",
+    "const view = <><input /><select><option /></select><textarea /><fieldset /></>;",
+  );
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Input or Checkbox",
+    "app/view.tsx:1 must use shared Select",
+    "app/view.tsx:1 must use shared TextArea",
+    "app/view.tsx:1 must use shared Fieldset",
+  ]);
+});

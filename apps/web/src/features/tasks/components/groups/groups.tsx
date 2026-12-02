@@ -1,5 +1,8 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { FormField } from "../../../../shared/components/formField/formField";
+import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
+import { Input } from "../../../../shared/components/input/input";
+import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -68,7 +71,7 @@ export function Groups({
           <div className={cx("group-row")} key={g.id}>
             <span className={cx("dot")} style={{ background: g.color }} />
             <strong>{g.name}</strong>
-            <button
+            <Button
               disabled={command.busy || command.uncertain}
               onClick={() => {
                 setEditing(g);
@@ -79,9 +82,9 @@ export function Groups({
               className={cx("", true)}
             >
               Edit
-            </button>
-            <button
-              className={cx("danger", true)}
+            </Button>
+            <Button
+              color="danger"
               disabled={disabled || command.busy || command.uncertain}
               onClick={async () => {
                 if (
@@ -101,19 +104,10 @@ export function Groups({
                     clear,
                   );
               }}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
+              loading={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
             >
-              <span data-button-content="true">
-                {actions.isPending(`DELETE:/groups/${g.id}`) && (
-                  <LoadingIndicator />
-                )}
-                Delete
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
-                Delete
-              </span>
-            </button>
+              Delete
+            </Button>
           </div>
         ))}
       </div>
@@ -133,21 +127,16 @@ export function Groups({
           );
         }}
       >
-        <fieldset
-          disabled={disabled || command.busy || command.uncertain}
-          className={cx("", true)}
-        >
+        <Fieldset disabled={disabled || command.busy || command.uncertain}>
           <div className={cx("form-row")}>
-            <label className={cx("", true)}>
-              Group name
-              <input
+            <FormField label="Group name">
+              <Input
                 required
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className={cx("", true)}
               />
-            </label>
+            </FormField>
             <div className={cx("group-color-field")}>
               <span className={cx("color-label")}>Color</span>
               <div
@@ -156,7 +145,7 @@ export function Groups({
                 aria-label="Group color"
               >
                 {palette.map(([name, hex]) => (
-                  <button
+                  <Button
                     key={hex}
                     type="button"
                     className={cx("color-swatch", true)}
@@ -175,7 +164,7 @@ export function Groups({
                     }}
                   />
                 ))}
-                <button
+                <Button
                   type="button"
                   aria-pressed={
                     custom || !palette.some(([, hex]) => hex === color)
@@ -184,66 +173,49 @@ export function Groups({
                   className={cx("", true)}
                 >
                   Custom color
-                </button>
+                </Button>
               </div>
               {(custom || !palette.some(([, hex]) => hex === color)) && (
-                <label className={cx("", true)}>
-                  Custom color
-                  <input
+                <FormField label="Custom color">
+                  <Input
                     type="color"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
-                    className={cx("", true)}
                   />
-                </label>
+                </FormField>
               )}
             </div>
           </div>
-        </fieldset>
+        </Fieldset>
         {command.error && (
           <p role="alert" className={cx("error")}>
             {command.error}
           </p>
         )}
-        <button
-          className={cx("primary", true)}
+        <Button
+          color="primary"
+          variant="solid"
           disabled={disabled || command.busy || !ready}
-          data-pending-control="true"
-          aria-busy={Boolean(
+          loading={Boolean(
             actions.isPending("POST:/groups") ||
             actions.isPending(`PATCH:/groups/${editing?.id}`),
           )}
         >
-          <span data-button-content="true">
-            {(actions.isPending("POST:/groups") ||
-              actions.isPending(`PATCH:/groups/${editing?.id}`)) && (
-              <LoadingIndicator />
-            )}
-            {command.uncertain
-              ? "Retry request"
-              : editing
-                ? "Save group"
-                : "Create group"}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry request
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Save group
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Create group
-          </span>
-        </button>
+          {command.uncertain
+            ? "Retry request"
+            : editing
+              ? "Save group"
+              : "Create group"}
+        </Button>
         {editing && !command.uncertain && (
-          <button
+          <Button
             type="button"
             disabled={command.busy}
             onClick={clear}
             className={cx("", true)}
           >
             Cancel
-          </button>
+          </Button>
         )}
       </ValidatedForm>
     </ContentCard>

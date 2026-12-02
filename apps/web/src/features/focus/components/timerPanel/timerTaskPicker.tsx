@@ -1,3 +1,6 @@
+import { FormLabel } from "../../../../shared/components/formField/formField";
+import { Select } from "../../../../shared/components/select/select";
+import { Button } from "../../../../shared/components/button/button";
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -21,33 +24,28 @@ export function TimerTaskPicker({
   onChoose: (id: string, task?: Task) => void;
 }) {
   return (
-    <label className={cx("focus-task-picker", true)}>
+    <FormLabel className={cx("focus-task-picker")}>
       Task
-      <span className={cx("select-wrap")}>
-        <select
-          aria-label="Task"
-          value={selectedTask?.id || ""}
-          disabled={blocked || choices.isPending}
-          onChange={(event) => {
-            const next = choices.data?.find((t) => t.id === event.target.value);
-            onChoose(event.target.value, next);
-          }}
-          className={cx("", true)}
-        >
-          <option value="">Free focus · no task</option>
-          {(task && !choices.data?.some((t) => t.id === task.id)
-            ? [task, ...(choices.data || [])]
-            : choices.data || []
-          ).map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title}
-              {t.estimatedPomodoros
-                ? ` · ${t.estimatedPomodoros} Pomodoros`
-                : ""}
-            </option>
-          ))}
-        </select>
-      </span>
+      <Select
+        aria-label="Task"
+        value={selectedTask?.id || ""}
+        disabled={blocked || choices.isPending}
+        onChange={(event) => {
+          const next = choices.data?.find((t) => t.id === event.target.value);
+          onChoose(event.target.value, next);
+        }}
+      >
+        <option value="">Free focus · no task</option>
+        {(task && !choices.data?.some((t) => t.id === task.id)
+          ? [task, ...(choices.data || [])]
+          : choices.data || []
+        ).map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.title}
+            {t.estimatedPomodoros ? ` · ${t.estimatedPomodoros} Pomodoros` : ""}
+          </option>
+        ))}
+      </Select>
       <small>
         Today’s tasks · {focusDate}. Open another day’s task from Calendar to
         focus on it.
@@ -61,17 +59,17 @@ export function TimerTaskPicker({
         </small>
       )}
       {choices.error && (
-        <button
+        <Button
           type="button"
           onClick={() => void choices.refetch()}
           className={cx("", true)}
         >
           Retry loading tasks
-        </button>
+        </Button>
       )}
       {choices.data?.length === 0 && (
         <small>Focus is optional. Choose a task or start free focus.</small>
       )}
-    </label>
+    </FormLabel>
   );
 }

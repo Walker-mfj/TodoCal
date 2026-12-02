@@ -13,13 +13,58 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+type InvalidField = {
+  field: Field;
+  generatedLabel?: string;
+};
+
+function descriptionIds(field: Field) {
+  return (field.getAttribute("aria-describedby") || "")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function clearFieldError({ field, generatedLabel }: InvalidField, id: string) {
+  field.removeAttribute("aria-invalid");
+  if (
+    generatedLabel !== undefined &&
+    field.getAttribute("aria-label") === generatedLabel
+  ) {
+    field.removeAttribute("aria-label");
+  }
+  const ids = descriptionIds(field).filter((value) => value !== id);
+  if (ids.length) {
+    field.setAttribute("aria-describedby", ids.join(" "));
+  } else {
+    field.removeAttribute("aria-describedby");
+  }
+}
+
+function fieldLabel(field: Field) {
+  const labelledBy = (field.getAttribute("aria-labelledby") || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((id) => field.ownerDocument.getElementById(id)?.textContent || "")
+    .join(" ")
+    .trim();
+  if (labelledBy) return labelledBy;
+  const explicit = field.getAttribute("aria-label")?.trim();
+  if (explicit) return explicit;
+  const label = field.labels?.[0];
+  if (!label) return "";
+  const caption = label.querySelector("[data-form-field-label]");
+  if (caption) return caption.textContent?.trim() || "";
+  const copy = label.cloneNode(true) as HTMLLabelElement;
+  copy
+    .querySelectorAll(
+      'input, select, textarea, button, [role="alert"], [aria-hidden="true"]',
+    )
+    .forEach((element) => element.remove());
+  return (copy.textContent || "").replace(/\s+/g, " ").trim();
+}
+
 function message(field: Field) {
-  const label =
-    Array.from(field.labels?.[0]?.childNodes || [])
-      .filter((node) => node.nodeType === 3)
-      .map((node) => node.textContent)
-      .join("")
-      .trim() || "This field";
+  const label = fieldLabel(field) || "This field";
   const validity = field.validity;
   if (validity.valueMissing) return `${label} is required.`;
   if (validity.typeMismatch)
@@ -46,27 +91,37 @@ export function ValidatedForm({
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [error, setError] = useState("");
   const id = useId();
-  const invalid = useRef<Field | null>(null);
+  const invalid = useRef<InvalidField | null>(null);
   const clear = () => {
-    invalid.current?.removeAttribute("aria-invalid");
-    invalid.current?.removeAttribute("aria-describedby");
+    if (invalid.current) clearFieldError(invalid.current, id);
     invalid.current = null;
     setError("");
   };
   const show = useCallback(
     (field: Field, text: string) => {
-      invalid.current = field;
+      if (invalid.current) clearFieldError(invalid.current, id);
+      const current: InvalidField = { field };
+      invalid.current = current;
       field.setAttribute("aria-invalid", "true");
-      field.setAttribute("aria-describedby", id);
-      if (!field.hasAttribute("aria-label")) {
-        const label = Array.from(field.labels?.[0]?.childNodes || [])
-          .filter((n) => n.nodeType === 3)
-          .map((n) => n.textContent)
-          .join("")
-          .trim();
-        if (label) field.setAttribute("aria-label", label);
+      const ids = new Set([...descriptionIds(field), id]);
+      field.setAttribute("aria-describedby", [...ids].join(" "));
+      if (
+        !field.hasAttribute("aria-label") &&
+        !field.hasAttribute("aria-labelledby") &&
+        field.labels?.[0]?.contains(field)
+      ) {
+        const label = fieldLabel(field);
+        if (label) {
+          field.setAttribute("aria-label", label);
+          current.generatedLabel = label;
+        }
       }
-      setHost(field.parentElement);
+      const parent = field.parentElement;
+      setHost(
+        parent?.hasAttribute("data-select-wrapper")
+          ? parent.parentElement
+          : parent,
+      );
       setError(text);
       field.focus();
     },

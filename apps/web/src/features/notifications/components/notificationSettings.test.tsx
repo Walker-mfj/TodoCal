@@ -2,6 +2,7 @@ import { sessionStore } from "../../../shared/utils/sessionStorage";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { NotificationSettings } from "./notificationSettings";
+import { ToastProvider } from "../../../shared/components/toast/toast";
 import {
   currentBrowserPushHash,
   subscribeBrowserPush,
@@ -46,6 +47,7 @@ function setup(hash: string | null = "local", subscriptions = [device]) {
       disabled={false}
       onPendingChange={vi.fn()}
     />,
+    { wrapper: ToastProvider },
   );
   return { execute, reload, setDraft };
 }
@@ -70,6 +72,8 @@ it("shows verified enabled device with Revoke and never offers redundant Enable"
     ),
   );
   await waitFor(() => expect(reload).toHaveBeenCalled());
+  const toast = await screen.findByText("Device notifications revoked.");
+  expect(toast.closest('section[aria-label="Notifications"]')).not.toBeNull();
 });
 it.each([null, "other-endpoint"])(
   "does not claim enabled for missing or mismatched local subscription (%s)",

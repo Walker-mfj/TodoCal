@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../shared/components/button/button";
 import { bindStyles } from "../../utils/classNames";
 import styles from "./dialog.module.css";
 const cx = bindStyles(styles);
@@ -128,7 +129,7 @@ export function Dialog({
       <p id={`${id}-description`}>{description}</p>
       {children}
       <div className={cx("app-dialog-actions")}>
-        <button
+        <Button
           ref={cancel}
           type="button"
           disabled={busy}
@@ -136,7 +137,7 @@ export function Dialog({
           className={cx("", true)}
         >
           {cancelLabel}
-        </button>
+        </Button>
         {actions}
       </div>
     </dialog>

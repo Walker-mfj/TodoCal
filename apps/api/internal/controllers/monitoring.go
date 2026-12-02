@@ -81,12 +81,35 @@ type monitoredWriter struct {
 	written  bool
 }
 
-func (w *monitoredWriter) WriteHeader(code int) { w.written = true; w.ResponseWriter.WriteHeader(code) }
+func (w *monitoredWriter) WriteHeader(code int) {
+	if code == 101 || code >= 200 {
+		w.written = true
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
 func (w *monitoredWriter) Write(b []byte) (int, error) {
 	w.written = true
-	return w.ResponseWriter.Write(b)
+	n, err := w.ResponseWriter.Write(b)
+	if err != nil {
+		if !diagnostics.RecordWriteFailure(w.ctx, err) {
+			w.ReportError(err)
+		}
+	}
+	return n, err
 }
-func (w *monitoredWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w *monitoredWriter) FlushError() error {
+	err := http.NewResponseController(w.ResponseWriter).Flush()
+	if !errors.Is(err, http.ErrNotSupported) {
+		w.written = true
+	}
+	if err != nil && !errors.Is(err, http.ErrNotSupported) && !diagnostics.RecordWriteFailure(w.ctx, err) {
+		w.ReportError(err)
+	}
+	return err
+}
+func (w *monitoredWriter) ResponseStarted() bool        { return w.written }
+func (w *monitoredWriter) CancelRequest(err error) bool { return diagnostics.CancelRequest(w.ctx, err) }
+func (w *monitoredWriter) Unwrap() http.ResponseWriter  { return w.ResponseWriter }
 func (w *monitoredWriter) ReportError(err error) {
 	diagnostics.RecordError(w.ctx, err)
 	w.reporter.CaptureContext(err, diagnostics.SafeContext(w.ctx))

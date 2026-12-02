@@ -1,6 +1,12 @@
 "use client";
+import { FormField } from "../../../../shared/components/formField/formField";
+import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
+import { Input } from "../../../../shared/components/input/input";
+import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
+import { Select } from "../../../../shared/components/select/select";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../../shared/components/button/button";
+import { useSuccessToast } from "../../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 
@@ -82,9 +88,9 @@ export function SettingsForm(props: Props) {
         {error ? (
           <>
             <p role="alert">{error}</p>
-            <button className={cx("", true)} onClick={() => void load()}>
+            <Button className={cx("", true)} onClick={() => void load()}>
               Retry loading settings
-            </button>
+            </Button>
           </>
         ) : (
           <p>
@@ -136,7 +142,7 @@ function SettingsEditor({
   const setNotifications = (notifications: NotificationPreferences) =>
     setCombined((old) => ({ ...old, notifications }));
   const [devicePending, setDevicePending] = useState(false);
-  const [notice, setNotice] = useState("");
+  const notifySuccess = useSuccessToast();
   const actions = usePendingAction();
   const [recovering, setRecovering] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
@@ -233,7 +239,6 @@ function SettingsEditor({
       <ValidatedForm
         onSubmit={(e) => {
           e.preventDefault();
-          setNotice("");
           const { revision, ...body } = draft;
           const { revision: notificationRevision, ...notifications } =
             combined.notifications;
@@ -253,14 +258,14 @@ function SettingsEditor({
             },
             (saved) => {
               setCombined(saved);
-              setNotice("Changes saved.");
+              notifySuccess("Changes saved.");
               void refresh();
               void reload();
             },
           );
         }}
       >
-        <fieldset
+        <Fieldset
           disabled={
             !ready ||
             disabled ||
@@ -269,23 +274,18 @@ function SettingsEditor({
             command.busy ||
             command.uncertain
           }
-          className={cx("", true)}
         >
           <section className={cx("section")}>
             <h3>Workspace</h3>
-            <label className={cx("", true)}>
-              Appearance
-              <span className={cx("select-wrap")}>
-                <select
-                  value={draft.appearance}
-                  onChange={(e) => field("appearance", e.target.value)}
-                  className={cx("", true)}
-                >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                </select>
-              </span>
-            </label>
+            <FormField label="Appearance">
+              <Select
+                value={draft.appearance}
+                onChange={(e) => field("appearance", e.target.value)}
+              >
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </Select>
+            </FormField>
             <TimezonePicker
               value={draft.timezone}
               onChange={(zone) => field("timezone", zone)}
@@ -300,76 +300,68 @@ function SettingsEditor({
           <section className={cx("section")}>
             <h3>Focus & breaks</h3>
             <div className={cx("form-row")}>
-              <label className={cx("", true)}>
-                Focus minutes
-                <input
+              <FormField label="Focus minutes">
+                <Input
                   type="number"
                   required
                   min={1}
                   max={180}
                   value={draft.focusMinutes}
                   onChange={(e) => field("focusMinutes", +e.target.value)}
-                  className={cx("", true)}
                 />
-              </label>
-              <label className={cx("", true)}>
-                Short break minutes
-                <input
+              </FormField>
+              <FormField label="Short break minutes">
+                <Input
                   type="number"
                   required
                   min={1}
                   max={60}
                   value={draft.shortBreakMinutes}
                   onChange={(e) => field("shortBreakMinutes", +e.target.value)}
-                  className={cx("", true)}
                 />
-              </label>
-              <label className={cx("", true)}>
-                Long break minutes
-                <input
+              </FormField>
+              <FormField label="Long break minutes">
+                <Input
                   type="number"
                   required
                   min={1}
                   max={60}
                   value={draft.longBreakMinutes}
                   onChange={(e) => field("longBreakMinutes", +e.target.value)}
-                  className={cx("", true)}
                 />
-              </label>
+              </FormField>
             </div>
           </section>
           <section className={cx("section")}>
             <h3>Sound</h3>
-            <label className={cx("check-label", true)}>
-              <input
-                type="checkbox"
+            <FormField
+              label="Timer sound"
+              layout="checkbox"
+              className={cx("check-label")}
+            >
+              <Checkbox
                 checked={draft.sound}
                 onChange={(e) => field("sound", e.target.checked)}
-                className={cx("", true)}
               />
-              Timer sound
-            </label>
-            <label className={cx("", true)}>
-              Completion sound
-              <span className={cx("select-wrap")}>
-                <select
-                  value={draft.timerSound ?? "classic"}
-                  disabled={!draft.sound}
-                  onChange={(e) => field("timerSound", e.target.value)}
-                  className={cx("", true)}
-                >
-                  {timerSounds.map((sound) => (
-                    <option key={sound.value} value={sound.value}>
-                      {sound.label}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
-            <label className={cx("", true)}>
-              Sound volume
-              <input
-                className={cx("", true)}
+            </FormField>
+            <FormField label="Completion sound">
+              <Select
+                value={draft.timerSound ?? "classic"}
+                disabled={!draft.sound}
+                onChange={(e) => field("timerSound", e.target.value)}
+              >
+                {timerSounds.map((sound) => (
+                  <option key={sound.value} value={sound.value}>
+                    {sound.label}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField
+              label="Sound volume"
+              after={<span aria-hidden="true">{draft.soundVolume ?? 75}%</span>}
+            >
+              <Input
                 type="range"
                 aria-label="Sound volume"
                 min={0}
@@ -379,9 +371,8 @@ function SettingsEditor({
                 disabled={!draft.sound}
                 onChange={(e) => field("soundVolume", +e.target.value)}
               />
-              <span aria-hidden="true">{draft.soundVolume ?? 75}%</span>
-            </label>
-            <button
+            </FormField>
+            <Button
               type="button"
               disabled={!draft.sound}
               onClick={() => {
@@ -395,14 +386,14 @@ function SettingsEditor({
               className={cx("", true)}
             >
               {playing ? "Stop preview" : "Preview sound"}
-            </button>
+            </Button>
             {previewError && <p role="alert">{previewError}</p>}
             <p>
               Play a completion sound while the app is open, independently of
               notification settings.
             </p>
           </section>
-        </fieldset>
+        </Fieldset>
         <NotificationSettings
           owner={owner}
           state={state}
@@ -421,7 +412,6 @@ function SettingsEditor({
         />
         {loadError && <p role="alert">{loadError}</p>}
         {recoveryError && <p role="alert">{recoveryError}</p>}
-        {notice && <p role="status">{notice}</p>}
         {command.error && (
           <p role="alert" className={cx("error")}>
             {command.error}
@@ -433,46 +423,33 @@ function SettingsEditor({
               Your input is kept. Review the latest settings before applying it
               again.
             </p>
-            <button
-              type="button"
-              disabled={recovering || disabled}
-              onClick={() =>
-                void actions.run("reapply", () => recoverDraft(true))
-              }
-              className={cx("", true)}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending("reapply"))}
-            >
-              <span data-button-content="true">
-                {actions.isPending("reapply") && <LoadingIndicator />}Reapply
-                draft to latest settings
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
+            <div className={cx("conflict-actions")}>
+              <Button
+                type="button"
+                disabled={recovering || disabled}
+                onClick={() =>
+                  void actions.run("reapply", () => recoverDraft(true))
+                }
+                loading={Boolean(actions.isPending("reapply"))}
+              >
                 Reapply draft to latest settings
-              </span>
-            </button>
-            <button
-              type="button"
-              disabled={recovering || disabled}
-              onClick={() =>
-                void actions.run("discard", () => recoverDraft(false))
-              }
-              className={cx("", true)}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending("discard"))}
-            >
-              <span data-button-content="true">
-                {actions.isPending("discard") && <LoadingIndicator />}Discard
-                draft and reload settings
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
+              </Button>
+              <Button
+                type="button"
+                disabled={recovering || disabled}
+                onClick={() =>
+                  void actions.run("discard", () => recoverDraft(false))
+                }
+                loading={Boolean(actions.isPending("discard"))}
+              >
                 Discard draft and reload settings
-              </span>
-            </button>
+              </Button>
+            </div>
           </div>
         )}
-        <button
-          className={cx("primary", true)}
+        <Button
+          color="primary"
+          variant="solid"
           disabled={
             !ready ||
             disabled ||
@@ -482,31 +459,10 @@ function SettingsEditor({
             command.conflict ||
             !ready
           }
-          data-pending-control="true"
-          aria-busy={Boolean(command.busy)}
+          loading={Boolean(command.busy)}
         >
-          <span data-button-content="true">
-            {command.busy ? (
-              <>
-                <LoadingIndicator />
-                Saving…
-              </>
-            ) : command.uncertain ? (
-              "Retry save"
-            ) : (
-              "Save changes"
-            )}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Saving…
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry save
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Save changes
-          </span>
-        </button>
+          {command.uncertain ? "Retry save" : "Save changes"}
+        </Button>
       </ValidatedForm>
     </ContentCard>
   );

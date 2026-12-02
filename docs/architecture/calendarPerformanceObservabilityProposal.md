@@ -1,6 +1,6 @@
 # Calendar performance and request observability proposal
 
-Status: proposed; documentation only. Implementation is deliberately split into independently reviewable changes.
+Status: initial implementation in PR #63 (Stages A–C); staging verification and later performance stages remain pending. No production deployment or monitoring-rule changes are included.
 Baseline: main at `272a8e55fb4da1c184ea4c1c2adf5291498f6742` (2026-12-01). Historical incident: 2026-11-13, release `bb82a175ce0dae95bb3325fdca05591eb07c3249`.
 
 ## 1. Motivation and evidence
@@ -115,12 +115,42 @@ Before and after each stage, use the same deterministic seed, date ranges (1/7/3
 - Review safe plans and indexes before any migration; avoid speculative indexes. Prefer additive/backward-compatible changes with existing blue/green deployment. Keep each stage separately revertible; no schema migration assumed for initial read batching.
 - Roll out cancellation/correlation independently, then Calendar read batch, then recurrence/settlement, then analytics. Compare current production telemetry before/after by release; watch genuine 5xx, cancellation rates, query counts, latency, pool/lock pressure and scheduler behavior. Roll back if parity or stability regresses. No monitoring rule changes, code implementation, production deployment or incident resolution included in this document PR.
 
-## 9. Implementation checklist
+## 9. Implementation status and verification
 
-- [ ] A: context-aware cancellation handling, outcome/alert distinction and tests.
-- [ ] B: correlation mapping, bounded business spans/counters and verified staging runbook.
-- [ ] Baseline: deterministic current-main benchmark with stage attribution.
-- [ ] C: batch day-report reads, shared assembly, semantic parity and measured query reduction.
+PR #63 starts implementation on current main (`dcc2b3e`). Stages D and E remain separate follow-ups as specified above; optimize them only after measuring the new stage summaries. The performance/load-test infrastructure proposal is separate from this request-local benchmark.
+
+Implemented:
+- Central internal-error handling distinguishes incoming cancellation from live-context cancellation, deadlines, PostgreSQL errors, joined independent failures and panic. Unfinished canceled responses abort with `http.ErrAbortHandler`, preventing the HTTP server from generating an implicit 200. Written status is preserved; response write/flush failures remain explicit. Expected cancellation does not reserve an exception event or consume the critical-log budget.
+- Account and authentication transaction rollback uses a detached five-second cleanup deadline. This changes cleanup only; query and commit contexts, idempotency receipts and scheduler commit behavior are unchanged.
+- Fixed operation summaries are emitted even for unsampled requests. DB query/acquire counts and timings belong exclusively to the innermost operation; operation elapsed duration is inclusive of nested work. `account.lock_acquire` includes the entire settings-lock SQL round trip, not a claim of exact PostgreSQL lock-wait time. `account.lock_hold` covers callback, commit or rollback after lock acquisition.
+- Stage spans have a separate limit of 16 per request; the existing eight DB-span limit remains. Repeated settlement batches aggregate into the fixed stage summaries. Exported logs retain flat IDs and additionally derive nested `span.trace_id`/`span.span_id` only from validated IDs. No ingestion transforms or provider settings changed.
+- `LoadDayReports` reads explicit date sets and uses bounded chunks of 500 dates/task IDs/group IDs. Single-day and Calendar paths share pure assembly. Calendar unions requested and overlapping-history dates once, and keeps the live overlap query separate. Snapshot projections preserve missing/deleted-task behavior and enrich only the fields previously enriched by `DayReport`. Existing `TaskColumns` projections are retained; this removes application round trips, not every correlated SQL subplan. No index or schema changes.
+
+Verification commands:
+```sh
+make format-go-check check-go-architecture
+cd apps/api
+go vet ./...
+go test -race -count=1 ./...
+# With the dedicated test databases provisioned:
+make -C ../.. test-integration
+# Reuse the services test DB; fixture changes roll back, but do not run concurrently with its integration suite:
+NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^TestRangeReportsMatchLegacyAndBoundQueries$' -v -count=1
+NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^$' -bench '^BenchmarkDayReportRange$' -benchtime=10x -count=3 -benchmem
+```
+
+The parity test compares the frozen pre-batching implementation with the shared loader on identical transaction state, with 150 tasks, shared/null groups, completed/deleted tasks, stored snapshot presentation, focus enrichment, reopened dates and tenant isolation. It covers 1/7/42/93-day ranges and three account zones and asserts the proposed <=12-query read budget. The paired benchmark adds 0/150/1000-task fixtures. These fixtures measure report reads, not full Calendar settlement/materialization, realistic network RTT or production p95/p99. Existing timezone/recurrence/history integration and browser suites remain required.
+
+Local validation: affected Go packages pass race tests, vet and architecture/format checks. Full unit execution is blocked by the sandbox at the existing monitoring TLS-listener test; Docker and local Postgres connections are also denied. DB parity, query-budget assertions, benchmark timings, full browser CI and end-to-end Better Stack correlation are not claimed as locally verified. Keep staging/production verification below unchecked until measured.
+
+## 10. Implementation checklist
+
+- [x] A code: context-aware cancellation handling, outcome distinction and regression tests.
+- [x] B code: correlation mapping and bounded business spans/query summaries.
+- [x] Baseline tooling: paired deterministic report-read benchmark and stage attribution.
+- [x] C code: batch day-report reads, shared assembly, legacy parity and query-budget tests.
+- [ ] A/B staging: proxy cancellation propagation, alert queries, exporter budgets and verified Better Stack runbook.
+- [ ] Baseline/C measurement: run paired benchmarks and query plans with representative DB RTT; record full Calendar performance separately from report reads.
 - [ ] D: optimize measured recurrence/settlement bottlenecks without weakening invariants.
 - [ ] E: batch analytics safely, benchmark and regression-test.
 - [ ] Production verification, separately reviewed rollout and cleanup of superseded proposal once implemented.

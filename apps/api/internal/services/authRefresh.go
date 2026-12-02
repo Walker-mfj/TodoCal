@@ -21,7 +21,7 @@ func (s *Auth) Refresh(ctx context.Context, token string) (SessionResult, error)
 	if err != nil {
 		return SessionResult{}, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer database.Rollback(ctx, tx)
 	var out SessionResult
 	var id string
 	var expires time.Time

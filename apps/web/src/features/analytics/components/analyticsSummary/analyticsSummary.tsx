@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../shared/components/button/button";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./analyticsSummary.module.css";
 const cx = bindStyles(styles);
@@ -141,7 +142,7 @@ function DailyChart({
                   ? completionRatio(d)
                   : d.focusSeconds / 60;
               return (
-                <button
+                <Button
                   key={d.date}
                   className={cx(
                     `chart-column ${type === "completion" ? progressLevel(completionRatio(d)) : "focus"}`,
@@ -159,7 +160,7 @@ function DailyChart({
                     {value === null && <em>—</em>}
                   </span>
                   <small>{dateLabel(d.date, "d")}</small>
-                </button>
+                </Button>
               );
             })}
           </div>

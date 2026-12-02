@@ -1,4 +1,7 @@
 "use client";
+import { Input } from "../../../shared/components/input/input";
+import { Select } from "../../../shared/components/select/select";
+import { Button } from "../../../shared/components/button/button";
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
 import { Skeleton } from "../../../shared/components/skeleton/skeleton";
@@ -52,16 +55,15 @@ export function ProgressPanel({
           </p>
         </div>
         <div className={cx("report-controls")}>
-          <input
+          <Input
             type="date"
             aria-label="Report date"
             value={periodDate}
             onChange={(e) => {
               if (e.target.value) setPeriodDate(e.target.value);
             }}
-            className={cx("", true)}
           />
-          <button
+          <Button
             aria-label="Previous period"
             onClick={() =>
               setPeriodDate(
@@ -73,11 +75,11 @@ export function ProgressPanel({
             className={cx("", true)}
           >
             ←
-          </button>
-          <button onClick={() => setPeriodDate(date)} className={cx("", true)}>
+          </Button>
+          <Button onClick={() => setPeriodDate(date)} className={cx("", true)}>
             Today
-          </button>
-          <button
+          </Button>
+          <Button
             aria-label="Next period"
             onClick={() =>
               setPeriodDate(
@@ -89,18 +91,15 @@ export function ProgressPanel({
             className={cx("", true)}
           >
             →
-          </button>
-          <span className={cx("select-wrap")}>
-            <select
-              aria-label="Progress period"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as "week" | "month")}
-              className={cx("", true)}
-            >
-              <option value="week">Weekly</option>
-              <option value="month">Monthly</option>
-            </select>
-          </span>
+          </Button>
+          <Select
+            aria-label="Progress period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as "week" | "month")}
+          >
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+          </Select>
         </div>
       </div>
       {report.data && (

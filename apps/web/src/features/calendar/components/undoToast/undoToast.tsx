@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../shared/components/button/button";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./undoToast.module.css";
 const cx = bindStyles(styles);
@@ -41,13 +42,13 @@ export function UndoToast({
     >
       <div className={cx("toast-message")}>Schedule saved · {label}</div>
       <div className={cx("toast-actions")}>
-        <button
+        <Button
           onClick={onUndo}
           disabled={disabled || seconds === 0}
           className={cx("", true)}
         >
           Undo
-        </button>
+        </Button>
         <small>{seconds}s</small>
       </div>
     </ToastNotice>

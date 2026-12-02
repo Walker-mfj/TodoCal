@@ -57,7 +57,9 @@ export function useTaskSave({
       mounted.current = false;
     };
   }, []);
-  const [busy, setBusy] = useState(false);
+  const [activeSave, setActiveSave] = useState<"save" | "retry" | null>(null);
+  const busy = activeSave !== null;
+  const retrying = activeSave === "retry" || (!busy && !!pending);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
@@ -65,7 +67,7 @@ export function useTaskSave({
     setScopePrompt(false);
     setError("");
     setFieldError(null);
-    setBusy(true);
+    setActiveSave(pending ? "retry" : "save");
     try {
       let command = pending;
       if (!command) {
@@ -223,8 +225,17 @@ export function useTaskSave({
         setPending(null);
       }
     } finally {
-      setBusy(false);
+      setActiveSave(null);
     }
   };
-  return { save, busy, error, setError, conflict, fieldError, setFieldError };
+  return {
+    save,
+    busy,
+    retrying,
+    error,
+    setError,
+    conflict,
+    fieldError,
+    setFieldError,
+  };
 }

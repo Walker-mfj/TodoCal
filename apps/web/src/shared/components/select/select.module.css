@@ -1,0 +1,55 @@
+select:where(.select) {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 9px 10px;
+  background: var(--color-panel);
+  color: var(--color-ink);
+}
+select:where(.select):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+:where(.select)[aria-invalid="true"] {
+  border-color: var(--color-invalid);
+  outline-color: var(--color-invalid);
+}
+select:where(.select)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-invalid);
+}
+:where(.select-wrap[data-select-dropdown]) > select:where(.select) {
+  appearance: none;
+  padding-right: 36px;
+}
+
+.select-wrap {
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+  vertical-align: middle;
+}
+.select-wrap[data-select-dropdown]::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  inset-inline-end: 12px;
+  top: calc(50% - 8px);
+  pointer-events: none;
+  background-color: var(--select-chevron, var(--color-muted));
+  mask-image: url("../../../../assets/icons/chevronDown.svg");
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+.select-wrap[data-select-dropdown]:has(select:disabled)::after {
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  .select-wrap[data-select-dropdown]::after {
+    background-color: ButtonText;
+    forced-color-adjust: none;
+  }
+}

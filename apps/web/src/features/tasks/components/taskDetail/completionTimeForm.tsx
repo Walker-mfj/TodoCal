@@ -1,12 +1,12 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { FormField } from "../../../../shared/components/formField/formField";
+import { Input } from "../../../../shared/components/input/input";
+import { Button } from "../../../../shared/components/button/button";
 
 import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
-import { bindStyles } from "../../../../shared/utils/classNames";
 import type { Task } from "../../../../shared/api/domainTypes";
-const cx = bindStyles();
 export function CompletionTimeForm({
   task,
   zone,
@@ -49,31 +49,19 @@ export function CompletionTimeForm({
         onSave(value.toUTC().toISO()!);
       }}
     >
-      <label className={cx("", true)}>
-        Change completed at
-        <input
+      <FormField label="Change completed at">
+        <Input
           type="datetime-local"
           required
           value={completedAt}
           disabled={locked}
           onChange={(event) => setCompletedAt(event.target.value)}
-          className={cx("", true)}
         />
-      </label>
+      </FormField>
       <small>Time uses {zone}; the scheduled date stays unchanged.</small>
-      <button
-        disabled={locked}
-        className={cx("", true)}
-        data-pending-control="true"
-        aria-busy={Boolean(saving)}
-      >
-        <span data-button-content="true">
-          {saving && <LoadingIndicator />}Save completion time
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Save completion time
-        </span>
-      </button>
+      <Button disabled={locked} loading={Boolean(saving)}>
+        Save completion time
+      </Button>
       {completionError && <p role="alert">{completionError}</p>}
     </form>
   );

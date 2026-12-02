@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../shared/components/button/button";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./eventContent.module.css";
 const cx = bindStyles(styles);
@@ -196,7 +197,7 @@ export function CalendarEventContent({
             {own && compact && (
               <span className={cx("quick-focus-time")}>{time}</span>
             )}
-            <button
+            <Button
               type="button"
               disabled={focus.blocked}
               aria-label={`${action} focus for ${title}${own ? "" : ` · ${minutes} min`}`}
@@ -218,7 +219,7 @@ export function CalendarEventContent({
               ) : (
                 <Play size={13} aria-hidden="true" />
               )}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -237,7 +238,7 @@ export function CalendarEventContent({
                 (active?.kind === "focus" ? "Free focus" : "Break")}{" "}
               before starting another task.
             </span>
-            <button
+            <Button
               type="button"
               onClick={() => {
                 onOpenFocus?.();
@@ -246,14 +247,14 @@ export function CalendarEventContent({
               className={cx("", true)}
             >
               Open current timer
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setConflict(false)}
               className={cx("", true)}
             >
               Dismiss
-            </button>
+            </Button>
           </div>,
           document.body,
         )}

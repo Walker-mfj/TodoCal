@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../shared/components/button/button";
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 
 import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
@@ -57,9 +58,9 @@ export function DailyProgress({
             : "No tasks planned yet. Start with one thing that matters."}
         </p>
       </div>
-      <button onClick={() => onOpen(day.date)} className={cx("", true)}>
+      <Button onClick={() => onOpen(day.date)} className={cx("", true)}>
         View day <span aria-hidden="true">↗</span>
-      </button>
+      </Button>
     </section>
   );
 }
@@ -113,7 +114,7 @@ export function DayStrip({
           ? DateTime.now().setZone(zone).toISODate()
           : null;
         return (
-          <button
+          <Button
             key={d.date}
             className={cx(
               `day-progress ${progressLevel(completionRatio(d))}`,
@@ -139,7 +140,7 @@ export function DayStrip({
                 Update your browser to compare dates in {d.timezone}.
               </small>
             )}
-          </button>
+          </Button>
         );
       })}
     </div>

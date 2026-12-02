@@ -1,7 +1,12 @@
 "use client";
+import { FormField } from "../../../shared/components/formField/formField";
+import { Fieldset } from "../../../shared/components/fieldset/fieldset";
+import { Input } from "../../../shared/components/input/input";
+import { Checkbox } from "../../../shared/components/checkbox/checkbox";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 
-import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
+import { Button } from "../../../shared/components/button/button";
+import { useSuccessToast } from "../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
@@ -45,7 +50,7 @@ export function NotificationSettings({
   const [checking, setChecking] = useState(true);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const notifySuccess = useSuccessToast();
   const alive = useRef(false);
   const command = useCommand(
     execute,
@@ -92,9 +97,8 @@ export function NotificationSettings({
   );
   function revokeButton(device: NotificationState["subscriptions"][number]) {
     return (
-      <button
+      <Button
         type="button"
-        className={cx("", true)}
         disabled={busy}
         aria-label={`Revoke notifications for ${device.deviceName || "browser"}`}
         onClick={() =>
@@ -103,32 +107,22 @@ export function NotificationSettings({
             "DELETE",
             {},
             () => {
-              setNotice("Device notifications revoked.");
+              notifySuccess("Device notifications revoked.");
               void reload();
             },
           )
         }
-        data-pending-control="true"
-        aria-busy={Boolean(
+        loading={Boolean(
           actions.isPending(`DELETE:/notifications/subscriptions/${device.id}`),
         )}
       >
-        <span data-button-content="true">
-          {actions.isPending(
-            `DELETE:/notifications/subscriptions/${device.id}`,
-          ) && <LoadingIndicator />}
-          Revoke
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Revoke
-        </span>
-      </button>
+        Revoke
+      </Button>
     );
   }
   async function enable() {
     setPreparing(true);
     setError("");
-    setNotice("");
     try {
       const subscription = await subscribeBrowserPush(state.publicKey || "");
       if (!alive.current) return;
@@ -137,7 +131,7 @@ export function NotificationSettings({
         "POST",
         subscription,
         () => {
-          setNotice("Device notifications enabled.");
+          notifySuccess("Device notifications enabled.");
           void reload();
         },
       );
@@ -186,31 +180,14 @@ export function NotificationSettings({
             !currentDevice &&
             state.publicKey &&
             supportsBrowserPush() && (
-              <button
+              <Button
                 type="button"
-                className={cx("", true)}
                 disabled={busy}
                 onClick={() => void enable()}
-                data-pending-control="true"
-                aria-busy={Boolean(preparing)}
+                loading={Boolean(preparing)}
               >
-                <span data-button-content="true">
-                  {preparing ? (
-                    <>
-                      <LoadingIndicator />
-                      Enabling…
-                    </>
-                  ) : (
-                    "Enable on this device"
-                  )}
-                </span>
-                <span aria-hidden="true" data-button-reserve="true">
-                  Enabling…
-                </span>
-                <span aria-hidden="true" data-button-reserve="true">
-                  Enable on this device
-                </span>
-              </button>
+                Enable on this device
+              </Button>
             )}
         </div>
         {!state.publicKey && (
@@ -236,12 +213,7 @@ export function NotificationSettings({
             {error || command.error}
           </p>
         )}
-        {notice && (
-          <p role="status" style={{ flex: 1, minWidth: 0 }}>
-            {notice}
-          </p>
-        )}
-        <fieldset className={cx("", true)} disabled={disabled || pending}>
+        <Fieldset disabled={disabled || pending}>
           <legend className={cx("sr-only")}>Reminder types</legend>
           <div className={cx("reminders")}>
             {(
@@ -252,23 +224,23 @@ export function NotificationSettings({
                 ["breakComplete", "Break completed"],
               ] as const
             ).map(([key, label]) => (
-              <label className={cx("check-label", true)} key={key}>
-                <input
-                  className={cx("", true)}
-                  type="checkbox"
+              <FormField
+                label={label}
+                key={key}
+                layout="checkbox"
+                className={cx("check-label")}
+              >
+                <Checkbox
                   checked={draft[key]}
                   onChange={(e) =>
                     setDraft({ ...draft, [key]: e.target.checked })
                   }
                 />
-                {label}
-              </label>
+              </FormField>
             ))}
           </div>
-          <label className={cx("", true)}>
-            Reminder lead minutes
-            <input
-              className={cx("", true)}
+          <FormField label="Reminder lead minutes">
+            <Input
               type="number"
               min={0}
               max={1440}
@@ -278,16 +250,14 @@ export function NotificationSettings({
                 setDraft({ ...draft, leadMinutes: +e.target.value })
               }
             />
-          </label>
+          </FormField>
           <p className={cx("muted")}>
             Tasks get a reminder at their start and this many minutes
             beforehand. Deadlines use the same lead time.
           </p>
           <div className={cx("form-row")}>
-            <label className={cx("", true)}>
-              Quiet hours start
-              <input
-                className={cx("", true)}
+            <FormField label="Quiet hours start">
+              <Input
                 type="time"
                 value={draft.quietStart}
                 required={!!draft.quietEnd}
@@ -295,11 +265,9 @@ export function NotificationSettings({
                   setDraft({ ...draft, quietStart: e.target.value })
                 }
               />
-            </label>
-            <label className={cx("", true)}>
-              Quiet hours end
-              <input
-                className={cx("", true)}
+            </FormField>
+            <FormField label="Quiet hours end">
+              <Input
                 type="time"
                 value={draft.quietEnd}
                 required={!!draft.quietStart}
@@ -307,13 +275,13 @@ export function NotificationSettings({
                   setDraft({ ...draft, quietEnd: e.target.value })
                 }
               />
-            </label>
+            </FormField>
           </div>
           <p className={cx("muted")}>
             Quiet hours use your account timezone. Reminders during quiet hours
             are skipped. Leave both fields empty to turn them off.
           </p>
-        </fieldset>
+        </Fieldset>
         <details className={cx("details")}>
           <summary>About delivery</summary>
           <p>
@@ -351,9 +319,8 @@ export function NotificationSettings({
           </ul>
         )}
         {command.conflict && (
-          <button
+          <Button
             type="button"
-            className={cx("", true)}
             disabled={busy}
             onClick={() =>
               void actions.run("refresh-devices", async () => {
@@ -361,35 +328,20 @@ export function NotificationSettings({
                 command.dismissError();
               })
             }
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending("refresh-devices"))}
+            loading={Boolean(actions.isPending("refresh-devices"))}
           >
-            <span data-button-content="true">
-              {actions.isPending("refresh-devices") && <LoadingIndicator />}
-              Refresh devices
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Refresh devices
-            </span>
-          </button>
+            Refresh devices
+          </Button>
         )}
         {command.uncertain && (
-          <button
+          <Button
             type="button"
-            className={cx("", true)}
             disabled={disabled || command.busy}
             onClick={() => void runCommand("", "", {}, () => void reload())}
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending(":"))}
+            loading={Boolean(actions.isPending(":"))}
           >
-            <span data-button-content="true">
-              {actions.isPending(":") && <LoadingIndicator />}Retry unconfirmed
-              device change
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Retry unconfirmed device change
-            </span>
-          </button>
+            Retry unconfirmed device change
+          </Button>
         )}
       </section>
     </>

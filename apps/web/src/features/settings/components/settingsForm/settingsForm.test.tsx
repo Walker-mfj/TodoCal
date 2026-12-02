@@ -1,12 +1,18 @@
 import { it, expect, vi } from "vitest";
 import {
-  render,
+  render as renderWithProvider,
   screen,
   fireEvent,
   waitFor,
   within,
 } from "@testing-library/react";
+import { canonicalTimezone } from "../../../../shared/utils/timezone";
 import { SettingsForm } from "./settingsForm";
+import { ToastProvider } from "../../../../shared/components/toast/toast";
+
+function render(ui: Parameters<typeof renderWithProvider>[0]) {
+  return renderWithProvider(ui, { wrapper: ToastProvider });
+}
 const notifications = {
   publicKey: "",
   subscriptions: [],
@@ -103,6 +109,12 @@ it("persists Light/Dark with the account revision", async () => {
     expectedRevision: 4,
   });
   await waitFor(() => expect(refresh).toHaveBeenCalled());
+  const toast = await screen.findByText("Changes saved.");
+  expect(toast.closest('section[aria-label="Notifications"]')).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
+  expect(screen.queryByText("Changes saved.")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByText("Changes saved.")).toBeVisible();
 });
 it("recovers a conflict without silently replacing the draft", async () => {
   const { ApiError } = await import("../../../../shared/api/apiClient");
@@ -483,14 +495,18 @@ it("searches timezones, selects by keyboard, and uses the device timezone", asyn
   expect(input).toHaveValue("Asia/Ho_Chi_Minh");
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Use device timezone" }));
-  expect(input).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(input).toHaveValue(
+    canonicalTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone),
+  );
   fireEvent.focus(input);
   fireEvent.change(input, { target: { value: "not a timezone" } });
   expect(
     within(screen.getByRole("listbox")).queryByRole("option"),
   ).not.toBeInTheDocument();
   fireEvent.keyDown(input, { key: "Escape" });
-  expect(input).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(input).toHaveValue(
+    canonicalTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone),
+  );
 });
 it.each([
   "Reapply draft to latest settings",

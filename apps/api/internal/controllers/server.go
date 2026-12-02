@@ -73,11 +73,17 @@ func fail(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]any{"error": map[string]any{"code": code, "message": message, "requestId": w.Header().Get("X-Request-ID")}})
 }
 func internal(w http.ResponseWriter, err error) {
+	if observed, ok := w.(interface{ CancelRequest(error) bool }); ok && observed.CancelRequest(err) {
+		panic(http.ErrAbortHandler)
+	}
 	if reporter, ok := w.(interface{ ReportError(error) }); ok {
 		reporter.ReportError(err)
 	}
 	if observed, ok := w.(interface{ DiagnosticsEnabled() bool }); !ok || !observed.DiagnosticsEnabled() {
 		slog.Error("request failed", "requestId", w.Header().Get("X-Request-ID"), "type", errorType(err))
+	}
+	if observed, ok := w.(interface{ ResponseStarted() bool }); ok && observed.ResponseStarted() {
+		panic(http.ErrAbortHandler)
 	}
 	fail(w, 500, "internal", "Something went wrong. Please try again.")
 }

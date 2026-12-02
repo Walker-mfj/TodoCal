@@ -1,3 +1,4 @@
+import { Button } from "../../../../shared/components/button/button";
 import { Dialog } from "../../../../shared/components/dialog/dialog";
 import { Repeat2 } from "lucide-react";
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -27,17 +28,18 @@ export function RecurrenceScopeDialog({
       description={`Change this task and future repetitions starting ${task?.originalOccurrenceDate || task?.scheduledDate}. Earlier repetitions stay unchanged. Completed or focused tasks retain their accepted values. Recurrence rule changes require This and following.`}
       actions={
         <>
-          <button
+          <Button
             type="button"
             disabled={!!draft.cadence}
             onClick={() => onSave("one")}
             className={cx("", true)}
           >
             This occurrence
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={cx("primary", true)}
+            color="primary"
+            variant="solid"
             disabled={
               seriesRevision === null ||
               task?.status === "complete" ||
@@ -46,7 +48,7 @@ export function RecurrenceScopeDialog({
             onClick={() => onSave("following")}
           >
             This and following
-          </button>
+          </Button>
         </>
       }
     >

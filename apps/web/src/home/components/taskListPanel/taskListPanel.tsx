@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "../../../shared/components/select/select";
+import { Button } from "../../../shared/components/button/button";
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
 import { Skeleton } from "../../../shared/components/skeleton/skeleton";
@@ -42,27 +44,24 @@ export function TaskListPanel({
     <section className={cx("task-list-card")}>
       <div className={cx("list-heading")}>
         <h2>Your tasks</h2>
-        <span className={cx("select-wrap")}>
-          <select
-            aria-label="Task view"
-            value={view}
-            onChange={(e) => setView(e.target.value)}
-            className={cx("", true)}
-          >
-            {[
-              ["all", "All tasks"],
-              ["today", "Today"],
-              ["upcoming", "Upcoming"],
-              ["overdue", "Overdue"],
-              ["unscheduled", "Unscheduled"],
-              ["previously-unfinished", "Previously unfinished"],
-            ].map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </span>
+        <Select
+          aria-label="Task view"
+          value={view}
+          onChange={(e) => setView(e.target.value)}
+        >
+          {[
+            ["all", "All tasks"],
+            ["today", "Today"],
+            ["upcoming", "Upcoming"],
+            ["overdue", "Overdue"],
+            ["unscheduled", "Unscheduled"],
+            ["previously-unfinished", "Previously unfinished"],
+          ].map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </Select>
       </div>
       {tasks.isPending ? (
         <div>
@@ -97,24 +96,24 @@ export function TaskListPanel({
           <ListTodo size={30} />
           <h3>A little space to begin.</h3>
           <p>No tasks match this view.</p>
-          <button onClick={() => onCreate()} className={cx("", true)}>
+          <Button onClick={() => onCreate()} className={cx("", true)}>
             Add your first task
-          </button>
+          </Button>
         </div>
       )}
       <div className={cx("pagination")}>
         {cursor && (
-          <button onClick={() => setCursor("")} className={cx("", true)}>
+          <Button onClick={() => setCursor("")} className={cx("", true)}>
             First page
-          </button>
+          </Button>
         )}
         {tasks.data?.nextCursor && (
-          <button
+          <Button
             onClick={() => setCursor(tasks.data!.nextCursor!)}
             className={cx("", true)}
           >
             Next 100 tasks
-          </button>
+          </Button>
         )}
       </div>
     </section>

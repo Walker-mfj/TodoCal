@@ -1,5 +1,6 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
+import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -248,31 +249,22 @@ export function TaskDetail({
         </p>
       )}
       <div className={cx("button-stack")}>
-        <button
-          className={cx("primary", true)}
+        <Button
+          color="primary"
+          variant="solid"
           disabled={locked}
           onClick={() => void actions.run("complete", () => onComplete(task))}
-          data-pending-control="true"
-          aria-busy={Boolean(actions.isPending("complete"))}
+          loading={Boolean(actions.isPending("complete"))}
         >
-          <span data-button-content="true">
-            {actions.isPending("complete") && <LoadingIndicator />}
-            {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Mark incomplete
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Mark complete
-          </span>
-        </button>
-        <button disabled={locked} onClick={onEdit} className={cx("", true)}>
+          {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
+        </Button>
+        <Button disabled={locked} onClick={onEdit} className={cx("", true)}>
           Edit task
-        </button>
+        </Button>
         {onFocus && (
-          <button disabled={locked} onClick={onFocus} className={cx("", true)}>
+          <Button disabled={locked} onClick={onFocus} className={cx("", true)}>
             Focus on this task
-          </button>
+          </Button>
         )}
       </div>
       {task.status === "complete" && (
@@ -305,42 +297,27 @@ export function TaskDetail({
           {command.error}
         </p>
       )}
-      <button
-        className={cx("danger wide", true)}
+      <Button
+        color="danger"
+        className={cx("wide")}
         disabled={locked}
         onClick={() => {
           setConfirmCompleted(false);
           if (task.seriesId) setDeleteChoice(true);
           else remove();
         }}
-        data-pending-control="true"
-        aria-busy={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
+        loading={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
       >
-        <span data-button-content="true">
-          {actions.isPending(`DELETE:/tasks/${task.id}`) && (
-            <LoadingIndicator />
-          )}
-          Delete task
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Delete task
-        </span>
-      </button>
+        Delete task
+      </Button>
       {command.uncertain && (
-        <button
+        <Button
           disabled={command.busy}
           onClick={() => void runCommand("", "", null)}
-          className={cx("", true)}
-          data-pending-control="true"
-          aria-busy={Boolean(actions.isPending(":"))}
+          loading={Boolean(actions.isPending(":"))}
         >
-          <span data-button-content="true">
-            {actions.isPending(":") && <LoadingIndicator />}Retry request
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry request
-          </span>
-        </button>
+          Retry request
+        </Button>
       )}
       {deleteChoice && (
         <Dialog
@@ -350,15 +327,11 @@ export function TaskDetail({
           description="Choose what to remove. Focus session history is retained."
           actions={
             <>
-              <button
-                className={cx("danger", true)}
-                disabled={locked}
-                onClick={remove}
-              >
+              <Button color="danger" disabled={locked} onClick={remove}>
                 Delete this occurrence
-              </button>
-              <button
-                className={cx("danger", true)}
+              </Button>
+              <Button
+                color="danger"
                 disabled={
                   locked ||
                   !stopDate ||
@@ -375,7 +348,7 @@ export function TaskDetail({
                 onClick={stop}
               >
                 This and following
-              </button>
+              </Button>
             </>
           }
         >
@@ -404,9 +377,9 @@ export function TaskDetail({
           {deletionPreview.error && (
             <p role="alert">
               Unable to check affected occurrences.{" "}
-              <button onClick={() => void deletionPreview.refetch()}>
+              <Button onClick={() => void deletionPreview.refetch()}>
                 Retry deletion preview
-              </button>
+              </Button>
             </p>
           )}
           {needsCompletedConfirmation && (
@@ -417,8 +390,7 @@ export function TaskDetail({
                 history are retained.
               </p>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={confirmCompleted}
                   onChange={(event) =>
                     setConfirmCompleted(event.target.checked)

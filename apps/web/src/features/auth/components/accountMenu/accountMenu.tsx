@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../shared/components/button/button";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./accountMenu.module.css";
 const cx = bindStyles(styles);
@@ -46,7 +47,7 @@ export function AccountMenu({
   }, [open]);
   return (
     <div className={cx("account-control")}>
-      <button
+      <Button
         ref={trigger}
         className={cx("account-trigger", true)}
         popoverTarget={id}
@@ -60,7 +61,7 @@ export function AccountMenu({
         </span>
         <span className={cx("account-trigger-email")}>{email}</span>
         <ChevronUp className={cx("account-chevron")} size={16} />
-      </button>
+      </Button>
       <div
         ref={panel}
         id={id}

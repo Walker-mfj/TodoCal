@@ -26,7 +26,8 @@ it("preserves its completion name and compact control while exposing pending sta
   fireEvent.click(button);
   expect(button).toHaveAttribute("aria-busy", "true");
   expect(button).toHaveAccessibleName("Complete My task");
-  expect(button).not.toHaveAttribute("data-pending-control");
+  expect(button).toBeDisabled();
+  expect(button).toHaveClass("complete-button");
   expect(button.querySelector("svg")).toHaveStyle({
     width: "14px",
     height: "14px",
@@ -37,4 +38,5 @@ it("preserves its completion name and compact control while exposing pending sta
   });
   expect(button).toHaveAttribute("aria-busy", "false");
   expect(button.className).toBe(initialClass);
+  expect(button).toBeEnabled();
 });

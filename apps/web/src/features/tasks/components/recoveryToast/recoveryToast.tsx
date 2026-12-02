@@ -1,8 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
-
-import { bindStyles } from "../../../../shared/utils/classNames";
-const cx = bindStyles();
+import { Button } from "../../../../shared/components/button/button";
 
 import type { Execute } from "../../../../shared/api/apiClient";
 import { ToastNotice } from "../../../../shared/components/toast/toast";
@@ -44,35 +41,13 @@ export function RecoveryToast({
         {item.kind === "task" ? "Task deleted" : "Repeating tasks deleted"}{" "}
         ·{" "}
       </span>
-      <button
+      <Button
         disabled={!connected || command.busy}
         onClick={restore}
-        className={cx("", true)}
-        data-pending-control="true"
-        aria-busy={Boolean(command.busy)}
+        loading={Boolean(command.busy)}
       >
-        <span data-button-content="true">
-          {command.busy ? (
-            <>
-              <LoadingIndicator />
-              Restoring…
-            </>
-          ) : command.uncertain ? (
-            "Retry restore"
-          ) : (
-            "Undo"
-          )}
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Restoring…
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Retry restore
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Undo
-        </span>
-      </button>
+        {command.uncertain ? "Retry restore" : "Undo"}
+      </Button>
       {command.error && <p>{command.error}</p>}
     </ToastNotice>
   );

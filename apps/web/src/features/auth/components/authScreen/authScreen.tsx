@@ -1,5 +1,7 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { FormField } from "../../../../shared/components/formField/formField";
+import { Input } from "../../../../shared/components/input/input";
+import { Button } from "../../../../shared/components/button/button";
 
 import { LoadingPage } from "../../../../shared/components/loadingPage/loadingPage";
 
@@ -94,20 +96,17 @@ export function AuthScreen() {
             }
           }}
         >
-          <label className={cx("", true)}>
-            Email
-            <input
+          <FormField label="Email">
+            <Input
               type="email"
               autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className={cx("", true)}
             />
-          </label>
-          <label className={cx("", true)}>
-            Password
-            <input
+          </FormField>
+          <FormField label="Password">
+            <Input
               type="password"
               minLength={register ? 12 : 1}
               maxLength={128}
@@ -115,45 +114,25 @@ export function AuthScreen() {
               autoComplete={register ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={cx("", true)}
             />
-          </label>
+          </FormField>
           {register && <small>Use at least 12 characters.</small>}
           {error && (
             <p role="alert" className={cx("error")}>
               {error}
             </p>
           )}
-          <button
-            className={cx("primary wide", true)}
+          <Button
+            color="primary"
+            variant="solid"
+            className={cx("wide")}
             disabled={busy}
-            data-pending-control="true"
-            aria-busy={Boolean(busy)}
+            loading={Boolean(busy)}
           >
-            <span data-button-content="true">
-              {busy ? (
-                <>
-                  <LoadingIndicator />
-                  Please wait…
-                </>
-              ) : register ? (
-                "Create account"
-              ) : (
-                "Sign in"
-              )}
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Please wait…
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Create account
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Sign in
-            </span>
-          </button>
+            {register ? "Create account" : "Sign in"}
+          </Button>
         </ValidatedForm>
-        <button
+        <Button
           className={cx("text-button", true)}
           onClick={() => {
             setRegister(!register);
@@ -161,7 +140,7 @@ export function AuthScreen() {
           }}
         >
           {register ? "Already have an account? Sign in" : "Create an account"}
-        </button>
+        </Button>
       </section>
     </main>
   );

@@ -1,4 +1,7 @@
 "use client";
+import { FormLabel } from "../../../shared/components/formField/formField";
+import { Input } from "../../../shared/components/input/input";
+import { Select } from "../../../shared/components/select/select";
 import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./taskFilters.module.css";
 const cx = bindStyles(styles);
@@ -27,57 +30,47 @@ export function TaskFilters({
 }) {
   return (
     <div className={cx("filters")}>
-      <label className={cx("search", true)}>
+      <FormLabel className={cx("search")}>
         <Search size={16} />
-        <input
+        <Input
           aria-label="Search tasks"
           placeholder="Search tasks…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className={cx("", true)}
         />
-      </label>
-      <span className={cx("select-wrap")}>
-        <select
-          aria-label="Filter group"
-          value={group}
-          onChange={(e) => setGroup(e.target.value)}
-          className={cx("", true)}
-        >
-          <option value="">All groups</option>
-          <option value="none">No group</option>
-          {allGroups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-      </span>
-      <span className={cx("select-wrap")}>
-        <select
-          aria-label="Filter priority"
-          value={priority}
-          onChange={(e) => setPriority(e.target.value)}
-          className={cx("", true)}
-        >
-          <option value="">All priorities</option>
-          {["low", "medium", "high"].map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-        </select>
-      </span>
-      <span className={cx("select-wrap")}>
-        <select
-          aria-label="Filter status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className={cx("", true)}
-        >
-          <option value="">All statuses</option>
-          <option value="incomplete">To do</option>
-          <option value="complete">Complete</option>
-        </select>
-      </span>
+      </FormLabel>
+      <Select
+        aria-label="Filter group"
+        value={group}
+        onChange={(e) => setGroup(e.target.value)}
+      >
+        <option value="">All groups</option>
+        <option value="none">No group</option>
+        {allGroups.map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </Select>
+      <Select
+        aria-label="Filter priority"
+        value={priority}
+        onChange={(e) => setPriority(e.target.value)}
+      >
+        <option value="">All priorities</option>
+        {["low", "medium", "high"].map((p) => (
+          <option key={p}>{p}</option>
+        ))}
+      </Select>
+      <Select
+        aria-label="Filter status"
+        value={status}
+        onChange={(e) => setStatus(e.target.value)}
+      >
+        <option value="">All statuses</option>
+        <option value="incomplete">To do</option>
+        <option value="complete">Complete</option>
+      </Select>
     </div>
   );
 }

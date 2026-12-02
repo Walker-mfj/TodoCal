@@ -17,7 +17,10 @@ type state struct {
 	acquire, query                        time.Duration
 	queries, acquires                     int
 	spans                                 int
+	stageSpans                            int
+	operations                            map[Stage]StageMetrics
 	contextDone                           bool
+	canceled, writeFailed                 bool
 }
 
 func from(ctx context.Context) *state { s, _ := ctx.Value(requestKey{}).(*state); return s }
@@ -63,8 +66,11 @@ func RecordError(ctx context.Context, err error) {
 	if s := from(ctx); s != nil {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.category == "" {
+		if s.category == "" || s.category == "request_cancelled" {
 			s.category = Category(err, s.stage)
+			if s.category != "request_cancelled" {
+				s.canceled = false
+			}
 		}
 	}
 }
@@ -132,5 +138,6 @@ func RecordPanic(ctx context.Context) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.category = "panic"
+		s.canceled = false
 	}
 }

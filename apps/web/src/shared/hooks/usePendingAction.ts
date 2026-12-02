@@ -1,23 +1,27 @@
 "use client";
 import { useState } from "react";
-// Counts are independent by action identity, including overlapping requests for one key.
+
+type PendingRequest = {
+  key: string;
+  promise: PromiseLike<unknown>;
+};
+
 export function usePendingAction() {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [requests, setRequests] = useState<PendingRequest[]>([]);
   async function run(key: string, action: () => unknown) {
     const result = action();
     if (!result || typeof (result as PromiseLike<unknown>).then !== "function")
       return;
-    setCounts((old) => ({ ...old, [key]: (old[key] || 0) + 1 }));
+    const request = { key, promise: result as PromiseLike<unknown> };
+    setRequests((old) => [...old, request]);
     try {
-      await result;
+      await request.promise;
     } finally {
-      setCounts((old) => {
-        const next = { ...old };
-        if (next[key] > 1) next[key]--;
-        else delete next[key];
-        return next;
-      });
+      setRequests((old) => old.filter((item) => item !== request));
     }
   }
-  return { isPending: (key: string) => (counts[key] || 0) > 0, run };
+  return {
+    isPending: (key: string) => requests.some((item) => item.key === key),
+    run,
+  };
 }

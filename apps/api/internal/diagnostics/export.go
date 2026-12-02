@@ -98,7 +98,7 @@ func (s *logSender) Write(p []byte) (int, error) {
 	critical := fields["event"] == "scheduled_operation_failed" || fields["error_category"] != nil
 	if fields["event"] == "http_request_completed" {
 		n, _ := fields["status_code"].(float64)
-		critical = critical || n >= 500 || fields["response_complete"] == false
+		critical = fields["outcome"] == "failed" || n >= 500 || (fields["outcome"] != "canceled" && (critical || fields["response_complete"] == false))
 		if !critical && s.sample.Add(1)%100 != 0 {
 			return len(p), nil
 		}
@@ -136,15 +136,42 @@ func safeLog(in map[string]any) map[string]any {
 	for k, v := range FilterContext(stringsIn) {
 		out[k] = v
 	}
+	if out["trace_id"] != nil && out["span_id"] != nil {
+		out["span"] = map[string]any{"trace_id": out["trace_id"], "span_id": out["span_id"]}
+	}
+	if input, ok := in["operations"].(map[string]any); ok {
+		operations := map[string]any{}
+		for name, raw := range input {
+			if !stages[Stage(name)] {
+				continue
+			}
+			fields, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			metrics := map[string]any{}
+			for _, key := range []string{"calls", "queries", "acquires", "duration_ms", "query_ms", "acquire_ms"} {
+				if n, ok := fields[key].(float64); ok && n >= 0 {
+					metrics[key] = n
+				}
+			}
+			operations[name] = metrics
+		}
+		out["operations"] = operations
+	}
 	for _, k := range []string{"status_code", "duration_ms", "db_acquire_ms", "db_query_ms", "db_acquire_count", "db_query_count", "interval_ms", "acquired_conns", "idle_conns", "total_conns", "max_conns", "empty_acquire_delta", "canceled_acquire_delta", "acquire_duration_delta_ms"} {
 		if n, ok := in[k].(float64); ok {
 			out[k] = n
 		}
 	}
-	for _, k := range []string{"response_complete", "db_context_already_done"} {
+	for _, k := range []string{"response_complete", "db_context_already_done", "write_failed"} {
 		if b, ok := in[k].(bool); ok {
 			out[k] = b
 		}
+	}
+	switch stringsIn["outcome"] {
+	case "completed", "canceled", "failed":
+		out["outcome"] = stringsIn["outcome"]
 	}
 	if revisionPattern.MatchString(stringsIn["release"]) {
 		out["release"] = stringsIn["release"]

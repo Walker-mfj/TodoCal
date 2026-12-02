@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/localdate"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/repository"
@@ -36,35 +37,41 @@ func CalendarCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, n
 	if e := Materialize(ctx, tx, p.ID, zone, from, to, now); e != nil {
 		return nil, e
 	}
-	days := []Day{}
-	for date := from; date < to; date = localdate.Add(date, 1) {
-		day, e := DayReport(ctx, tx, p.ID, zone, date, now)
-		if e != nil {
-			return nil, e
-		}
-		days = append(days, day)
-	}
 	loc, e := time.LoadLocation(zone)
 	if e != nil {
 		return nil, e
 	}
-	live, e := repository.ListCalendarTasks(ctx, tx, p.ID, from, to, localdate.Boundary(from, loc), localdate.Boundary(to, loc))
+	liveCtx, finishLive := diagnostics.StartStage(ctx, diagnostics.CalendarLoadLiveTasks)
+	live, e := repository.ListCalendarTasks(liveCtx, tx, p.ID, from, to, localdate.Boundary(from, loc), localdate.Boundary(to, loc))
+	finishLive()
 	if e != nil {
 		return nil, e
 	}
 	overlappingHistory := []Day{}
-	historyDates, e := repository.ListOverlappingHistoricalDates(ctx, tx, p.ID, from)
+	historyCtx, finishHistory := diagnostics.StartStage(ctx, diagnostics.CalendarLoadOverlappingHistory)
+	historyDates, e := repository.ListOverlappingHistoricalDates(historyCtx, tx, p.ID, from)
+	finishHistory()
 	if e != nil {
 		return nil, e
 	}
-	for _, date := range historyDates {
-		day, err := DayReport(ctx, tx, p.ID, zone, date, now)
-		if err != nil {
-			return nil, err
-		}
-		overlappingHistory = append(overlappingHistory, day)
+	dates := append([]string{}, historyDates...)
+	for date := from; date < to; date = localdate.Add(date, 1) {
+		dates = append(dates, date)
 	}
-	warnings, e := repository.ListInvalidTimeExceptions(ctx, tx, p.ID, from, to)
+	reports, e := LoadDayReports(ctx, tx, p.ID, zone, dates, now)
+	if e != nil {
+		return nil, e
+	}
+	days := []Day{}
+	for date := from; date < to; date = localdate.Add(date, 1) {
+		days = append(days, reports[date])
+	}
+	for _, date := range historyDates {
+		overlappingHistory = append(overlappingHistory, reports[date])
+	}
+	warningCtx, finishWarnings := diagnostics.StartStage(ctx, diagnostics.CalendarLoadWarnings)
+	warnings, e := repository.ListInvalidTimeExceptions(warningCtx, tx, p.ID, from, to)
+	finishWarnings()
 	if e != nil {
 		return nil, e
 	}

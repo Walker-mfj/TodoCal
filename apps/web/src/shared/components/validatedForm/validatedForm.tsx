@@ -13,14 +13,25 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+type InvalidField = {
+  field: Field;
+  generatedLabel?: string;
+};
+
 function descriptionIds(field: Field) {
   return (field.getAttribute("aria-describedby") || "")
     .split(/\s+/)
     .filter(Boolean);
 }
 
-function clearFieldError(field: Field, id: string) {
+function clearFieldError({ field, generatedLabel }: InvalidField, id: string) {
   field.removeAttribute("aria-invalid");
+  if (
+    generatedLabel !== undefined &&
+    field.getAttribute("aria-label") === generatedLabel
+  ) {
+    field.removeAttribute("aria-label");
+  }
   const ids = descriptionIds(field).filter((value) => value !== id);
   if (ids.length) {
     field.setAttribute("aria-describedby", ids.join(" "));
@@ -80,7 +91,7 @@ export function ValidatedForm({
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [error, setError] = useState("");
   const id = useId();
-  const invalid = useRef<Field | null>(null);
+  const invalid = useRef<InvalidField | null>(null);
   const clear = () => {
     if (invalid.current) clearFieldError(invalid.current, id);
     invalid.current = null;
@@ -88,10 +99,9 @@ export function ValidatedForm({
   };
   const show = useCallback(
     (field: Field, text: string) => {
-      if (invalid.current && invalid.current !== field) {
-        clearFieldError(invalid.current, id);
-      }
-      invalid.current = field;
+      if (invalid.current) clearFieldError(invalid.current, id);
+      const current: InvalidField = { field };
+      invalid.current = current;
       field.setAttribute("aria-invalid", "true");
       const ids = new Set([...descriptionIds(field), id]);
       field.setAttribute("aria-describedby", [...ids].join(" "));
@@ -101,7 +111,10 @@ export function ValidatedForm({
         field.labels?.[0]?.contains(field)
       ) {
         const label = fieldLabel(field);
-        if (label) field.setAttribute("aria-label", label);
+        if (label) {
+          field.setAttribute("aria-label", label);
+          current.generatedLabel = label;
+        }
       }
       const parent = field.parentElement;
       setHost(

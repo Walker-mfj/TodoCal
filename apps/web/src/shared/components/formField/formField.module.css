@@ -8,5 +8,19 @@ label:where(.label) {
 }
 label:where(.label.checkbox) {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
+}
+label:where(.label.checkbox) > input[type="checkbox"] {
+  flex-shrink: 0;
+}
+label:where(.label.checkbox) > [data-form-field-label] {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+label:where(.label.checkbox) > :global(.field-error) {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

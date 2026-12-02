@@ -1,5 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { Checkbox } from "../checkbox/checkbox";
 import { FormField, FormLabel } from "../formField/formField";
 import { Input } from "../input/input";
 import { Select } from "../select/select";
@@ -210,4 +211,113 @@ it("supports standalone explicit labels with nested text", () => {
   );
   expect(field).toHaveAccessibleName("Task title");
   expect(field).not.toHaveAttribute("aria-label");
+});
+
+it("keeps a required checkbox error associated with the field", () => {
+  const submit = vi.fn((e) => e.preventDefault());
+  render(
+    <ValidatedForm onSubmit={submit}>
+      <FormField label="Accept terms" layout="checkbox">
+        <Checkbox name="terms" required />
+      </FormField>
+      <button>Save</button>
+    </ValidatedForm>,
+  );
+  const checkbox = screen.getByRole("checkbox", { name: "Accept terms" });
+  fireEvent.click(screen.getByText("Save"));
+  const error = screen.getByRole("alert");
+  expect(error).toHaveClass("field-error");
+  expect(checkbox.parentElement?.lastElementChild).toBe(error);
+  expect(checkbox).toHaveAccessibleName("Accept terms");
+  expect(checkbox).toHaveAccessibleDescription("Accept terms is required.");
+  expect(checkbox).toHaveFocus();
+  expect(submit).not.toHaveBeenCalled();
+  fireEvent.click(checkbox);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(checkbox).not.toHaveAttribute("aria-describedby");
+  fireEvent.click(screen.getByText("Save"));
+  expect(submit).toHaveBeenCalledOnce();
+});
+
+it("removes its temporary label and follows a renamed implicit label", () => {
+  function Form({ label }: { label: string }) {
+    return (
+      <ValidatedForm>
+        <FormLabel>
+          {label}
+          <Input name="title" required />
+        </FormLabel>
+        <button>Save</button>
+      </ValidatedForm>
+    );
+  }
+  const view = render(<Form label="Old title" />);
+  const field = screen.getByRole("textbox", { name: "Old title" });
+  fireEvent.click(screen.getByText("Save"));
+  expect(field).toHaveAttribute("aria-label", "Old title");
+  view.rerender(<Form label="New title" />);
+  fireEvent.input(field, { target: { value: "Read" } });
+  expect(field).not.toHaveAttribute("aria-label");
+  expect(field).toHaveAccessibleName("New title");
+  fireEvent.input(field, { target: { value: "" } });
+  fireEvent.click(screen.getByText("Save"));
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "New title is required.",
+  );
+  expect(field).toHaveAccessibleName("New title");
+});
+
+it("preserves explicit aria-label values supplied during validation", () => {
+  function Form({ label }: { label?: string }) {
+    return (
+      <ValidatedForm>
+        <FormLabel>
+          Title
+          <Input required aria-label={label} />
+        </FormLabel>
+        <button>Save</button>
+      </ValidatedForm>
+    );
+  }
+  const view = render(<Form />);
+  const field = screen.getByRole("textbox", { name: "Title" });
+  fireEvent.click(screen.getByText("Save"));
+  expect(field).toHaveAttribute("aria-label", "Title");
+  view.rerender(<Form label="Custom title" />);
+  fireEvent.input(field, { target: { value: "Read" } });
+  expect(field).toHaveAttribute("aria-label", "Custom title");
+  fireEvent.input(field, { target: { value: "" } });
+  fireEvent.click(screen.getByText("Save"));
+  fireEvent.input(field, { target: { value: "Write" } });
+  expect(field).toHaveAttribute("aria-label", "Custom title");
+});
+
+it("cleans temporary labels when a server error moves to another field", () => {
+  function Form({ field }: { field: string }) {
+    return (
+      <ValidatedForm fieldError={{ field, message: "Invalid value." }}>
+        <FormLabel>
+          First
+          <Input name="first" />
+        </FormLabel>
+        <FormLabel>
+          Second
+          <Input name="second" />
+        </FormLabel>
+      </ValidatedForm>
+    );
+  }
+  const view = render(<Form field="first" />);
+  const first = screen.getByRole("textbox", { name: "First" });
+  const second = screen.getByRole("textbox", { name: "Second" });
+  expect(first).toHaveAttribute("aria-label", "First");
+  view.rerender(<Form field="first" />);
+  expect(first).toHaveAttribute("aria-label", "First");
+  view.rerender(<Form field="second" />);
+  expect(first).not.toHaveAttribute("aria-label");
+  expect(first).toHaveAccessibleName("First");
+  expect(second).toHaveAttribute("aria-label", "Second");
+  fireEvent.input(second, { target: { value: "valid" } });
+  expect(second).not.toHaveAttribute("aria-label");
+  expect(second).toHaveAccessibleName("Second");
 });

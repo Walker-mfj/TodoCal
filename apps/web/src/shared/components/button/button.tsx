@@ -4,15 +4,13 @@ import { bindStyles } from "../../utils/classNames";
 
 const cx = bindStyles();
 
-type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy" | "color"> &
-  (
-    | { color?: "default" | "primary"; variant?: never }
-    | { color: "danger"; variant?: "solid" }
-  ) & {
-    loading?: boolean;
-    icon?: ReactNode;
-    spinnerSize?: number;
-  };
+type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy" | "color"> & {
+  color?: "default" | "primary" | "danger";
+  variant?: "solid";
+  loading?: boolean;
+  icon?: ReactNode;
+  spinnerSize?: number;
+};
 
 export function Button({
   loading,

@@ -35,7 +35,11 @@ test("expired access recovers during a combined settings save without losing edi
   });
   await context.clearCookies({ name: "focus_session" });
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .locator('section[aria-label="Notifications"]')
+      .getByText("Changes saved.", { exact: true }),
+  ).toBeVisible();
   const me = await (await page.request.get("/api/v1/auth/me")).json();
   expect(me.user.id).toBe(identity);
   expect(me.settings.focusMinutes).toBe(35);
@@ -66,6 +70,57 @@ test("expired access recovers during a combined settings save without losing edi
     path: info.outputPath("settings-light-mobile.png"),
     fullPage: true,
   });
+});
+
+test("pending save keeps the button size and label centered", async ({
+  page,
+}) => {
+  await register(page);
+  const button = page
+    .locator("button[data-pending-control]")
+    .filter({
+      has: page.locator("[data-button-content]", {
+        hasText: /Save changes|Saving…/,
+      }),
+    });
+  const geometry = () =>
+    button.evaluate((element) => {
+      const content = element.querySelector("[data-button-content]")!;
+      const text = Array.from(content.childNodes).find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      )!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const label = range.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return {
+        width: box.width,
+        height: box.height,
+        offset: label.left + label.width / 2 - (box.left + box.width / 2),
+      };
+    });
+  const idle = await geometry();
+  expect(Math.abs(idle.offset)).toBeLessThan(1);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/settings/workspace", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await button.click();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    const pending = await geometry();
+    expect(Math.abs(pending.offset)).toBeLessThan(1);
+    expect(pending.width).toBeCloseTo(idle.width, 1);
+    expect(pending.height).toBeCloseTo(idle.height, 1);
+  } finally {
+    release();
+  }
+  await expect(button).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
 });
 
 test("two tabs share one renewal after the access cookie expires", async ({

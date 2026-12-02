@@ -71,22 +71,25 @@ export function checkArchitecture(project = web) {
           combobox: ["Combobox", "combobox"],
           switch: ["Switch", "switch"],
         };
-        const owner =
-          (Object.hasOwn(owners, tag) ? owners[tag] : undefined) ||
-          (literalRole && Object.hasOwn(interactiveOwners, literalRole)
+        const requiredOwners = [
+          Object.hasOwn(owners, tag) ? owners[tag] : undefined,
+          literalRole && Object.hasOwn(interactiveOwners, literalRole)
             ? interactiveOwners[literalRole]
-            : undefined);
-        if (
-          owner &&
-          !owner.slice(1).some((dir) => {
-            return relative === `shared/components/${dir}/${dir}.tsx`;
-          })
-        ) {
-          const position = node.getStart(source);
-          const { line } = source.getLineAndCharacterOfPosition(position);
-          problems.add(
-            relative + ":" + (line + 1) + " must use shared " + owner[0],
-          );
+            : undefined,
+        ];
+        for (const owner of requiredOwners) {
+          if (
+            owner &&
+            !owner.slice(1).some((dir) => {
+              return relative === `shared/components/${dir}/${dir}.tsx`;
+            })
+          ) {
+            const position = node.getStart(source);
+            const { line } = source.getLineAndCharacterOfPosition(position);
+            problems.add(
+              relative + ":" + (line + 1) + " must use shared " + owner[0],
+            );
+          }
         }
       }
       let specifier;

@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "../../../shared/components/select/select";
 import { Button } from "../../../shared/components/button/button";
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
@@ -43,27 +44,24 @@ export function TaskListPanel({
     <section className={cx("task-list-card")}>
       <div className={cx("list-heading")}>
         <h2>Your tasks</h2>
-        <span className={cx("select-wrap")}>
-          <select
-            aria-label="Task view"
-            value={view}
-            onChange={(e) => setView(e.target.value)}
-            className={cx("", true)}
-          >
-            {[
-              ["all", "All tasks"],
-              ["today", "Today"],
-              ["upcoming", "Upcoming"],
-              ["overdue", "Overdue"],
-              ["unscheduled", "Unscheduled"],
-              ["previously-unfinished", "Previously unfinished"],
-            ].map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </span>
+        <Select
+          aria-label="Task view"
+          value={view}
+          onChange={(e) => setView(e.target.value)}
+        >
+          {[
+            ["all", "All tasks"],
+            ["today", "Today"],
+            ["upcoming", "Upcoming"],
+            ["overdue", "Overdue"],
+            ["unscheduled", "Unscheduled"],
+            ["previously-unfinished", "Previously unfinished"],
+          ].map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </Select>
       </div>
       {tasks.isPending ? (
         <div>

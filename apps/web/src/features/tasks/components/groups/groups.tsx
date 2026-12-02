@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
@@ -131,12 +132,11 @@ export function Groups({
           <div className={cx("form-row")}>
             <label className={cx("", true)}>
               Group name
-              <input
+              <Input
                 required
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className={cx("", true)}
               />
             </label>
             <div className={cx("group-color-field")}>
@@ -180,11 +180,10 @@ export function Groups({
               {(custom || !palette.some(([, hex]) => hex === color)) && (
                 <label className={cx("", true)}>
                   Custom color
-                  <input
+                  <Input
                     type="color"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
-                    className={cx("", true)}
                   />
                 </label>
               )}

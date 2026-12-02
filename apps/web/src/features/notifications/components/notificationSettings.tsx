@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "../../../shared/components/input/input";
+import { Checkbox } from "../../../shared/components/checkbox/checkbox";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 
 import { Button } from "../../../shared/components/button/button";
@@ -221,9 +223,7 @@ export function NotificationSettings({
               ] as const
             ).map(([key, label]) => (
               <label className={cx("check-label", true)} key={key}>
-                <input
-                  className={cx("", true)}
-                  type="checkbox"
+                <Checkbox
                   checked={draft[key]}
                   onChange={(e) =>
                     setDraft({ ...draft, [key]: e.target.checked })
@@ -235,8 +235,7 @@ export function NotificationSettings({
           </div>
           <label className={cx("", true)}>
             Reminder lead minutes
-            <input
-              className={cx("", true)}
+            <Input
               type="number"
               min={0}
               max={1440}
@@ -254,8 +253,7 @@ export function NotificationSettings({
           <div className={cx("form-row")}>
             <label className={cx("", true)}>
               Quiet hours start
-              <input
-                className={cx("", true)}
+              <Input
                 type="time"
                 value={draft.quietStart}
                 required={!!draft.quietEnd}
@@ -266,8 +264,7 @@ export function NotificationSettings({
             </label>
             <label className={cx("", true)}>
               Quiet hours end
-              <input
-                className={cx("", true)}
+              <Input
                 type="time"
                 value={draft.quietEnd}
                 required={!!draft.quietStart}

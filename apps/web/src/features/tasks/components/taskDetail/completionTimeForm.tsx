@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
 import { useEffect, useState } from "react";
@@ -51,13 +52,12 @@ export function CompletionTimeForm({
     >
       <label className={cx("", true)}>
         Change completed at
-        <input
+        <Input
           type="datetime-local"
           required
           value={completedAt}
           disabled={locked}
           onChange={(event) => setCompletedAt(event.target.value)}
-          className={cx("", true)}
         />
       </label>
       <small>Time uses {zone}; the scheduled date stays unchanged.</small>

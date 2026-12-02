@@ -1,63 +1,3 @@
-input:where(.control) {
-  font: inherit;
-}
-select:where(.control) {
-  font: inherit;
-}
-textarea:where(.control) {
-  font: inherit;
-}
-input:where(.control):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-}
-select:where(.control):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-}
-textarea:where(.control):focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-}
-input:where(.control) {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 9px 10px;
-  background: var(--color-panel);
-  color: var(--color-ink);
-}
-select:where(.control) {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 9px 10px;
-  background: var(--color-panel);
-  color: var(--color-ink);
-}
-textarea:where(.control) {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 9px 10px;
-  background: var(--color-panel);
-  color: var(--color-ink);
-}
-input:where(.control)[type="color"] {
-  padding: 3px;
-  height: 40px;
-}
-textarea:where(.control) {
-  resize: vertical;
-}
-input:where(.control)[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--color-accent);
-}
 label:where(.control) {
   display: flex;
   flex-direction: column;
@@ -72,41 +12,7 @@ fieldset:where(.control) {
   padding: 0;
   min-width: 0;
 }
-input:where(.control)[type="date"] {
-  color-scheme: light;
-}
-input:where(.control)[type="time"] {
-  color-scheme: light;
-}
-input:where(.control)[type="datetime-local"] {
-  color-scheme: light;
-}
-[data-mode="dark"] input:where(.control)[type="date"] {
-  color-scheme: dark;
-}
-[data-mode="dark"] input:where(.control)[type="time"] {
-  color-scheme: dark;
-}
-[data-mode="dark"] input:where(.control)[type="datetime-local"] {
-  color-scheme: dark;
-}
 :where(.control)[aria-invalid="true"] {
   border-color: var(--color-invalid);
   outline-color: var(--color-invalid);
-}
-input:where(.control):focus-visible {
-  outline-offset: -2px;
-  outline-width: 2px;
-}
-select:where(.control):focus-visible {
-  outline-offset: -2px;
-  outline-width: 2px;
-}
-textarea:where(.control):focus-visible {
-  outline-offset: -2px;
-  outline-width: 2px;
-}
-select:where(.control) {
-  appearance: none;
-  padding-right: 36px;
 }

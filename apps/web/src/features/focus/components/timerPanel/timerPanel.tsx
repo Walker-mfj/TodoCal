@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
@@ -156,7 +157,7 @@ export function TimerPanel({
         </div>
         <label className={cx("focus-duration", true)}>
           Duration{" "}
-          <input
+          <Input
             type="number"
             min={1}
             max={180}
@@ -167,7 +168,6 @@ export function TimerPanel({
               setDurations({ ...durations, [kind]: event.target.value })
             }
             aria-invalid={!active && !valid}
-            className={cx("", true)}
           />{" "}
           min
         </label>

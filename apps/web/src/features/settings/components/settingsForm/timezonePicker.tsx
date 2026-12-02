@@ -1,3 +1,4 @@
+import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 import { useEffect, useId, useRef, useState } from "react";
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -69,7 +70,7 @@ export function TimezonePicker({
         Timezone
       </label>
       <div className={cx("control")}>
-        <input
+        <Input
           id={id}
           role="combobox"
           aria-autocomplete="list"
@@ -79,7 +80,6 @@ export function TimezonePicker({
             open && active >= 0 ? `${id}-option-${active}` : undefined
           }
           autoComplete="off"
-          className={cx("", true)}
           value={search ?? canonicalTimezone(value)}
           onFocus={() => {
             setOpen(true);

@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "../../../shared/components/input/input";
+import { Select } from "../../../shared/components/select/select";
 import { Button } from "../../../shared/components/button/button";
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
@@ -53,14 +55,13 @@ export function ProgressPanel({
           </p>
         </div>
         <div className={cx("report-controls")}>
-          <input
+          <Input
             type="date"
             aria-label="Report date"
             value={periodDate}
             onChange={(e) => {
               if (e.target.value) setPeriodDate(e.target.value);
             }}
-            className={cx("", true)}
           />
           <Button
             aria-label="Previous period"
@@ -91,17 +92,14 @@ export function ProgressPanel({
           >
             →
           </Button>
-          <span className={cx("select-wrap")}>
-            <select
-              aria-label="Progress period"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as "week" | "month")}
-              className={cx("", true)}
-            >
-              <option value="week">Weekly</option>
-              <option value="month">Monthly</option>
-            </select>
-          </span>
+          <Select
+            aria-label="Progress period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as "week" | "month")}
+          >
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+          </Select>
         </div>
       </div>
       {report.data && (

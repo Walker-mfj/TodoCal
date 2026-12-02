@@ -13,6 +13,22 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+function descriptionIds(field: Field) {
+  return (field.getAttribute("aria-describedby") || "")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function clearFieldError(field: Field, id: string) {
+  field.removeAttribute("aria-invalid");
+  const ids = descriptionIds(field).filter((value) => value !== id);
+  if (ids.length) {
+    field.setAttribute("aria-describedby", ids.join(" "));
+  } else {
+    field.removeAttribute("aria-describedby");
+  }
+}
+
 function message(field: Field) {
   const label =
     Array.from(field.labels?.[0]?.childNodes || [])
@@ -48,16 +64,19 @@ export function ValidatedForm({
   const id = useId();
   const invalid = useRef<Field | null>(null);
   const clear = () => {
-    invalid.current?.removeAttribute("aria-invalid");
-    invalid.current?.removeAttribute("aria-describedby");
+    if (invalid.current) clearFieldError(invalid.current, id);
     invalid.current = null;
     setError("");
   };
   const show = useCallback(
     (field: Field, text: string) => {
+      if (invalid.current && invalid.current !== field) {
+        clearFieldError(invalid.current, id);
+      }
       invalid.current = field;
       field.setAttribute("aria-invalid", "true");
-      field.setAttribute("aria-describedby", id);
+      const ids = new Set([...descriptionIds(field), id]);
+      field.setAttribute("aria-describedby", [...ids].join(" "));
       if (!field.hasAttribute("aria-label")) {
         const label = Array.from(field.labels?.[0]?.childNodes || [])
           .filter((n) => n.nodeType === 3)
@@ -66,7 +85,12 @@ export function ValidatedForm({
           .trim();
         if (label) field.setAttribute("aria-label", label);
       }
-      setHost(field.parentElement);
+      const parent = field.parentElement;
+      setHost(
+        parent?.hasAttribute("data-select-wrapper")
+          ? parent.parentElement
+          : parent,
+      );
       setError(text);
       field.focus();
     },

@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
 import { LoadingPage } from "../../../../shared/components/loadingPage/loadingPage";
@@ -96,18 +97,17 @@ export function AuthScreen() {
         >
           <label className={cx("", true)}>
             Email
-            <input
+            <Input
               type="email"
               autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className={cx("", true)}
             />
           </label>
           <label className={cx("", true)}>
             Password
-            <input
+            <Input
               type="password"
               minLength={register ? 12 : 1}
               maxLength={128}
@@ -115,7 +115,6 @@ export function AuthScreen() {
               autoComplete={register ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={cx("", true)}
             />
           </label>
           {register && <small>Use at least 12 characters.</small>}

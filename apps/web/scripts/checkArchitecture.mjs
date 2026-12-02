@@ -29,8 +29,7 @@ export function checkArchitecture(project = web) {
   for (const file of files) {
     const from = path.relative(root, file).split(path.sep);
     const relative = from.join("/");
-    const checkButton =
-      relative !== "shared/components/button/button.tsx" &&
+    const checkControls =
       !/\.(test|spec)\.[cm]?[jt]sx?$/.test(relative) &&
       !from.some((part) => ["__tests__", "test", "tests"].includes(part));
     const source = ts.createSourceFile(
@@ -41,13 +40,29 @@ export function checkArchitecture(project = web) {
     );
     function visit(node) {
       if (
-        checkButton &&
-        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-        node.tagName.getText(source) === "button"
+        checkControls &&
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
       ) {
-        const position = node.getStart(source);
-        const { line } = source.getLineAndCharacterOfPosition(position);
-        problems.add(relative + ":" + (line + 1) + " must use shared Button");
+        const tag = node.tagName.getText(source);
+        const owners = {
+          button: ["Button", "button"],
+          input: ["Input or Checkbox", "input", "checkbox"],
+          select: ["Select", "select"],
+          textarea: ["TextArea", "textArea"],
+        };
+        const owner = owners[tag];
+        if (
+          Object.hasOwn(owners, tag) &&
+          !owner.slice(1).some((dir) => {
+            return relative === `shared/components/${dir}/${dir}.tsx`;
+          })
+        ) {
+          const position = node.getStart(source);
+          const { line } = source.getLineAndCharacterOfPosition(position);
+          problems.add(
+            relative + ":" + (line + 1) + " must use shared " + owner[0],
+          );
+        }
       }
       let specifier;
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))

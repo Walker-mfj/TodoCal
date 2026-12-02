@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { FormField } from "../../../../shared/components/formField/formField";
 import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
 import { Input } from "../../../../shared/components/input/input";
@@ -188,9 +189,9 @@ export function Groups({
           </div>
         </Fieldset>
         {command.error && (
-          <p role="alert" className={cx("error")}>
+          <Alert tone="error" role="alert">
             {command.error}
-          </p>
+          </Alert>
         )}
         <Button
           color="primary"

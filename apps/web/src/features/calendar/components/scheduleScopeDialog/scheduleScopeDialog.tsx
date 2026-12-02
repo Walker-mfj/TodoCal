@@ -1,8 +1,6 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { Button } from "../../../../shared/components/button/button";
-
-import { bindStyles } from "../../../../shared/utils/classNames";
-const cx = bindStyles();
 
 import { useState } from "react";
 import { Repeat2 } from "lucide-react";
@@ -67,9 +65,9 @@ export function ScheduleScopeDialog({
         </p>
       )}
       {error && (
-        <p className={cx("error")} role="alert">
+        <Alert tone="error" role="alert">
           {error}
-        </p>
+        </Alert>
       )}
     </Dialog>
   );

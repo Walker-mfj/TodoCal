@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../shared/components/alert/alert";
 import { Button } from "../../../shared/components/button/button";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
@@ -50,7 +51,7 @@ export function CalendarWorkspace({
     <>
       <div className={cx("calendar-card")}>
         {calendar.error ? (
-          <p className={cx("error calendar-retry")} role="alert">
+          <Alert tone="error" className={cx("calendar-retry")} role="alert">
             <span>{errorMessage(calendar.error)}</span>
             <Button
               onClick={() => void calendar.refetch()}
@@ -58,7 +59,7 @@ export function CalendarWorkspace({
             >
               Retry calendar
             </Button>
-          </p>
+          </Alert>
         ) : null}
         {children}
         <ProgressLegend />
@@ -88,7 +89,7 @@ export function CalendarWorkspace({
             Keep an idea here until you’re ready to make room.
           </p>
           {unscheduled.error ? (
-            <p className={cx("error")}>{errorMessage(unscheduled.error)}</p>
+            <Alert tone="error">{errorMessage(unscheduled.error)}</Alert>
           ) : unscheduled.data?.items.length ? (
             unscheduled.data.items
               .filter(filter)

@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
 import { Button } from "../../../../shared/components/button/button";
 
@@ -244,9 +245,9 @@ export function TaskDetail({
         progress does not complete the task.
       </small>
       {historical && (
-        <p className={cx("notice")}>
+        <Alert tone="info">
           Changes update this day and its Analytics after saving.
-        </p>
+        </Alert>
       )}
       <div className={cx("button-stack")}>
         <Button
@@ -293,9 +294,9 @@ export function TaskDetail({
       )}
       <TaskFocusHistory focus={focus} zone={zone} />
       {command.error && (
-        <p className={cx("error")} role="alert">
+        <Alert tone="error" role="alert">
           {command.error}
-        </p>
+        </Alert>
       )}
       <Button
         color="danger"
@@ -375,12 +376,12 @@ export function TaskDetail({
             </p>
           )}
           {deletionPreview.error && (
-            <p role="alert">
+            <Alert tone="error" variant="plain" role="alert">
               Unable to check affected occurrences.{" "}
               <Button onClick={() => void deletionPreview.refetch()}>
                 Retry deletion preview
               </Button>
-            </p>
+            </Alert>
           )}
           {needsCompletedConfirmation && (
             <>
@@ -406,9 +407,9 @@ export function TaskDetail({
             individually.
           </p>
           {series.error && (
-            <p role="alert">
+            <Alert tone="error" variant="plain" role="alert">
               Unable to load repeat details. Close and reopen to retry.
-            </p>
+            </Alert>
           )}
         </Dialog>
       )}

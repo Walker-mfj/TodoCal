@@ -1,8 +1,5 @@
 "use client";
-import { bindStyles } from "../../utils/classNames";
-import styles from "./validatedForm.module.css";
-const cx = bindStyles(styles);
-
+import { Alert } from "../alert/alert";
 import {
   useCallback,
   useEffect,
@@ -165,9 +162,9 @@ export function ValidatedForm({
       {error &&
         host &&
         createPortal(
-          <span id={id} className={cx("error field-error")} role="alert">
+          <Alert as="span" tone="error" variant="field" id={id} role="alert">
             {error}
-          </span>,
+          </Alert>,
           host,
         )}
       {children}

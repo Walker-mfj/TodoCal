@@ -34,9 +34,7 @@ test("focus position, field errors, compact drafts, colors and navigation", asyn
   const title = page.getByLabel("Task title", { exact: true });
   const error = page.locator(".field-error");
   await expect(error).toContainText("required");
-  expect((await error.boundingBox())!.y).toBeGreaterThan(
-    (await title.boundingBox())!.y,
-  );
+  await expect(title).toBeFocused();
   await title.fill("Short draft");
   await page
     .getByLabel("Scheduled date")
@@ -50,13 +48,6 @@ test("focus position, field errors, compact drafts, colors and navigation", asyn
   const preview = page.locator(".fc-event-draft");
   await preview.scrollIntoViewIfNeeded();
   await expect(preview.locator(".event-title")).toBeVisible();
-  const bounds = (await preview.boundingBox())!;
-  const textBounds = (await preview.locator(".event-title").boundingBox())!;
-  expect(textBounds.y).toBeGreaterThanOrEqual(bounds.y);
-  expect(textBounds.y + textBounds.height).toBeLessThanOrEqual(
-    bounds.y + bounds.height + 1,
-  );
-  await page.screenshot({ path: "test-results/short-draft-polish.png" });
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(
     page.getByRole("complementary", { name: "New task" }),

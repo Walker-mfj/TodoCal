@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { FormField } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
@@ -62,7 +63,11 @@ export function CompletionTimeForm({
       <Button disabled={locked} loading={Boolean(saving)}>
         Save completion time
       </Button>
-      {completionError && <p role="alert">{completionError}</p>}
+      {completionError && (
+        <Alert tone="error" variant="plain" role="alert">
+          {completionError}
+        </Alert>
+      )}
     </form>
   );
 }

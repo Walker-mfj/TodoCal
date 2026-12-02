@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../shared/components/alert/alert";
 import { Select } from "../../../shared/components/select/select";
 import { Button } from "../../../shared/components/button/button";
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
@@ -78,7 +79,7 @@ export function TaskListPanel({
           </LoadingRegion>
         </div>
       ) : tasks.error ? (
-        <p className={cx("error")}>{errorMessage(tasks.error)}</p>
+        <Alert tone="error">{errorMessage(tasks.error)}</Alert>
       ) : tasks.data?.items.length ? (
         tasks.data.items.map((t) => (
           <TaskRow

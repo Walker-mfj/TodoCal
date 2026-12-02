@@ -39,6 +39,8 @@ Mandatory for all frontend changes.
 
 - **UI007 — Proportionate testing:** Do not add E2E or browser layout tests solely for minor visual/CSS fixes (spacing, alignment, colors, wrapping, or moving an existing validation message to another row) that do not change user behavior. Review the affected UI manually at relevant viewport sizes and themes when possible; report any unverified visual checks. Use unit/component tests for changed behavior, validation and accessibility semantics. Add E2E coverage only for meaningful user workflows or significant browser-specific, responsive, accessibility or interaction regressions that lower-level tests cannot adequately cover. Keep existing relevant E2E tests and all required CI quality gates enabled.
 
+- **UI008 — Inline feedback:** Use shared `Alert` for inline notice/error surfaces and field errors. Preserve the existing announcement role (or absence of a live region), host semantics and caller-owned retry actions. Keep transient notifications in `Toast`; feature-specific live regions and specialized calendar overlays may retain their own markup.
+
 Loading UI must preserve keyboard behavior, respect reduced motion, expose appropriate aria-busy and accessible status, and hide decorative indicators from assistive technology.
 
 Run format, lint (including UI001–UI005), architecture, typecheck and tests per [quality checks](../../docs/architecture/qualityChecks.md). Review indirect/computed cases and asset ownership manually; automated checks are not exhaustive.

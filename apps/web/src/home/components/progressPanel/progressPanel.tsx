@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../shared/components/alert/alert";
 import { Input } from "../../../shared/components/input/input";
 import { Select } from "../../../shared/components/select/select";
 import { Button } from "../../../shared/components/button/button";
@@ -106,7 +107,7 @@ export function ProgressPanel({
         <AnalyticsSummary report={report.data} onDay={(date) => onDay(date)} />
       )}
       {report.error ? (
-        <p className={cx("error")}>{errorMessage(report.error)}</p>
+        <Alert tone="error">{errorMessage(report.error)}</Alert>
       ) : report.isPending ? (
         <div>
           <LoadingRegion label="Loading progress…">

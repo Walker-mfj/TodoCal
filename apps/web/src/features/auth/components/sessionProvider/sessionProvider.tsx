@@ -1,6 +1,5 @@
 "use client";
-import { bindStyles } from "../../../../shared/utils/classNames";
-const cx = bindStyles();
+import { Alert } from "../../../../shared/components/alert/alert";
 
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import {
@@ -271,12 +270,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }}
     >
       {storageUnavailable && (
-        <p className={cx("notice")} role="status">
+        <Alert tone="info" role="status">
           Browser storage is unavailable or full. Drafts and unconfirmed changes
           are kept only in this open page and may be lost on reload. Confirm
           pending changes before refreshing. Browser data may also remain after
           sign out if the browser blocks its removal.
-        </p>
+        </Alert>
       )}
       {children}
     </Context.Provider>

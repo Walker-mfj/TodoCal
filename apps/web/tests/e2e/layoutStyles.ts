@@ -26,6 +26,7 @@ export function layoutStyles(...modules: string[]) {
     "src/shared/components/formField/formField.module.css",
     "src/shared/components/fieldset/fieldset.module.css",
     "src/shared/styles/uiPrimitives.module.css",
+    "src/shared/components/alert/alert.module.css",
     ...modules,
   ]
     .map((file) =>

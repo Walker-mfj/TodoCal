@@ -1,3 +1,4 @@
+import { Alert } from "../../../../shared/components/alert/alert";
 import { Button } from "../../../../shared/components/button/button";
 import { Dialog } from "../../../../shared/components/dialog/dialog";
 import { Repeat2 } from "lucide-react";
@@ -53,9 +54,9 @@ export function RecurrenceScopeDialog({
       }
     >
       {seriesError && (
-        <p role="alert" className={cx("error")}>
+        <Alert tone="error" role="alert">
           {seriesError}
-        </p>
+        </Alert>
       )}
     </Dialog>
   );

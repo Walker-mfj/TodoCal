@@ -6,8 +6,7 @@ Use one test per coherent user journey, with `test.step()` for meaningful phases
 
 | Original coverage                                                                                          | Owner after refactor                | Decision                                                                                          |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Calendar priority: 2 widths × 2 card sizes                                                                 | `calendarPriorityLayout.spec.tsx`   | One test, four named steps; load component once                                                   |
-| Dialog: 2 themes × 2 widths                                                                                | `dialogLayout.spec.tsx`             | One test, four named steps; load components once                                                  |
+| Dialog: mobile/desktop viewport fit | `dialogLayout.spec.tsx` | Keep overflow and visible action checks; omit cosmetic alignment assertions |
 | Calendar range selection, validation, immediate saves, off-week creation; create preview from draftPreview | `calendar.spec.ts` creation journey | Select → validate → preview → save → recurring save → off-week save                               |
 | Draft editing, discard, slot retargeting                                                                   | `draftPreview.spec.ts`              | Independent API seed; verify saved identity and unsaved data                                      |
 | Past-month creation in toast; historical completion/edit/report in taskUx                                  | `taskUx.spec.ts` historical journey | UI creation → completion → edit → daily report                                                    |
@@ -45,7 +44,7 @@ Static layout tests need no backend:
 
 ```sh
 cd apps/web
-npx playwright test calendarPriorityLayout dialogLayout
+npx playwright test dialogLayout formControlsLayout timerClockLayout
 ```
 
 This refactor removes 11 test cases per browser. The original checkout discovered 52 → 41 cases (156 → 123 runs); current main adds independent cross-tab Focus and offline-draft regressions, both preserved in this PR (54 → 43 cases, 162 → 129 runs). This is a reduction in setup/repeated journeys, not a measured runtime improvement. The PR preserves main’s 30-second timeout and single worker. The initial local validation used the older checkout’s Chrome project and 45-second timeout; CI must validate the merged configuration. Measure CI duration and failures on all three browsers before deciding whether any combined journey needs splitting.
@@ -53,6 +52,8 @@ This refactor removes 11 test cases per browser. The original checkout discovere
 Local verification on 2026-11-10: typecheck and discovery succeeded. Browser layout attempts failed at browser launch before assertions; Docker socket access was denied, preventing backend E2E execution. Full browser validation remains pending in an environment that can launch browsers and Docker.
 
 ## Adding a new test
+
+Follow UI007 in `apps/web/AGENTS.md`: do not add browser tests for cosmetic spacing, alignment, colors, wrapping or other small visual changes. Keep workflow, keyboard, accessibility, reduced-motion and significant viewport-fit coverage. Prefer manual visual checks for cosmetic issues.
 
 1. Find the feature owner in the coverage map. Add a step to an existing journey only when it uses the same account/data and naturally follows the preceding action. Use a separate test for an independent outcome, failure injection, or different setup.
 2. Name the test for observable behavior, and name each step for a user action and its expected result. Avoid growing a journey merely to reduce the number of `test()` calls.

@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../shared/components/alert/alert";
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
 import { Skeleton } from "../../../shared/components/skeleton/skeleton";
@@ -53,7 +54,7 @@ export function DayDetailPanel({
           </LoadingRegion>
         </div>
       ) : day.error ? (
-        <p className={cx("error")}>{errorMessage(day.error)}</p>
+        <Alert tone="error">{errorMessage(day.error)}</Alert>
       ) : (
         day.data && (
           <>

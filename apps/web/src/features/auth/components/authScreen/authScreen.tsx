@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { FormField } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
@@ -71,14 +72,14 @@ export function AuthScreen() {
             : "Sign in to your personal workspace."}
         </p>
         {expired && (
-          <p role="status" className={cx("notice")}>
+          <Alert tone="info" role="status">
             Your session expired. Sign in to resume your draft.
-          </p>
+          </Alert>
         )}
         {!connected && (
-          <p className={cx("notice")}>
+          <Alert tone="info">
             Connection unavailable. Check that the API is running.
-          </p>
+          </Alert>
         )}
         <ValidatedForm
           onSubmit={async (e) => {
@@ -118,9 +119,9 @@ export function AuthScreen() {
           </FormField>
           {register && <small>Use at least 12 characters.</small>}
           {error && (
-            <p role="alert" className={cx("error")}>
+            <Alert tone="error" role="alert">
               {error}
-            </p>
+            </Alert>
           )}
           <Button
             color="primary"

@@ -1,3 +1,4 @@
+import { Alert } from "../../../../shared/components/alert/alert";
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
 import { DateTime } from "luxon";
@@ -42,7 +43,7 @@ export function TaskRecurrenceDetails({
           </LoadingRegion>
         </div>
       ) : series.error ? (
-        <p className={cx("error")}>Unable to load repeat details.</p>
+        <Alert tone="error">Unable to load repeat details.</Alert>
       ) : (
         series.data && (
           <>
@@ -110,7 +111,9 @@ export function TaskFocusHistory({
           </LoadingRegion>
         </div>
       ) : focus.error ? (
-        <p role="alert">Unable to load sessions.</p>
+        <Alert tone="error" variant="plain" role="alert">
+          Unable to load sessions.
+        </Alert>
       ) : !focus.data?.sessions.length ? (
         <p>No focus sessions yet.</p>
       ) : (

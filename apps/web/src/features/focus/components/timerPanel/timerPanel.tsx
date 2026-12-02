@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { FormLabel } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
@@ -173,7 +174,9 @@ export function TimerPanel({
           min
         </FormLabel>
         {!active && !valid && (
-          <p role="alert">Enter a whole number from 1 to 180 minutes.</p>
+          <Alert tone="error" variant="plain" role="alert">
+            Enter a whole number from 1 to 180 minutes.
+          </Alert>
         )}
         <TimerClock
           seconds={seconds}
@@ -217,7 +220,11 @@ export function TimerPanel({
             </Button>
           )}
         </div>
-        {focus.command.error && <p role="alert">{focus.command.error}</p>}
+        {focus.command.error && (
+          <Alert tone="error" variant="plain" role="alert">
+            {focus.command.error}
+          </Alert>
+        )}
         {focus.command.uncertain && (
           <Button
             disabled={!focus.connected || focus.command.busy}

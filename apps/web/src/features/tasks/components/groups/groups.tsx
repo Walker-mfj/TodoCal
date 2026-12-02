@@ -68,7 +68,7 @@ export function Groups({
           <div className={cx("group-row")} key={g.id}>
             <span className={cx("dot")} style={{ background: g.color }} />
             <strong>{g.name}</strong>
-            <button
+            <Button
               disabled={command.busy || command.uncertain}
               onClick={() => {
                 setEditing(g);
@@ -79,7 +79,7 @@ export function Groups({
               className={cx("", true)}
             >
               Edit
-            </button>
+            </Button>
             <Button
               color="danger"
               disabled={disabled || command.busy || command.uncertain}
@@ -147,7 +147,7 @@ export function Groups({
                 aria-label="Group color"
               >
                 {palette.map(([name, hex]) => (
-                  <button
+                  <Button
                     key={hex}
                     type="button"
                     className={cx("color-swatch", true)}
@@ -166,7 +166,7 @@ export function Groups({
                     }}
                   />
                 ))}
-                <button
+                <Button
                   type="button"
                   aria-pressed={
                     custom || !palette.some(([, hex]) => hex === color)
@@ -175,7 +175,7 @@ export function Groups({
                   className={cx("", true)}
                 >
                   Custom color
-                </button>
+                </Button>
               </div>
               {(custom || !palette.some(([, hex]) => hex === color)) && (
                 <label className={cx("", true)}>
@@ -212,14 +212,14 @@ export function Groups({
               : "Create group"}
         </Button>
         {editing && !command.uncertain && (
-          <button
+          <Button
             type="button"
             disabled={command.busy}
             onClick={clear}
             className={cx("", true)}
           >
             Cancel
-          </button>
+          </Button>
         )}
       </ValidatedForm>
     </ContentCard>

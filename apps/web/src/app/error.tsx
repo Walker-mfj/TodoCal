@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../shared/components/button/button";
 import { bindStyles } from "../shared/utils/classNames";
 const cx = bindStyles();
 
@@ -18,9 +19,9 @@ export default function ErrorPage({
     <main>
       <h1>Something went wrong</h1>
       <p>Please try again.</p>
-      <button onClick={reset} className={cx("", true)}>
+      <Button onClick={reset} className={cx("", true)}>
         Try again
-      </button>
+      </Button>
     </main>
   );
 }

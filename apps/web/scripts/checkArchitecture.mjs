@@ -28,6 +28,11 @@ export function checkArchitecture(project = web) {
   const edges = new Map();
   for (const file of files) {
     const from = path.relative(root, file).split(path.sep);
+    const relative = from.join("/");
+    const checkButton =
+      relative !== "shared/components/button/button.tsx" &&
+      !/\.(test|spec)\.[cm]?[jt]sx?$/.test(relative) &&
+      !from.some((part) => ["__tests__", "test", "tests"].includes(part));
     const source = ts.createSourceFile(
       file,
       fs.readFileSync(file, "utf8"),
@@ -35,6 +40,15 @@ export function checkArchitecture(project = web) {
       false,
     );
     function visit(node) {
+      if (
+        checkButton &&
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+        node.tagName.getText(source) === "button"
+      ) {
+        const position = node.getStart(source);
+        const { line } = source.getLineAndCharacterOfPosition(position);
+        problems.add(relative + ":" + (line + 1) + " must use shared Button");
+      }
       let specifier;
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
         specifier = node.moduleSpecifier;

@@ -115,54 +115,17 @@ button:where(.button)[data-pending-control] > [data-button-content] > span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.text-button {
+:where(.button):global(.text-button) {
   border: 0;
   background: transparent;
   padding: 8px 0;
   color: var(--color-accent);
 }
-.icon-button {
+:where(.button):global(.icon-button) {
   width: 32px;
   height: 32px;
   padding: 0;
   background: transparent;
   border: 0;
   flex-shrink: 0;
-}
-.primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 600;
-}
-.primary:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--color-accent) 85%, var(--color-ink));
-}
-.danger {
-  color: var(--color-danger-text);
-}
-button.danger:hover:not(:disabled) {
-  background: color-mix(
-    in srgb,
-    var(--color-danger-action) 12%,
-    var(--color-panel)
-  );
-  color: var(--color-ink);
-  border-color: var(--color-danger-action);
-}
-
-button.danger-solid {
-  background: var(--color-danger-action);
-  border-color: var(--color-danger-action);
-  color: var(--color-on-danger-action);
-}
-button.danger-solid:hover:not(:disabled) {
-  background: var(--color-danger-action-hover);
-  border-color: var(--color-danger-action-hover);
-  color: var(--color-on-danger-action);
-}
-button.danger-solid:focus-visible {
-  background: var(--color-danger-action-hover);
-  border-color: var(--color-danger-action-hover);
-  color: var(--color-on-danger-action);
 }

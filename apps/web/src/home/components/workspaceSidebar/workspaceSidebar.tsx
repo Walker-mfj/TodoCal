@@ -64,7 +64,7 @@ export function WorkspaceSidebar({
             Todo<span className={cx("sidebar-brand-accent")}>Cal</span>
           </span>
         </div>
-        <button
+        <Button
           className={cx("sidebar-toggle", true)}
           aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!sidebarCollapsed}
@@ -75,7 +75,7 @@ export function WorkspaceSidebar({
           ) : (
             <PanelLeftClose size={18} />
           )}
-        </button>
+        </Button>
       </div>
       <Button
         color="primary"
@@ -90,7 +90,7 @@ export function WorkspaceSidebar({
       </Button>
       <nav aria-label="Main navigation">
         {navigation.map(([key, label, Icon]) => (
-          <button
+          <Button
             key={key}
             aria-label={label}
             title={label}
@@ -100,14 +100,14 @@ export function WorkspaceSidebar({
           >
             <Icon size={18} />
             <span className={cx("nav-label")}>{label}</span>
-          </button>
+          </Button>
         ))}
       </nav>
       <div className={cx("sidebar-groups")}>
         <p className={cx("eyebrow")}>YOUR GROUPS</p>
         {allGroups.length ? (
           allGroups.map((g) => (
-            <button
+            <Button
               key={g.id}
               onClick={() => {
                 onGroup(g.id);
@@ -116,25 +116,25 @@ export function WorkspaceSidebar({
             >
               <i className={cx("dot")} style={{ background: g.color }} />
               {g.name}
-            </button>
+            </Button>
           ))
         ) : (
           <p className={cx("muted")}>A little structure helps.</p>
         )}
-        <button
+        <Button
           className={cx("text-button", true)}
           onClick={() => onPage("groups")}
         >
           <Plus size={14} />
           Manage groups
-        </button>
+        </Button>
       </div>
       <AccountMenu email={email} connected={connected}>
         <div className={cx("focus-preference")}>
           <span className={cx("focus-preference-label")}>
             <Timer size={16} /> Focus widget
           </span>
-          <button
+          <Button
             className={cx("focus-switch", true)}
             role="switch"
             aria-label="Show floating focus timer"
@@ -143,9 +143,9 @@ export function WorkspaceSidebar({
             onClick={() => onToggleFocus()}
           >
             <span />
-          </button>
+          </Button>
         </div>
-        <button
+        <Button
           className={cx("account-signout", true)}
           aria-label="Sign out"
           title="Sign out"
@@ -154,7 +154,7 @@ export function WorkspaceSidebar({
         >
           <LogOut size={16} />
           <span>Sign out</span>
-        </button>
+        </Button>
       </AccountMenu>
     </aside>
   );

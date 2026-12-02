@@ -1,3 +1,4 @@
+import { Button } from "../../../../shared/components/button/button";
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
 import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -61,13 +62,13 @@ export function TimerTaskPicker({
         </small>
       )}
       {choices.error && (
-        <button
+        <Button
           type="button"
           onClick={() => void choices.refetch()}
           className={cx("", true)}
         >
           Retry loading tasks
-        </button>
+        </Button>
       )}
       {choices.data?.length === 0 && (
         <small>Focus is optional. Choose a task or start free focus.</small>

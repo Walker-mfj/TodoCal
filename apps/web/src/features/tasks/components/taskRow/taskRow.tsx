@@ -80,7 +80,7 @@ export function TaskRow({
           {task.status === "complete" ? "✓" : "○"}
         </span>
       )}
-      <button className={cx("task-open", true)} onClick={onOpen}>
+      <Button className={cx("task-open", true)} onClick={onOpen}>
         <strong>{task.title}</strong>
         <span>
           {schedule.scheduledDate || "Unscheduled"}
@@ -97,7 +97,7 @@ export function TaskRow({
           {compatibleZone === null &&
             ` · Saved schedule (${zone}); update your browser for timezone calculations.`}
         </span>
-      </button>
+      </Button>
       {task.status === "complete" && (
         <span className={cx("completed-label")}>Completed</span>
       )}

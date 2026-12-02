@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../shared/components/button/button";
 import { bindStyles } from "../../utils/classNames";
 import styles from "./toast.module.css";
 const cx = bindStyles(styles);
@@ -125,13 +126,13 @@ function ToastCard({ entry }: { entry: Entry }) {
       )}
       <Icon className={cx("toast-icon")} size={20} aria-hidden="true" />
       <div className={cx("toast-content")}>{entry.children}</div>
-      <button
+      <Button
         className={cx("toast-close", true)}
         aria-label="Dismiss notification"
         onClick={entry.close}
       >
         <X size={16} />
-      </button>
+      </Button>
     </div>
   );
 }

@@ -28,14 +28,14 @@ export function RecurrenceScopeDialog({
       description={`Change this task and future repetitions starting ${task?.originalOccurrenceDate || task?.scheduledDate}. Earlier repetitions stay unchanged. Completed or focused tasks retain their accepted values. Recurrence rule changes require This and following.`}
       actions={
         <>
-          <button
+          <Button
             type="button"
             disabled={!!draft.cadence}
             onClick={() => onSave("one")}
             className={cx("", true)}
           >
             This occurrence
-          </button>
+          </Button>
           <Button
             type="button"
             color="primary"

@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../shared/components/button/button";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
@@ -49,14 +50,14 @@ export function CalendarWorkspace({
     <>
       <div className={cx("calendar-card")}>
         {calendar.error ? (
-          <p className={cx("error")} role="alert">
-            {errorMessage(calendar.error)}
-            <button
+          <p className={cx("error calendar-retry")} role="alert">
+            <span>{errorMessage(calendar.error)}</span>
+            <Button
               onClick={() => void calendar.refetch()}
               className={cx("", true)}
             >
               Retry calendar
-            </button>
+            </Button>
           </p>
         ) : null}
         {children}
@@ -79,9 +80,9 @@ export function CalendarWorkspace({
         <div className={cx("unscheduled-content")}>
           <div className={cx("section-title")}>
             <h2>Without a date</h2>
-            <button className={cx("text-button", true)} onClick={onViewAll}>
+            <Button className={cx("text-button", true)} onClick={onViewAll}>
               View all <ArrowUpRight size={14} />
-            </button>
+            </Button>
           </div>
           <p className={cx("muted")}>
             Keep an idea here until you’re ready to make room.
@@ -103,9 +104,9 @@ export function CalendarWorkspace({
                 />
               ))
           ) : (
-            <button className={cx("empty-add", true)} onClick={onCreate}>
+            <Button className={cx("empty-add", true)} onClick={onCreate}>
               + Capture a task, no date needed
-            </button>
+            </Button>
           )}
         </div>
       </details>

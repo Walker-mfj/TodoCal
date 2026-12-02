@@ -83,9 +83,9 @@ export function SettingsForm(props: Props) {
         {error ? (
           <>
             <p role="alert">{error}</p>
-            <button className={cx("", true)} onClick={() => void load()}>
+            <Button className={cx("", true)} onClick={() => void load()}>
               Retry loading settings
-            </button>
+            </Button>
           </>
         ) : (
           <p>
@@ -381,7 +381,7 @@ function SettingsEditor({
               />
               <span aria-hidden="true">{draft.soundVolume ?? 75}%</span>
             </label>
-            <button
+            <Button
               type="button"
               disabled={!draft.sound}
               onClick={() => {
@@ -395,7 +395,7 @@ function SettingsEditor({
               className={cx("", true)}
             >
               {playing ? "Stop preview" : "Preview sound"}
-            </button>
+            </Button>
             {previewError && <p role="alert">{previewError}</p>}
             <p>
               Play a completion sound while the app is open, independently of
@@ -432,26 +432,28 @@ function SettingsEditor({
               Your input is kept. Review the latest settings before applying it
               again.
             </p>
-            <Button
-              type="button"
-              disabled={recovering || disabled}
-              onClick={() =>
-                void actions.run("reapply", () => recoverDraft(true))
-              }
-              loading={Boolean(actions.isPending("reapply"))}
-            >
-              Reapply draft to latest settings
-            </Button>
-            <Button
-              type="button"
-              disabled={recovering || disabled}
-              onClick={() =>
-                void actions.run("discard", () => recoverDraft(false))
-              }
-              loading={Boolean(actions.isPending("discard"))}
-            >
-              Discard draft and reload settings
-            </Button>
+            <div className={cx("conflict-actions")}>
+              <Button
+                type="button"
+                disabled={recovering || disabled}
+                onClick={() =>
+                  void actions.run("reapply", () => recoverDraft(true))
+                }
+                loading={Boolean(actions.isPending("reapply"))}
+              >
+                Reapply draft to latest settings
+              </Button>
+              <Button
+                type="button"
+                disabled={recovering || disabled}
+                onClick={() =>
+                  void actions.run("discard", () => recoverDraft(false))
+                }
+                loading={Boolean(actions.isPending("discard"))}
+              >
+                Discard draft and reload settings
+              </Button>
+            </div>
           </div>
         )}
         <Button

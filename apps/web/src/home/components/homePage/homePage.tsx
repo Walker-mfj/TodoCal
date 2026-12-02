@@ -329,17 +329,17 @@ function AccountWorkspace() {
           <ToastNotice tone="error" resetKey={scheduling.error}>
             {scheduling.error}
             {scheduling.pending ? (
-              <button
+              <Button
                 disabled={!connected || scheduling.busy}
                 onClick={scheduling.retry}
                 className={cx("", true)}
               >
                 Retry calendar change
-              </button>
+              </Button>
             ) : (
-              <button onClick={scheduling.dismiss} className={cx("", true)}>
+              <Button onClick={scheduling.dismiss} className={cx("", true)}>
                 Dismiss
-              </button>
+              </Button>
             )}
           </ToastNotice>
         )}
@@ -361,9 +361,9 @@ function AccountWorkspace() {
           <ToastNotice tone="warning" duration={0}>
             You’re disconnected. Saved data may be out of date; changes are
             disabled.
-            <button onClick={() => void refresh()} className={cx("", true)}>
+            <Button onClick={() => void refresh()} className={cx("", true)}>
               Reconnect
-            </button>
+            </Button>
           </ToastNotice>
         )}
         {scheduling.choice && (
@@ -431,7 +431,7 @@ function AccountWorkspace() {
         {restoredDrafts.length > 0 && !panel && (
           <ToastNotice duration={0}>
             You have a saved task draft.
-            <button
+            <Button
               onClick={() => {
                 const id = restoredDrafts[0].split(":").pop();
                 void read<Task>(`/tasks/${id}`)
@@ -441,8 +441,8 @@ function AccountWorkspace() {
               className={cx("", true)}
             >
               Resume draft
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={async () => {
                 if (
                   await confirm("Discard saved task drafts?", {
@@ -458,7 +458,7 @@ function AccountWorkspace() {
               className={cx("", true)}
             >
               Discard
-            </button>
+            </Button>
           </ToastNotice>
         )}
         {(page === "calendar" || page === "tasks") && (

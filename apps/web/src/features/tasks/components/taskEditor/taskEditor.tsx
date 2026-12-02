@@ -272,7 +272,7 @@ export function TaskEditor({
           </p>
         )}
         {conflict && (
-          <button
+          <Button
             type="button"
             onClick={async () => {
               if (
@@ -289,7 +289,7 @@ export function TaskEditor({
             className={cx("", true)}
           >
             Discard draft and reload
-          </button>
+          </Button>
         )}
         <Button
           color="primary"

@@ -1,3 +1,4 @@
+import { Button } from "../../../../shared/components/button/button";
 import { useEffect, useId, useRef, useState } from "react";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import {
@@ -148,14 +149,14 @@ export function TimezonePicker({
           </div>
         )}
       </div>
-      <button
+      <Button
         type="button"
         className={cx("device", true)}
         disabled={!device}
         onClick={() => choose(device)}
       >
         Use device timezone
-      </button>
+      </Button>
       {device && (
         <small className={cx("hint")}>
           Device: {canonicalTimezone(device)}. Apply with Save changes.

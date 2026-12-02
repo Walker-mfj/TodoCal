@@ -134,7 +134,7 @@ export function AuthScreen() {
             {register ? "Create account" : "Sign in"}
           </Button>
         </ValidatedForm>
-        <button
+        <Button
           className={cx("text-button", true)}
           onClick={() => {
             setRegister(!register);
@@ -142,7 +142,7 @@ export function AuthScreen() {
           }}
         >
           {register ? "Already have an account? Sign in" : "Create an account"}
-        </button>
+        </Button>
       </section>
     </main>
   );

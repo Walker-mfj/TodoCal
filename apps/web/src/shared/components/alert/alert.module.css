@@ -1,0 +1,55 @@
+.surface {
+  padding: 14px 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  line-height: 1.6;
+  border: 1px solid var(--color-border);
+  border-left-width: 4px;
+}
+.info {
+  background: var(--color-accent-soft);
+}
+.error {
+  background: color-mix(
+    in srgb,
+    var(--color-danger-surface-accent) 10%,
+    var(--color-panel)
+  );
+  color: var(--color-ink);
+  border-color: color-mix(
+    in srgb,
+    var(--color-danger-surface-accent) 55%,
+    var(--color-border)
+  );
+}
+.warning {
+  background: color-mix(
+    in srgb,
+    var(--color-level-start) 10%,
+    var(--color-panel)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--color-level-start) 55%,
+    var(--color-border)
+  );
+}
+.success {
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
+}
+.info svg,
+.warning svg,
+.success svg {
+  vertical-align: middle;
+}
+.icon {
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}
+.surface.field {
+  display: block;
+  font-weight: 400;
+  margin: 5px 0 0;
+}

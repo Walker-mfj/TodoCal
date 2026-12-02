@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../shared/components/alert/alert";
 import { Button } from "../../../shared/components/button/button";
 import { type ReactNode, useState } from "react";
 import { useSession } from "../../../features/auth";
@@ -33,7 +34,11 @@ export function TimezoneGate({ children }: { children: ReactNode }) {
         >
           Sign out
         </Button>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <Alert tone="error" variant="plain" role="alert">
+            {error}
+          </Alert>
+        )}
       </ContentCard>
       <SettingsForm
         owner={session.user.id}

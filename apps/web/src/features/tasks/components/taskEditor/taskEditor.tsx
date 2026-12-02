@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
 import { Button } from "../../../../shared/components/button/button";
 
@@ -207,10 +208,10 @@ export function TaskEditor({
       onClose={close}
     >
       {task?.seriesId && (
-        <p className={cx("notice")}>
+        <Alert tone="info">
           <Repeat2 size={14} /> When saving, choose this occurrence or all
           current and future occurrences.
-        </p>
+        </Alert>
       )}
       <ValidatedForm
         fieldError={fieldError}
@@ -259,15 +260,15 @@ export function TaskEditor({
           />
         </Fieldset>
         {error && (
-          <p role="alert" className={cx("error")}>
+          <Alert tone="error" role="alert">
             {error}
-          </p>
+          </Alert>
         )}
         {pending && !busy && (
-          <p className={cx("notice")}>
+          <Alert tone="info">
             This save has not been confirmed. Retry the same request to avoid
             duplicates.
-          </p>
+          </Alert>
         )}
         {conflict && (
           <Button

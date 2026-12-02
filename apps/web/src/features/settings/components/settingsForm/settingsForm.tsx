@@ -1,4 +1,5 @@
 "use client";
+import { Alert } from "../../../../shared/components/alert/alert";
 import { FormField } from "../../../../shared/components/formField/formField";
 import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
 import { Input } from "../../../../shared/components/input/input";
@@ -87,7 +88,9 @@ export function SettingsForm(props: Props) {
         <h2>Settings</h2>
         {error ? (
           <>
-            <p role="alert">{error}</p>
+            <Alert tone="error" variant="plain" role="alert">
+              {error}
+            </Alert>
             <Button className={cx("", true)} onClick={() => void load()}>
               Retry loading settings
             </Button>
@@ -387,7 +390,11 @@ function SettingsEditor({
             >
               {playing ? "Stop preview" : "Preview sound"}
             </Button>
-            {previewError && <p role="alert">{previewError}</p>}
+            {previewError && (
+              <Alert tone="error" variant="plain" role="alert">
+                {previewError}
+              </Alert>
+            )}
             <p>
               Play a completion sound while the app is open, independently of
               notification settings.
@@ -410,15 +417,23 @@ function SettingsEditor({
           }
           onPendingChange={setDevicePending}
         />
-        {loadError && <p role="alert">{loadError}</p>}
-        {recoveryError && <p role="alert">{recoveryError}</p>}
+        {loadError && (
+          <Alert tone="error" variant="plain" role="alert">
+            {loadError}
+          </Alert>
+        )}
+        {recoveryError && (
+          <Alert tone="error" variant="plain" role="alert">
+            {recoveryError}
+          </Alert>
+        )}
         {command.error && (
-          <p role="alert" className={cx("error")}>
+          <Alert tone="error" role="alert">
             {command.error}
-          </p>
+          </Alert>
         )}
         {command.conflict && (
-          <div className={cx("notice")}>
+          <Alert as="div" tone="info">
             <p>
               Your input is kept. Review the latest settings before applying it
               again.
@@ -445,7 +460,7 @@ function SettingsEditor({
                 Discard draft and reload settings
               </Button>
             </div>
-          </div>
+          </Alert>
         )}
         <Button
           color="primary"

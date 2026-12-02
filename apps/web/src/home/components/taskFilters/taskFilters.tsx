@@ -43,7 +43,7 @@ export function TaskFilters({
         aria-label="Filter group"
         value={group}
         onChange={(e) => setGroup(e.target.value)}
->
+      >
         <option value="">All groups</option>
         <option value="none">No group</option>
         {allGroups.map((g) => (
@@ -56,7 +56,7 @@ export function TaskFilters({
         aria-label="Filter priority"
         value={priority}
         onChange={(e) => setPriority(e.target.value)}
->
+      >
         <option value="">All priorities</option>
         {["low", "medium", "high"].map((p) => (
           <option key={p}>{p}</option>
@@ -66,7 +66,7 @@ export function TaskFilters({
         aria-label="Filter status"
         value={status}
         onChange={(e) => setStatus(e.target.value)}
->
+      >
         <option value="">All statuses</option>
         <option value="incomplete">To do</option>
         <option value="complete">Complete</option>

@@ -67,9 +67,7 @@ export function TimezonePicker({
   };
   return (
     <div className={cx("picker")}>
-      <FormLabel htmlFor={id}>
-        Timezone
-      </FormLabel>
+      <FormLabel htmlFor={id}>Timezone</FormLabel>
       <div className={cx("control")}>
         <Input
           id={id}
@@ -78,7 +76,7 @@ export function TimezonePicker({
           aria-expanded={open}
           aria-controls={`${id}-list`}
           aria-activedescendant={
-            open && active>= 0 ? `${id}-option-${active}` : undefined
+            open && active >= 0 ? `${id}-option-${active}` : undefined
           }
           autoComplete="off"
           value={search ?? canonicalTimezone(value)}
@@ -111,7 +109,7 @@ export function TimezonePicker({
               );
             } else if (e.key === "Enter" && open) {
               e.preventDefault();
-              if (active>= 0 && options[active])
+              if (active >= 0 && options[active])
                 choose(identifiers.get(options[active])!);
               else if (options.length === 1)
                 choose(identifiers.get(options[0])!);
@@ -131,7 +129,7 @@ export function TimezonePicker({
               aria-label="Timezones"
               ref={list}
               className={cx("options")}
->
+            >
               {options.map((zone, index) => (
                 <li
                   key={zone}
@@ -141,7 +139,7 @@ export function TimezonePicker({
                   className={cx(index === active ? "active" : "option")}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => choose(identifiers.get(zone)!)}
->
+                >
                   {zone}
                 </li>
               ))}
@@ -155,7 +153,7 @@ export function TimezonePicker({
         className={cx("device", true)}
         disabled={!device}
         onClick={() => choose(device)}
->
+      >
         Use device timezone
       </Button>
       {device && (

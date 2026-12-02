@@ -34,7 +34,7 @@ export function TimerTaskPicker({
           const next = choices.data?.find((t) => t.id === event.target.value);
           onChoose(event.target.value, next);
         }}
->
+      >
         <option value="">Free focus · no task</option>
         {(task && !choices.data?.some((t) => t.id === task.id)
           ? [task, ...(choices.data || [])]
@@ -63,7 +63,7 @@ export function TimerTaskPicker({
           type="button"
           onClick={() => void choices.refetch()}
           className={cx("", true)}
->
+        >
           Retry loading tasks
         </Button>
       )}

@@ -68,7 +68,7 @@ export function TimerPanel({
   const remaining = useRemaining(active, focus.receivedAt);
   const currentKind = active?.kind || kind;
   const minutes = Number(durations[currentKind]);
-  const valid = Number.isInteger(minutes) && minutes>= 1 && minutes <= 180;
+  const valid = Number.isInteger(minutes) && minutes >= 1 && minutes <= 180;
   const seconds = active ? remaining : valid ? minutes * 60 : 0;
   const ratio = active ? seconds / active.targetSeconds : 1;
   return (
@@ -96,7 +96,7 @@ export function TimerPanel({
           }
         }
       }}
->
+    >
       <header className={cx("focus-scene-header")}>
         <strong>TodoCal</strong>
         <span>A little space for one thing.</span>
@@ -105,7 +105,7 @@ export function TimerPanel({
           onClick={onClose}
           aria-label="Close focus timer — Back to calendar"
           className={cx("", true)}
->
+        >
           <span aria-hidden="true">↗</span> Back to calendar
         </Button>
       </header>
@@ -141,7 +141,7 @@ export function TimerPanel({
           className={cx("focus-modes")}
           role="group"
           aria-label="Session mode"
->
+        >
           {(["focus", "short_break", "long_break"] as FocusKind[]).map(
             (mode) => (
               <Button
@@ -150,7 +150,7 @@ export function TimerPanel({
                 aria-pressed={currentKind === mode}
                 onClick={() => setKind(mode)}
                 className={cx("", true)}
->
+              >
                 {kindLabel[mode]}
               </Button>
             ),
@@ -200,7 +200,7 @@ export function TimerPanel({
               )
             }
             loading={Boolean(actions.isPending("primary") && focus.connected)}
->
+          >
             {active
               ? active.status === "paused"
                 ? "Resume"
@@ -212,7 +212,7 @@ export function TimerPanel({
               disabled={focus.blocked}
               onClick={() => void actions.run("end", () => focus.change("end"))}
               loading={Boolean(actions.isPending("end") && focus.connected)}
->
+            >
               End session
             </Button>
           )}
@@ -223,7 +223,7 @@ export function TimerPanel({
             disabled={!focus.connected || focus.command.busy}
             onClick={() => void actions.run("retry", focus.retry)}
             loading={Boolean(actions.isPending("retry") && focus.connected)}
->
+          >
             Retry timer action
           </Button>
         )}
@@ -233,7 +233,7 @@ export function TimerPanel({
               void actions.run("refresh", () => focus.query.refetch())
             }
             loading={Boolean(actions.isPending("refresh") && focus.connected)}
->
+          >
             Refresh timer
           </Button>
         )}
@@ -262,7 +262,7 @@ export function TimerPanel({
               void actions.run("permission", focus.enableNotifications)
             }
             loading={Boolean(actions.isPending("permission"))}
->
+          >
             Enable completion notifications
           </Button>
         )}

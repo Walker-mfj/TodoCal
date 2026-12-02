@@ -49,6 +49,7 @@ export function checkArchitecture(project = web) {
           input: ["Input or Checkbox", "input", "checkbox"],
           select: ["Select", "select"],
           textarea: ["TextArea", "textArea"],
+          fieldset: ["Fieldset", "fieldset"],
         };
         const owner = owners[tag];
         if (

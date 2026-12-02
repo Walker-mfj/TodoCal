@@ -1,3 +1,4 @@
+import { FormLabel } from "../../../../shared/components/formField/formField";
 import { Select } from "../../../../shared/components/select/select";
 import { Button } from "../../../../shared/components/button/button";
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
@@ -23,7 +24,7 @@ export function TimerTaskPicker({
   onChoose: (id: string, task?: Task) => void;
 }) {
   return (
-    <label className={cx("focus-task-picker", true)}>
+    <FormLabel className={cx("focus-task-picker")}>
       Task
       <Select
         aria-label="Task"
@@ -33,7 +34,7 @@ export function TimerTaskPicker({
           const next = choices.data?.find((t) => t.id === event.target.value);
           onChoose(event.target.value, next);
         }}
-      >
+>
         <option value="">Free focus · no task</option>
         {(task && !choices.data?.some((t) => t.id === task.id)
           ? [task, ...(choices.data || [])]
@@ -62,13 +63,13 @@ export function TimerTaskPicker({
           type="button"
           onClick={() => void choices.refetch()}
           className={cx("", true)}
-        >
+>
           Retry loading tasks
         </Button>
       )}
       {choices.data?.length === 0 && (
         <small>Focus is optional. Choose a task or start free focus.</small>
       )}
-    </label>
+    </FormLabel>
   );
 }

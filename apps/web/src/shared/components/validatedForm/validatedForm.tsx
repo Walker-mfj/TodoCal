@@ -29,13 +29,31 @@ function clearFieldError(field: Field, id: string) {
   }
 }
 
+function fieldLabel(field: Field) {
+  const labelledBy = (field.getAttribute("aria-labelledby") || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((id) => field.ownerDocument.getElementById(id)?.textContent || "")
+    .join(" ")
+    .trim();
+  if (labelledBy) return labelledBy;
+  const explicit = field.getAttribute("aria-label")?.trim();
+  if (explicit) return explicit;
+  const label = field.labels?.[0];
+  if (!label) return "";
+  const caption = label.querySelector("[data-form-field-label]");
+  if (caption) return caption.textContent?.trim() || "";
+  const copy = label.cloneNode(true) as HTMLLabelElement;
+  copy
+    .querySelectorAll(
+      'input, select, textarea, button, [role="alert"], [aria-hidden="true"]',
+    )
+    .forEach((element) => element.remove());
+  return (copy.textContent || "").replace(/\s+/g, " ").trim();
+}
+
 function message(field: Field) {
-  const label =
-    Array.from(field.labels?.[0]?.childNodes || [])
-      .filter((node) => node.nodeType === 3)
-      .map((node) => node.textContent)
-      .join("")
-      .trim() || "This field";
+  const label = fieldLabel(field) || "This field";
   const validity = field.validity;
   if (validity.valueMissing) return `${label} is required.`;
   if (validity.typeMismatch)
@@ -77,12 +95,12 @@ export function ValidatedForm({
       field.setAttribute("aria-invalid", "true");
       const ids = new Set([...descriptionIds(field), id]);
       field.setAttribute("aria-describedby", [...ids].join(" "));
-      if (!field.hasAttribute("aria-label")) {
-        const label = Array.from(field.labels?.[0]?.childNodes || [])
-          .filter((n) => n.nodeType === 3)
-          .map((n) => n.textContent)
-          .join("")
-          .trim();
+      if (
+        !field.hasAttribute("aria-label") &&
+        !field.hasAttribute("aria-labelledby") &&
+        field.labels?.[0]?.contains(field)
+      ) {
+        const label = fieldLabel(field);
         if (label) field.setAttribute("aria-label", label);
       }
       const parent = field.parentElement;

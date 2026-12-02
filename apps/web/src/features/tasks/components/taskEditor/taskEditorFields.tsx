@@ -1,3 +1,4 @@
+import { FormField } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
 import { Select } from "../../../../shared/components/select/select";
@@ -25,8 +26,7 @@ export function TaskContentFields({
   return (
     <>
       {" "}
-      <label className={cx("", true)}>
-        Task title
+      <FormField label="Task title">
         <Input
           autoFocus
           required
@@ -36,9 +36,8 @@ export function TaskContentFields({
           onChange={(e) => change("title", e.target.value)}
           placeholder="What would you like to do?"
         />
-      </label>
-      <label className={cx("", true)}>
-        Description
+      </FormField>
+      <FormField label="Description">
         <TextArea
           rows={3}
           maxLength={10000}
@@ -47,10 +46,9 @@ export function TaskContentFields({
           onChange={(e) => change("description", e.target.value)}
           placeholder="A few helpful details…"
         />
-      </label>
+      </FormField>
       <div className={cx("form-row")}>
-        <label className={cx("", true)}>
-          Group
+        <FormField label="Group">
           <Select
             name="groupId"
             value={draft.groupId || ""}
@@ -63,9 +61,8 @@ export function TaskContentFields({
               </option>
             ))}
           </Select>
-        </label>
-        <label className={cx("", true)}>
-          Priority
+        </FormField>
+        <FormField label="Priority">
           <Select
             name="priority"
             value={draft.priority || "medium"}
@@ -77,7 +74,7 @@ export function TaskContentFields({
               </option>
             ))}
           </Select>
-        </label>
+        </FormField>
       </div>
     </>
   );
@@ -90,56 +87,51 @@ export function TaskScheduleFields({
   return (
     <>
       {" "}
-      <label className={cx("", true)}>
-        Scheduled date
+      <FormField label="Scheduled date">
         <Input
           type="date"
           name="scheduledDate"
           value={draft.scheduledDate || ""}
           onChange={(e) => change("scheduledDate", e.target.value)}
         />
-      </label>
+      </FormField>
       <div className={cx("form-row")}>
-        <label className={cx("", true)}>
-          Start time
+        <FormField label="Start time">
           <Input
             type="time"
             name="startTime"
             value={draft.startTime || ""}
             onChange={(e) => change("startTime", e.target.value)}
           />
-        </label>
-        <label className={cx("", true)}>
-          End time
+        </FormField>
+        <FormField label="End time">
           <Input
             type="time"
             name="endTime"
             value={draft.endTime || ""}
             onChange={(e) => change("endTime", e.target.value)}
           />
-        </label>
+        </FormField>
       </div>
       {!!(draft.startTime || draft.endTime) && (
-        <label className={cx("", true)}>
-          Scheduled end date
+        <FormField label="Scheduled end date">
           <Input
             type="date"
             name="scheduledEndDate"
             value={draft.scheduledEndDate || draft.scheduledDate || ""}
             onChange={(e) => change("scheduledEndDate", e.target.value)}
           />
-        </label>
+        </FormField>
       )}
       <small>Leave times empty for an untimed task. Times use {zone}.</small>
-      <label className={cx("", true)}>
-        Deadline (optional)
+      <FormField label="Deadline (optional)">
         <Input
           type="datetime-local"
           name="deadline"
           value={draft.deadline || ""}
           onChange={(e) => change("deadline", e.target.value)}
         />
-      </label>
+      </FormField>
     </>
   );
 }
@@ -154,8 +146,7 @@ export function TaskRecurrenceFields({
       {" "}
       {(!task || task.seriesId) && (
         <>
-          <label className={cx("", true)}>
-            Repeat
+          <FormField label="Repeat">
             <Select
               name="cadence"
               value={draft.cadence || seriesRule?.cadence || "none"}
@@ -166,13 +157,12 @@ export function TaskRecurrenceFields({
               <option value="interval">Every N days</option>
               <option value="weekly">Weekly</option>
             </Select>
-          </label>
+          </FormField>
           {(draft.cadence || seriesRule?.cadence) &&
             draft.cadence !== "none" && (
               <>
                 {(draft.cadence || seriesRule?.cadence) === "interval" && (
-                  <label className={cx("", true)}>
-                    Every (days)
+                  <FormField label="Every (days)">
                     <Input
                       type="number"
                       min={2}
@@ -187,10 +177,9 @@ export function TaskRecurrenceFields({
                           change("cadence", seriesRule.cadence);
                       }}
                     />
-                  </label>
+                  </FormField>
                 )}
-                <label className={cx("", true)}>
-                  Repeat until (inclusive)
+                <FormField label="Repeat until (inclusive)">
                   <Input
                     type="date"
                     min={task ? undefined : draft.scheduledDate}
@@ -202,7 +191,7 @@ export function TaskRecurrenceFields({
                         change("cadence", seriesRule.cadence);
                     }}
                   />
-                </label>
+                </FormField>
                 {seriesRule?.timezone && (
                   <small>Repeats in {seriesRule.timezone}.</small>
                 )}
@@ -234,20 +223,22 @@ export function TaskFocusFields({
   return (
     <>
       {" "}
-      <label className={cx("checkbox-label", true)}>
+      <FormField
+        label="Plan focus"
+        layout="checkbox"
+        className={cx("checkbox-label")}
+      >
         <Checkbox
           checked={planFocus}
           onChange={(e) => {
             onPlanFocusChange(e.target.checked);
           }}
         />
-        Plan focus
-      </label>
+      </FormField>
       {planFocus && (
         <>
           <div className={cx("form-row")}>
-            <label className={cx("", true)}>
-              Planned Pomodoros
+            <FormField label="Planned Pomodoros">
               <Input
                 type="number"
                 required
@@ -257,9 +248,8 @@ export function TaskFocusFields({
                 value={draft.estimatedPomodoros}
                 onChange={(e) => change("estimatedPomodoros", e.target.value)}
               />
-            </label>
-            <label className={cx("", true)}>
-              Session length (minutes)
+            </FormField>
+            <FormField label="Session length (minutes)">
               <Input
                 type="number"
                 required
@@ -269,7 +259,7 @@ export function TaskFocusFields({
                 value={draft.focusMinutes ?? String(defaultFocusMinutes)}
                 onChange={(e) => change("focusMinutes", e.target.value)}
               />
-            </label>
+            </FormField>
           </div>
           <p>
             Planned Focus Time:{" "}

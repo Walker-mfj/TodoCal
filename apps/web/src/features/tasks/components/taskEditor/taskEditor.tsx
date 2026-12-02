@@ -1,4 +1,5 @@
 "use client";
+import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
 import { Button } from "../../../../shared/components/button/button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -230,10 +231,7 @@ export function TaskEditor({
           }
         }}
       >
-        <fieldset
-          disabled={busy || !!pending || disabled || !ready}
-          className={cx("", true)}
-        >
+        <Fieldset disabled={busy || !!pending || disabled || !ready}>
           <TaskContentFields draft={draft} change={change} groups={groups} />
           <TaskScheduleFields draft={draft} change={change} zone={zone} />
           <TaskRecurrenceFields
@@ -259,7 +257,7 @@ export function TaskEditor({
               setFieldError(null);
             }}
           />
-        </fieldset>
+        </Fieldset>
         {error && (
           <p role="alert" className={cx("error")}>
             {error}

@@ -1,5 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { FormField, FormLabel } from "../formField/formField";
 import { Input } from "../input/input";
 import { Select } from "../select/select";
 import { ValidatedForm } from "./validatedForm";
@@ -129,4 +130,84 @@ it("removes the owned error ID when the server error moves fields", () => {
   expect(second).toHaveAttribute("aria-describedby", `hint ${errorId}`);
   fireEvent.input(second, { target: { value: "valid" } });
   expect(second).toHaveAttribute("aria-describedby", "hint");
+});
+
+it("validates nested captions without changing the accessible name", () => {
+  const submit = vi.fn((e) => e.preventDefault());
+  render(
+    <ValidatedForm onSubmit={submit}>
+      <FormField label={<strong>Focus minutes</strong>}>
+        <Input
+          name="minutes"
+          type="number"
+          min={1}
+          max={180}
+          required
+          defaultValue="0"
+          aria-describedby="hint"
+        />
+      </FormField>
+      <span id="hint">Duration in minutes.</span>
+      <button>Save</button>
+    </ValidatedForm>,
+  );
+  const field = screen.getByRole("spinbutton", { name: "Focus minutes" });
+  const labelId = field.getAttribute("aria-labelledby");
+  fireEvent.click(screen.getByText("Save"));
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Focus minutes must be at least 1.",
+  );
+  expect(field).toHaveFocus();
+  expect(field).toHaveAccessibleName("Focus minutes");
+  expect(field).toHaveAttribute("aria-labelledby", labelId);
+  expect(field).not.toHaveAttribute("aria-label");
+  expect(field).toHaveAccessibleDescription(
+    "Duration in minutes. Focus minutes must be at least 1.",
+  );
+  fireEvent.input(field, { target: { value: "25" } });
+  expect(field).toHaveAccessibleDescription("Duration in minutes.");
+  fireEvent.click(screen.getByText("Save"));
+  expect(submit).toHaveBeenCalledOnce();
+});
+
+it("keeps select errors outside the wrapper and label text", () => {
+  render(
+    <ValidatedForm>
+      <FormField label={<strong>Priority</strong>}>
+        <Select name="priority" required defaultValue="">
+          <option value="">Choose</option>
+          <option value="high">High</option>
+        </Select>
+      </FormField>
+      <button>Save</button>
+    </ValidatedForm>,
+  );
+  const field = screen.getByRole("combobox", { name: "Priority" });
+  fireEvent.click(screen.getByText("Save"));
+  const error = screen.getByRole("alert");
+  expect(error).toHaveTextContent("Priority is required.");
+  expect(field.parentElement?.nextElementSibling).toBe(error);
+  expect(field).toHaveAccessibleName("Priority");
+  expect(field).toHaveAccessibleDescription("Priority is required.");
+});
+
+it("supports standalone explicit labels with nested text", () => {
+  render(
+    <ValidatedForm>
+      <FormLabel htmlFor="title">
+        <strong>Task title</strong>
+      </FormLabel>
+      <div>
+        <Input id="title" required />
+      </div>
+      <button>Save</button>
+    </ValidatedForm>,
+  );
+  const field = screen.getByRole("textbox", { name: "Task title" });
+  fireEvent.click(screen.getByText("Save"));
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Task title is required.",
+  );
+  expect(field).toHaveAccessibleName("Task title");
+  expect(field).not.toHaveAttribute("aria-label");
 });

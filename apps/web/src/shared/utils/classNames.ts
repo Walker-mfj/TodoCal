@@ -1,5 +1,4 @@
 import uiStyles from "../styles/uiPrimitives.module.css";
-import controlStyles from "../styles/formControls.module.css";
 
 /** Keep semantic integration hooks alongside locally scoped presentation classes. */
 export function bindStyles(styles: Record<string, string> = {}) {
@@ -11,7 +10,7 @@ export function bindStyles(styles: Record<string, string> = {}) {
         ...names
           .map((name) => styles?.[name] || uiStyles?.[name])
           .filter(Boolean),
-        ...(control ? ["control", controlStyles?.control] : []),
+        ...(control ? ["control"] : []),
       ]),
     ]
       .filter(Boolean)

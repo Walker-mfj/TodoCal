@@ -1,4 +1,6 @@
 "use client";
+import { FormField } from "../../../../shared/components/formField/formField";
+import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
@@ -125,20 +127,16 @@ export function Groups({
           );
         }}
       >
-        <fieldset
-          disabled={disabled || command.busy || command.uncertain}
-          className={cx("", true)}
-        >
+        <Fieldset disabled={disabled || command.busy || command.uncertain}>
           <div className={cx("form-row")}>
-            <label className={cx("", true)}>
-              Group name
+            <FormField label="Group name">
               <Input
                 required
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-            </label>
+            </FormField>
             <div className={cx("group-color-field")}>
               <span className={cx("color-label")}>Color</span>
               <div
@@ -178,18 +176,17 @@ export function Groups({
                 </Button>
               </div>
               {(custom || !palette.some(([, hex]) => hex === color)) && (
-                <label className={cx("", true)}>
-                  Custom color
+                <FormField label="Custom color">
                   <Input
                     type="color"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
                   />
-                </label>
+                </FormField>
               )}
             </div>
           </div>
-        </fieldset>
+        </Fieldset>
         {command.error && (
           <p role="alert" className={cx("error")}>
             {command.error}

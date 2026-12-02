@@ -250,6 +250,7 @@ export function TaskDetail({
       <div className={cx("button-stack")}>
         <Button
           color="primary"
+          variant="solid"
           disabled={locked}
           onClick={() => void actions.run("complete", () => onComplete(task))}
           loading={Boolean(actions.isPending("complete"))}

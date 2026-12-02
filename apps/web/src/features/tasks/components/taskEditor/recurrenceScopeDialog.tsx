@@ -39,6 +39,7 @@ export function RecurrenceScopeDialog({
           <Button
             type="button"
             color="primary"
+            variant="solid"
             disabled={
               seriesRevision === null ||
               task?.status === "complete" ||

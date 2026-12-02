@@ -293,6 +293,7 @@ export function TaskEditor({
         )}
         <Button
           color="primary"
+          variant="solid"
           className={cx("wide")}
           disabled={busy || disabled || conflict || !ready}
           loading={Boolean(busy)}

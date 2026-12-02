@@ -5,8 +5,8 @@ import { bindStyles } from "../../utils/classNames";
 const cx = bindStyles();
 
 type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy" | "color"> & {
-  color?: "default" | "primary" | "danger";
-  variant?: "solid";
+  color?: "neutral" | "primary" | "danger";
+  variant?: "outlined" | "dashed" | "solid" | "filled";
   loading?: boolean;
   icon?: ReactNode;
   spinnerSize?: number;
@@ -14,8 +14,8 @@ type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy" | "color"> & {
 
 export function Button({
   loading,
-  color = "default",
-  variant,
+  color = "neutral",
+  variant = "outlined",
   icon,
   spinnerSize,
   disabled,
@@ -23,18 +23,14 @@ export function Button({
   className,
   ...props
 }: Props) {
-  const colorClass =
-    color === "default"
-      ? ""
-      : color === "danger" && variant === "solid"
-        ? "danger-solid"
-        : color;
-  const classes = [cx(colorClass, true), className].filter(Boolean).join(" ");
+  const classes = [cx("", true), className].filter(Boolean).join(" ");
   const hasLoadingContent = loading !== undefined || icon !== undefined;
   return (
     <button
       {...props}
       className={classes}
+      data-button-color={color}
+      data-button-variant={variant}
       disabled={disabled || loading}
       aria-busy={Boolean(loading)}
       data-pending-control={hasLoadingContent ? "true" : undefined}

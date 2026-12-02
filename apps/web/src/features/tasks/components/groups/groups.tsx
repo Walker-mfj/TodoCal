@@ -198,6 +198,7 @@ export function Groups({
         )}
         <Button
           color="primary"
+          variant="solid"
           disabled={disabled || command.busy || !ready}
           loading={Boolean(
             actions.isPending("POST:/groups") ||

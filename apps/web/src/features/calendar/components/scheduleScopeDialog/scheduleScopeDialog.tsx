@@ -49,6 +49,7 @@ export function ScheduleScopeDialog({
           <Button
             type="button"
             color="primary"
+            variant="solid"
             disabled={busy || !allAvailable}
             onClick={() => void choose("following")}
             loading={Boolean(busy && selected === "following")}

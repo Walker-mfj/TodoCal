@@ -79,6 +79,7 @@ export function WorkspaceSidebar({
       </div>
       <Button
         color="primary"
+        variant="solid"
         className={cx("new-task")}
         aria-label="New task"
         title="New task"

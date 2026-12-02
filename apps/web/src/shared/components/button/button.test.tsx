@@ -53,25 +53,34 @@ it("preserves native button props and icon-only controls", () => {
   expect(button).toHaveAttribute("aria-busy", "false");
 });
 
-it("supports semantic colors without a loading prop", () => {
-  render(
-    <>
-      <Button>Cancel</Button>
-      <Button color="primary" className="wide">
-        Save
-      </Button>
-      <Button color="danger">Delete</Button>
-      <Button color="danger" variant="solid">
-        Confirm delete
-      </Button>
-    </>,
-  );
-  expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
-  const save = screen.getByRole("button", { name: "Save" });
-  expect(save).toHaveClass("primary", "wide");
-  expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("danger");
-  expect(screen.getByRole("button", { name: "Confirm delete" })).toHaveClass(
-    "danger-solid",
-  );
-  expect(save).not.toHaveAttribute("color");
+it("defaults to neutral outlined without requiring color or variant", () => {
+  render(<Button className="wide">Cancel</Button>);
+  const button = screen.getByRole("button", { name: "Cancel" });
+  expect(button).toBeEnabled();
+  expect(button).toHaveClass("wide");
+  expect(button).toHaveAttribute("data-button-color", "neutral");
+  expect(button).toHaveAttribute("data-button-variant", "outlined");
+  expect(button).not.toHaveAttribute("color");
 });
+
+it.each(["neutral", "primary", "danger"] as const)(
+  "supports every variant independently of the %s color",
+  (color) => {
+    const variants = ["outlined", "dashed", "solid", "filled"] as const;
+    render(
+      <>
+        {variants.map((variant) => (
+          <Button key={variant} color={color} variant={variant}>
+            {variant}
+          </Button>
+        ))}
+      </>,
+    );
+    for (const variant of variants) {
+      const button = screen.getByRole("button", { name: variant });
+      expect(button).toHaveAttribute("data-button-color", color);
+      expect(button).toHaveAttribute("data-button-variant", variant);
+      expect(button).toBeEnabled();
+    }
+  },
+);

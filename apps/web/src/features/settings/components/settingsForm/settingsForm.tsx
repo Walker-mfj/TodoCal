@@ -456,6 +456,7 @@ function SettingsEditor({
         )}
         <Button
           color="primary"
+          variant="solid"
           disabled={
             !ready ||
             disabled ||

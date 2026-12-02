@@ -12,7 +12,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 Mandatory for all frontend changes.
 
-- **No counters:** Do not introduce or use counters in any implementation. This includes manually incremented or decremented state, refs, module variables, sequence numbers, reset/version counters, and counters automatically changed on each render. Do not use counters to force rendering, remounting, retries, notification delivery, or event identity. Model actual state and lifecycle explicitly, derive values from source data, and use real event identity when necessary. Redesign any proposed counter-based solution rather than introducing an exception.
+- **No counter-based state or lifecycle workarounds:**
+  Do not use artificial counters, sequence numbers,
+  or reset/version counters to control rendering,
+  remounting, retries, notifications, or event identity.
+
+  Model actual state and lifecycle explicitly.
+  Derive values from source data and use real
+  event identity when necessary.
+
+  Counters that measure actual events for metrics,
+  observability, diagnostics, benchmarks, and
+  statistics are allowed.
 
 ## TodoCal UI rules
 

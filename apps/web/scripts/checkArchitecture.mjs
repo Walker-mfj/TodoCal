@@ -53,13 +53,15 @@ export function checkArchitecture(project = web) {
         const owner = owners[tag];
         if (
           Object.hasOwn(owners, tag) &&
-          !owner.slice(1).some(
-            (dir) => relative === `shared/components/${dir}/${dir}.tsx`,
-          )
+          !owner.slice(1).some((dir) => {
+            return relative === `shared/components/${dir}/${dir}.tsx`;
+          })
         ) {
           const position = node.getStart(source);
           const { line } = source.getLineAndCharacterOfPosition(position);
-          problems.add(relative + ":" + (line + 1) + " must use shared " + owner[0]);
+          problems.add(
+            relative + ":" + (line + 1) + " must use shared " + owner[0],
+          );
         }
       }
       let specifier;

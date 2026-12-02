@@ -36,7 +36,10 @@ select:where(.select) {
   top: calc(50% - 8px);
   pointer-events: none;
   background-color: var(--select-chevron, var(--color-muted));
-  mask: url("../../../../assets/icons/chevronDown.svg") center / contain no-repeat;
+  mask-image: url("../../../../assets/icons/chevronDown.svg");
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
 }
 .select-wrap:has(select:disabled)::after {
   opacity: 0.5;

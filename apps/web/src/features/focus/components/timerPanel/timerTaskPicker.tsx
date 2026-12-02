@@ -41,9 +41,7 @@ export function TimerTaskPicker({
         ).map((t) => (
           <option key={t.id} value={t.id}>
             {t.title}
-            {t.estimatedPomodoros
-              ? ` · ${t.estimatedPomodoros} Pomodoros`
-              : ""}
+            {t.estimatedPomodoros ? ` · ${t.estimatedPomodoros} Pomodoros` : ""}
           </option>
         ))}
       </Select>

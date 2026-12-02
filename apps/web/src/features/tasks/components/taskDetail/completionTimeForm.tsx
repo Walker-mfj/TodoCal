@@ -1,13 +1,12 @@
 "use client";
+import { FormField } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
 import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
-import { bindStyles } from "../../../../shared/utils/classNames";
 import type { Task } from "../../../../shared/api/domainTypes";
-const cx = bindStyles();
 export function CompletionTimeForm({
   task,
   zone,
@@ -50,8 +49,7 @@ export function CompletionTimeForm({
         onSave(value.toUTC().toISO()!);
       }}
     >
-      <label className={cx("", true)}>
-        Change completed at
+      <FormField label="Change completed at">
         <Input
           type="datetime-local"
           required
@@ -59,7 +57,7 @@ export function CompletionTimeForm({
           disabled={locked}
           onChange={(event) => setCompletedAt(event.target.value)}
         />
-      </label>
+      </FormField>
       <small>Time uses {zone}; the scheduled date stays unchanged.</small>
       <Button disabled={locked} loading={Boolean(saving)}>
         Save completion time

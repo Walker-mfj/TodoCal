@@ -1,4 +1,6 @@
 "use client";
+import { FormField } from "../../../shared/components/formField/formField";
+import { Fieldset } from "../../../shared/components/fieldset/fieldset";
 import { Input } from "../../../shared/components/input/input";
 import { Checkbox } from "../../../shared/components/checkbox/checkbox";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
@@ -211,7 +213,7 @@ export function NotificationSettings({
             {error || command.error}
           </p>
         )}
-        <fieldset className={cx("", true)} disabled={disabled || pending}>
+        <Fieldset disabled={disabled || pending}>
           <legend className={cx("sr-only")}>Reminder types</legend>
           <div className={cx("reminders")}>
             {(
@@ -222,19 +224,22 @@ export function NotificationSettings({
                 ["breakComplete", "Break completed"],
               ] as const
             ).map(([key, label]) => (
-              <label className={cx("check-label", true)} key={key}>
+              <FormField
+                label={label}
+                key={key}
+                layout="checkbox"
+                className={cx("check-label")}
+              >
                 <Checkbox
                   checked={draft[key]}
                   onChange={(e) =>
                     setDraft({ ...draft, [key]: e.target.checked })
                   }
                 />
-                {label}
-              </label>
+              </FormField>
             ))}
           </div>
-          <label className={cx("", true)}>
-            Reminder lead minutes
+          <FormField label="Reminder lead minutes">
             <Input
               type="number"
               min={0}
@@ -245,14 +250,13 @@ export function NotificationSettings({
                 setDraft({ ...draft, leadMinutes: +e.target.value })
               }
             />
-          </label>
+          </FormField>
           <p className={cx("muted")}>
             Tasks get a reminder at their start and this many minutes
             beforehand. Deadlines use the same lead time.
           </p>
           <div className={cx("form-row")}>
-            <label className={cx("", true)}>
-              Quiet hours start
+            <FormField label="Quiet hours start">
               <Input
                 type="time"
                 value={draft.quietStart}
@@ -261,9 +265,8 @@ export function NotificationSettings({
                   setDraft({ ...draft, quietStart: e.target.value })
                 }
               />
-            </label>
-            <label className={cx("", true)}>
-              Quiet hours end
+            </FormField>
+            <FormField label="Quiet hours end">
               <Input
                 type="time"
                 value={draft.quietEnd}
@@ -272,13 +275,13 @@ export function NotificationSettings({
                   setDraft({ ...draft, quietEnd: e.target.value })
                 }
               />
-            </label>
+            </FormField>
           </div>
           <p className={cx("muted")}>
             Quiet hours use your account timezone. Reminders during quiet hours
             are skipped. Leave both fields empty to turn them off.
           </p>
-        </fieldset>
+        </Fieldset>
         <details className={cx("details")}>
           <summary>About delivery</summary>
           <p>

@@ -95,6 +95,7 @@ test("requires shared native form controls in production JSX", (t) => {
     ["checkbox", "input"],
     ["select", "select"],
     ["textArea", "textarea"],
+    ["fieldset", "fieldset"],
   ]) {
     put(
       `src/shared/components/${folder}/${folder}.tsx`,
@@ -106,11 +107,12 @@ test("requires shared native form controls in production JSX", (t) => {
   assert.deepEqual(checkArchitecture(dir), []);
   put(
     "src/app/view.tsx",
-    "const view = <><input /><select><option /></select><textarea /></>;",
+    "const view = <><input /><select><option /></select><textarea /><fieldset /></>;",
   );
   assert.deepEqual(checkArchitecture(dir), [
     "app/view.tsx:1 must use shared Input or Checkbox",
     "app/view.tsx:1 must use shared Select",
     "app/view.tsx:1 must use shared TextArea",
+    "app/view.tsx:1 must use shared Fieldset",
   ]);
 });

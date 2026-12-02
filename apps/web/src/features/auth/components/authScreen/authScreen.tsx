@@ -1,4 +1,5 @@
 "use client";
+import { FormField } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
@@ -95,8 +96,7 @@ export function AuthScreen() {
             }
           }}
         >
-          <label className={cx("", true)}>
-            Email
+          <FormField label="Email">
             <Input
               type="email"
               autoComplete="email"
@@ -104,9 +104,8 @@ export function AuthScreen() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-          </label>
-          <label className={cx("", true)}>
-            Password
+          </FormField>
+          <FormField label="Password">
             <Input
               type="password"
               minLength={register ? 12 : 1}
@@ -116,7 +115,7 @@ export function AuthScreen() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </label>
+          </FormField>
           {register && <small>Use at least 12 characters.</small>}
           {error && (
             <p role="alert" className={cx("error")}>

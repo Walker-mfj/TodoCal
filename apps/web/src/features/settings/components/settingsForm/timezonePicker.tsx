@@ -1,3 +1,4 @@
+import { FormLabel } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 import { useEffect, useId, useRef, useState } from "react";
@@ -66,9 +67,7 @@ export function TimezonePicker({
   };
   return (
     <div className={cx("picker")}>
-      <label htmlFor={id} className={cx("", true)}>
-        Timezone
-      </label>
+      <FormLabel htmlFor={id}>Timezone</FormLabel>
       <div className={cx("control")}>
         <Input
           id={id}

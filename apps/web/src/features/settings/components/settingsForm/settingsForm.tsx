@@ -1,4 +1,6 @@
 "use client";
+import { FormField } from "../../../../shared/components/formField/formField";
+import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
 import { Input } from "../../../../shared/components/input/input";
 import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
 import { Select } from "../../../../shared/components/select/select";
@@ -263,7 +265,7 @@ function SettingsEditor({
           );
         }}
       >
-        <fieldset
+        <Fieldset
           disabled={
             !ready ||
             disabled ||
@@ -272,12 +274,10 @@ function SettingsEditor({
             command.busy ||
             command.uncertain
           }
-          className={cx("", true)}
         >
           <section className={cx("section")}>
             <h3>Workspace</h3>
-            <label className={cx("", true)}>
-              Appearance
+            <FormField label="Appearance">
               <Select
                 value={draft.appearance}
                 onChange={(e) => field("appearance", e.target.value)}
@@ -285,7 +285,7 @@ function SettingsEditor({
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
               </Select>
-            </label>
+            </FormField>
             <TimezonePicker
               value={draft.timezone}
               onChange={(zone) => field("timezone", zone)}
@@ -300,8 +300,7 @@ function SettingsEditor({
           <section className={cx("section")}>
             <h3>Focus & breaks</h3>
             <div className={cx("form-row")}>
-              <label className={cx("", true)}>
-                Focus minutes
+              <FormField label="Focus minutes">
                 <Input
                   type="number"
                   required
@@ -310,9 +309,8 @@ function SettingsEditor({
                   value={draft.focusMinutes}
                   onChange={(e) => field("focusMinutes", +e.target.value)}
                 />
-              </label>
-              <label className={cx("", true)}>
-                Short break minutes
+              </FormField>
+              <FormField label="Short break minutes">
                 <Input
                   type="number"
                   required
@@ -321,9 +319,8 @@ function SettingsEditor({
                   value={draft.shortBreakMinutes}
                   onChange={(e) => field("shortBreakMinutes", +e.target.value)}
                 />
-              </label>
-              <label className={cx("", true)}>
-                Long break minutes
+              </FormField>
+              <FormField label="Long break minutes">
                 <Input
                   type="number"
                   required
@@ -332,20 +329,22 @@ function SettingsEditor({
                   value={draft.longBreakMinutes}
                   onChange={(e) => field("longBreakMinutes", +e.target.value)}
                 />
-              </label>
+              </FormField>
             </div>
           </section>
           <section className={cx("section")}>
             <h3>Sound</h3>
-            <label className={cx("check-label", true)}>
+            <FormField
+              label="Timer sound"
+              layout="checkbox"
+              className={cx("check-label")}
+            >
               <Checkbox
                 checked={draft.sound}
                 onChange={(e) => field("sound", e.target.checked)}
               />
-              Timer sound
-            </label>
-            <label className={cx("", true)}>
-              Completion sound
+            </FormField>
+            <FormField label="Completion sound">
               <Select
                 value={draft.timerSound ?? "classic"}
                 disabled={!draft.sound}
@@ -357,9 +356,11 @@ function SettingsEditor({
                   </option>
                 ))}
               </Select>
-            </label>
-            <label className={cx("", true)}>
-              Sound volume
+            </FormField>
+            <FormField
+              label="Sound volume"
+              after={<span aria-hidden="true">{draft.soundVolume ?? 75}%</span>}
+            >
               <Input
                 type="range"
                 aria-label="Sound volume"
@@ -370,8 +371,7 @@ function SettingsEditor({
                 disabled={!draft.sound}
                 onChange={(e) => field("soundVolume", +e.target.value)}
               />
-              <span aria-hidden="true">{draft.soundVolume ?? 75}%</span>
-            </label>
+            </FormField>
             <Button
               type="button"
               disabled={!draft.sound}
@@ -393,7 +393,7 @@ function SettingsEditor({
               notification settings.
             </p>
           </section>
-        </fieldset>
+        </Fieldset>
         <NotificationSettings
           owner={owner}
           state={state}

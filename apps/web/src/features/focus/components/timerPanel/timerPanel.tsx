@@ -1,4 +1,5 @@
 "use client";
+import { FormLabel } from "../../../../shared/components/formField/formField";
 import { Input } from "../../../../shared/components/input/input";
 import { Button } from "../../../../shared/components/button/button";
 
@@ -155,7 +156,7 @@ export function TimerPanel({
             ),
           )}
         </div>
-        <label className={cx("focus-duration", true)}>
+        <FormLabel className={cx("focus-duration")}>
           Duration{" "}
           <Input
             type="number"
@@ -170,7 +171,7 @@ export function TimerPanel({
             aria-invalid={!active && !valid}
           />{" "}
           min
-        </label>
+        </FormLabel>
         {!active && !valid && (
           <p role="alert">Enter a whole number from 1 to 180 minutes.</p>
         )}

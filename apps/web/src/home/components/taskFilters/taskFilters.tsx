@@ -1,4 +1,5 @@
 "use client";
+import { FormLabel } from "../../../shared/components/formField/formField";
 import { Input } from "../../../shared/components/input/input";
 import { Select } from "../../../shared/components/select/select";
 import { bindStyles } from "../../../shared/utils/classNames";
@@ -29,7 +30,7 @@ export function TaskFilters({
 }) {
   return (
     <div className={cx("filters")}>
-      <label className={cx("search", true)}>
+      <FormLabel className={cx("search")}>
         <Search size={16} />
         <Input
           aria-label="Search tasks"
@@ -37,7 +38,7 @@ export function TaskFilters({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-      </label>
+      </FormLabel>
       <Select
         aria-label="Filter group"
         value={group}

@@ -81,22 +81,30 @@ export function TaskEditor({
     storageKey,
     dirty,
   } = useTaskDraft({ owner, task, zone, seed, defaultFocusMinutes });
-  const { save, busy, error, setError, conflict, fieldError, setFieldError } =
-    useTaskSave({
-      task,
-      draft,
-      baseline,
-      zone,
-      pending,
-      setPending,
-      baseRevision,
-      seriesRevision,
-      seriesRule,
-      storageKey,
-      execute,
-      onSaved,
-      setScopePrompt,
-    });
+  const {
+    save,
+    busy,
+    retrying,
+    error,
+    setError,
+    conflict,
+    fieldError,
+    setFieldError,
+  } = useTaskSave({
+    task,
+    draft,
+    baseline,
+    zone,
+    pending,
+    setPending,
+    baseRevision,
+    seriesRevision,
+    seriesRule,
+    storageKey,
+    execute,
+    onSaved,
+    setScopePrompt,
+  });
   useEffect(() => {
     if (!task?.seriesId || !ready || seriesRule !== null) return;
     let active = true;
@@ -288,7 +296,7 @@ export function TaskEditor({
           disabled={busy || disabled || conflict || !ready}
           pending={Boolean(busy)}
         >
-          {pending ? "Retry save" : task ? "Save changes" : "Create task"}
+          {retrying ? "Retry save" : task ? "Save changes" : "Create task"}
         </PendingButton>
       </ValidatedForm>
       {scopePrompt && (

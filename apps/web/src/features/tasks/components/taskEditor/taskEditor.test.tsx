@@ -1,5 +1,5 @@
 import { beforeEach, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TaskEditor } from "./taskEditor";
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
@@ -548,4 +548,34 @@ it("preserves an interval through the repeated DST hour during a content-only ed
     "endTime",
   ])
     expect(body).not.toHaveProperty(key);
+});
+
+it("keeps the initiating save label while persisting the in-flight command", async () => {
+  let reject!: (error: Error) => void;
+  const execute = vi.fn(
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  render(
+    <TaskEditor {...base} owner="pending-label" execute={execute as never} />,
+  );
+  fireEvent.change(screen.getByLabelText("Task title"), {
+    target: { value: "Read" },
+  });
+  const create = screen.getByRole("button", { name: "Create task" });
+  fireEvent.click(create);
+  expect(create).toHaveAccessibleName("Create task");
+  expect(create).toHaveAttribute("aria-busy", "true");
+  expect(create).toBeDisabled();
+  await act(async () => reject(new TypeError("Lost response")));
+  const retry = screen.getByRole("button", { name: "Retry save" });
+  expect(retry).toBeEnabled();
+  fireEvent.click(retry);
+  expect(retry).toHaveAccessibleName("Retry save");
+  expect(retry).toHaveAttribute("aria-busy", "true");
+  await act(async () => reject(new TypeError("Still offline")));
+  expect(retry).toBeEnabled();
+  expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
 });

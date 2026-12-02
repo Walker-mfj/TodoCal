@@ -1,5 +1,8 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { LoadingIndicator } from "../loadingIndicator/loadingIndicator";
+import { bindStyles } from "../../utils/classNames";
+
+const cx = bindStyles();
 
 type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy"> & {
   pending: boolean;
@@ -13,11 +16,13 @@ export function PendingButton({
   spinnerSize,
   disabled,
   children,
+  className = cx("", true),
   ...props
 }: Props) {
   return (
     <button
       {...props}
+      className={className}
       disabled={disabled || pending}
       aria-busy={pending}
       data-pending-control="true"

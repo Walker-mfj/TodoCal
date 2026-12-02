@@ -550,7 +550,7 @@ it("preserves an interval through the repeated DST hour during a content-only ed
     expect(body).not.toHaveProperty(key);
 });
 
-it("keeps the initiating save label while persisting the in-flight command", async () => {
+it("keeps the initiating label while saving and retrying", async () => {
   let reject!: (error: Error) => void;
   const execute = vi.fn(
     () =>
@@ -558,7 +558,7 @@ it("keeps the initiating save label while persisting the in-flight command", asy
         reject = fail;
       }),
   );
-  render(<TaskEditor {...base} owner="pending-label" execute={execute as never} />);
+  render(<TaskEditor {...base} owner="label" execute={execute as never} />);
   fireEvent.change(screen.getByLabelText("Task title"), {
     target: { value: "Read" },
   });

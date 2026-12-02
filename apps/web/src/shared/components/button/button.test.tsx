@@ -53,7 +53,7 @@ it("preserves native button props and icon-only controls", () => {
   expect(button).toHaveAttribute("aria-busy", "false");
 });
 
-it("supports ordinary buttons and semantic colors without a loading prop", () => {
+it("supports semantic colors without a loading prop", () => {
   render(
     <>
       <Button>Cancel</Button>
@@ -67,15 +67,11 @@ it("supports ordinary buttons and semantic colors without a loading prop", () =>
     </>,
   );
   expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "Save" })).toHaveClass(
-    "primary",
-    "wide",
-  );
+  const save = screen.getByRole("button", { name: "Save" });
+  expect(save).toHaveClass("primary", "wide");
   expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("danger");
   expect(screen.getByRole("button", { name: "Confirm delete" })).toHaveClass(
     "danger-solid",
   );
-  expect(screen.getByRole("button", { name: "Save" })).not.toHaveAttribute(
-    "color",
-  );
+  expect(save).not.toHaveAttribute("color");
 });

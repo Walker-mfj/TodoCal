@@ -3,9 +3,6 @@ import { Button } from "../../../shared/components/button/button";
 import { ToastNotice } from "../../../shared/components/toast/toast";
 import type { useCommand } from "../../../shared/hooks/useCommand";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
-import { bindStyles } from "../../../shared/utils/classNames";
-const cx = bindStyles();
-
 export function WorkspaceCommandNotice({
   message,
   command,

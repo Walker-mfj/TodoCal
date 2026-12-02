@@ -1,9 +1,6 @@
 "use client";
 import { Button } from "../../../../shared/components/button/button";
 
-import { bindStyles } from "../../../../shared/utils/classNames";
-const cx = bindStyles();
-
 import type { Execute } from "../../../../shared/api/apiClient";
 import { ToastNotice } from "../../../../shared/components/toast/toast";
 import { useCommand } from "../../../../shared/hooks/useCommand";

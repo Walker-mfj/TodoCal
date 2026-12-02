@@ -61,10 +61,7 @@ export function CompletionTimeForm({
         />
       </label>
       <small>Time uses {zone}; the scheduled date stays unchanged.</small>
-      <Button
-        disabled={locked}
-        loading={Boolean(saving)}
-      >
+      <Button disabled={locked} loading={Boolean(saving)}>
         Save completion time
       </Button>
       {completionError && <p role="alert">{completionError}</p>}

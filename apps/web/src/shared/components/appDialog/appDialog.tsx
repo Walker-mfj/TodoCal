@@ -72,8 +72,8 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
             <Button
               type="button"
               {...(request.destructive
-                ? { color: "danger", variant: "solid" }
-                : { color: "primary" })}
+                ? ({ color: "danger", variant: "solid" } as const)
+                : ({ color: "primary" } as const))}
               onClick={() => finish(true)}
             >
               {request.confirmLabel || "Continue"}

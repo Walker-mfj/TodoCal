@@ -325,11 +325,7 @@ export function TaskDetail({
           description="Choose what to remove. Focus session history is retained."
           actions={
             <>
-              <Button
-                color="danger"
-                disabled={locked}
-                onClick={remove}
-              >
+              <Button color="danger" disabled={locked} onClick={remove}>
                 Delete this occurrence
               </Button>
               <Button

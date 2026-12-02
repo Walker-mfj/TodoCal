@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 const cx = bindStyles();
@@ -38,24 +38,23 @@ export function ScheduleScopeDialog({
       description="Apply this schedule to this occurrence, or this and following occurrences? Finalized history stays unchanged. Other task details stay the same."
       actions={
         <>
-          <PendingButton
+          <Button
             type="button"
             disabled={busy}
             onClick={() => void choose("one")}
-            className={cx("", true)}
-            pending={Boolean(busy && selected === "one")}
+            loading={Boolean(busy && selected === "one")}
           >
             This occurrence
-          </PendingButton>
-          <PendingButton
+          </Button>
+          <Button
             type="button"
-            className={cx("primary", true)}
+            color="primary"
             disabled={busy || !allAvailable}
             onClick={() => void choose("following")}
-            pending={Boolean(busy && selected === "following")}
+            loading={Boolean(busy && selected === "following")}
           >
             This and following
-          </PendingButton>
+          </Button>
         </>
       }
     >

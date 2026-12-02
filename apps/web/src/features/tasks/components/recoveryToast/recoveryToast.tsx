@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 const cx = bindStyles();
@@ -44,14 +44,13 @@ export function RecoveryToast({
         {item.kind === "task" ? "Task deleted" : "Repeating tasks deleted"}{" "}
         ·{" "}
       </span>
-      <PendingButton
+      <Button
         disabled={!connected || command.busy}
         onClick={restore}
-        className={cx("", true)}
-        pending={Boolean(command.busy)}
+        loading={Boolean(command.busy)}
       >
         {command.uncertain ? "Retry restore" : "Undo"}
-      </PendingButton>
+      </Button>
       {command.error && <p>{command.error}</p>}
     </ToastNotice>
   );

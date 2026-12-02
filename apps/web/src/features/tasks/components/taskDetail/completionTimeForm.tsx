@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { useEffect, useState } from "react";
 import { DateTime } from "luxon";
@@ -61,13 +61,12 @@ export function CompletionTimeForm({
         />
       </label>
       <small>Time uses {zone}; the scheduled date stays unchanged.</small>
-      <PendingButton
+      <Button
         disabled={locked}
-        className={cx("", true)}
-        pending={Boolean(saving)}
+        loading={Boolean(saving)}
       >
         Save completion time
-      </PendingButton>
+      </Button>
       {completionError && <p role="alert">{completionError}</p>}
     </form>
   );

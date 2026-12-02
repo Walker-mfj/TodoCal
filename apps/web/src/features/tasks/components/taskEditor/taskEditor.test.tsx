@@ -558,9 +558,7 @@ it("keeps the initiating save label while persisting the in-flight command", asy
         reject = fail;
       }),
   );
-  render(
-    <TaskEditor {...base} owner="pending-label" execute={execute as never} />,
-  );
+  render(<TaskEditor {...base} owner="pending-label" execute={execute as never} />);
   fireEvent.change(screen.getByLabelText("Task title"), {
     target: { value: "Read" },
   });

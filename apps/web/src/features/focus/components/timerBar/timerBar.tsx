@@ -2,7 +2,7 @@
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
 import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./timerBar.module.css";
@@ -50,28 +50,26 @@ export function TimerBar({
           kindLabel[a.kind]
         )}
       </span>
-      <PendingButton
+      <Button
         disabled={focus.blocked || remaining === 0}
         onClick={() =>
           void actions.run("primary", () =>
             focus.change(a.status === "paused" ? "resume" : "pause"),
           )
         }
-        className={cx("", true)}
-        pending={Boolean(actions.isPending("primary") && focus.connected)}
+        loading={Boolean(actions.isPending("primary") && focus.connected)}
         icon={a.status === "paused" ? <Play size={14} /> : <Pause size={14} />}
         spinnerSize={14}
       >
         {a.status === "paused" ? "Resume" : "Pause"}
-      </PendingButton>
-      <PendingButton
+      </Button>
+      <Button
         disabled={focus.blocked}
         onClick={() => void actions.run("end", () => focus.change("end"))}
-        className={cx("", true)}
-        pending={Boolean(actions.isPending("end") && focus.connected)}
+        loading={Boolean(actions.isPending("end") && focus.connected)}
       >
         End session
-      </PendingButton>
+      </Button>
     </section>
   );
 }

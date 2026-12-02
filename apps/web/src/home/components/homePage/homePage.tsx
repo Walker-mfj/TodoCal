@@ -1,7 +1,7 @@
 "use client";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
-import { PendingButton } from "../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../shared/components/button/button";
 
 import { bindStyles } from "../../../shared/utils/classNames";
 const cx = bindStyles();
@@ -391,14 +391,13 @@ function AccountWorkspace() {
         {focus.command.uncertain && (
           <ToastNotice tone="warning" duration={0}>
             A timer action is unconfirmed.{" "}
-            <PendingButton
+            <Button
               disabled={!connected || focus.command.busy}
               onClick={() => void actions.run("timer-retry", focus.retry)}
-              className={cx("", true)}
-              pending={Boolean(actions.isPending("timer-retry") && connected)}
+              loading={Boolean(actions.isPending("timer-retry") && connected)}
             >
               Retry timer action
-            </PendingButton>
+            </Button>
           </ToastNotice>
         )}
         {showFocus && (

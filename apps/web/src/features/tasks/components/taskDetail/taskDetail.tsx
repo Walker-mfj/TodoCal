@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -248,14 +248,14 @@ export function TaskDetail({
         </p>
       )}
       <div className={cx("button-stack")}>
-        <PendingButton
-          className={cx("primary", true)}
+        <Button
+          color="primary"
           disabled={locked}
           onClick={() => void actions.run("complete", () => onComplete(task))}
-          pending={Boolean(actions.isPending("complete"))}
+          loading={Boolean(actions.isPending("complete"))}
         >
           {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
-        </PendingButton>
+        </Button>
         <button disabled={locked} onClick={onEdit} className={cx("", true)}>
           Edit task
         </button>
@@ -295,27 +295,27 @@ export function TaskDetail({
           {command.error}
         </p>
       )}
-      <PendingButton
-        className={cx("danger wide", true)}
+      <Button
+        color="danger"
+        className={cx("wide")}
         disabled={locked}
         onClick={() => {
           setConfirmCompleted(false);
           if (task.seriesId) setDeleteChoice(true);
           else remove();
         }}
-        pending={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
+        loading={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
       >
         Delete task
-      </PendingButton>
+      </Button>
       {command.uncertain && (
-        <PendingButton
+        <Button
           disabled={command.busy}
           onClick={() => void runCommand("", "", null)}
-          className={cx("", true)}
-          pending={Boolean(actions.isPending(":"))}
+          loading={Boolean(actions.isPending(":"))}
         >
           Retry request
-        </PendingButton>
+        </Button>
       )}
       {deleteChoice && (
         <Dialog
@@ -325,15 +325,15 @@ export function TaskDetail({
           description="Choose what to remove. Focus session history is retained."
           actions={
             <>
-              <button
-                className={cx("danger", true)}
+              <Button
+                color="danger"
                 disabled={locked}
                 onClick={remove}
               >
                 Delete this occurrence
-              </button>
-              <button
-                className={cx("danger", true)}
+              </Button>
+              <Button
+                color="danger"
                 disabled={
                   locked ||
                   !stopDate ||
@@ -350,7 +350,7 @@ export function TaskDetail({
                 onClick={stop}
               >
                 This and following
-              </button>
+              </Button>
             </>
           }
         >

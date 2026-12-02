@@ -3,7 +3,7 @@ import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskRow.module.css";
 const cx = bindStyles(styles);
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { PriorityBadge } from "../../../../shared/components/priorityBadge/priorityBadge";
 import { useEffect, useRef } from "react";
@@ -66,12 +66,12 @@ export function TaskRow({
         </span>
       )}
       {onComplete && !historical ? (
-        <PendingButton
-          className={cx("complete-button", true)}
+        <Button
+          className={cx("complete-button")}
           aria-label={`${task.status === "complete" ? "Reopen" : "Complete"} ${task.title}`}
           disabled={disabled}
           onClick={() => void actions.run("complete", () => onComplete(task))}
-          pending={actions.isPending("complete")}
+          loading={actions.isPending("complete")}
           icon={task.status === "complete" && <Check size={14} />}
           spinnerSize={14}
         />

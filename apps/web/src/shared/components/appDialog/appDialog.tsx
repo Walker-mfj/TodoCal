@@ -1,6 +1,5 @@
 "use client";
-import { bindStyles } from "../../utils/classNames";
-const cx = bindStyles();
+import { Button } from "../button/button";
 
 import {
   createContext,
@@ -70,16 +69,15 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
           cancelLabel={request.cancelLabel}
           onDismiss={() => finish(false)}
           actions={
-            <button
+            <Button
               type="button"
-              className={cx(
-                request.destructive ? "dialog-danger" : "primary",
-                true,
-              )}
+              {...(request.destructive
+                ? { color: "danger", variant: "solid" }
+                : { color: "primary" })}
               onClick={() => finish(true)}
             >
               {request.confirmLabel || "Continue"}
-            </button>
+            </Button>
           }
         />
       )}

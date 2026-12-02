@@ -1,7 +1,7 @@
 "use client";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 
-import { PendingButton } from "../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../shared/components/button/button";
 import { useSuccessToast } from "../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
@@ -93,9 +93,8 @@ export function NotificationSettings({
   );
   function revokeButton(device: NotificationState["subscriptions"][number]) {
     return (
-      <PendingButton
+      <Button
         type="button"
-        className={cx("", true)}
         disabled={busy}
         aria-label={`Revoke notifications for ${device.deviceName || "browser"}`}
         onClick={() =>
@@ -109,12 +108,12 @@ export function NotificationSettings({
             },
           )
         }
-        pending={Boolean(
+        loading={Boolean(
           actions.isPending(`DELETE:/notifications/subscriptions/${device.id}`),
         )}
       >
         Revoke
-      </PendingButton>
+      </Button>
     );
   }
   async function enable() {
@@ -177,15 +176,14 @@ export function NotificationSettings({
             !currentDevice &&
             state.publicKey &&
             supportsBrowserPush() && (
-              <PendingButton
+              <Button
                 type="button"
-                className={cx("", true)}
                 disabled={busy}
                 onClick={() => void enable()}
-                pending={Boolean(preparing)}
+                loading={Boolean(preparing)}
               >
                 Enable on this device
-              </PendingButton>
+              </Button>
             )}
         </div>
         {!state.publicKey && (
@@ -321,9 +319,8 @@ export function NotificationSettings({
           </ul>
         )}
         {command.conflict && (
-          <PendingButton
+          <Button
             type="button"
-            className={cx("", true)}
             disabled={busy}
             onClick={() =>
               void actions.run("refresh-devices", async () => {
@@ -331,22 +328,20 @@ export function NotificationSettings({
                 command.dismissError();
               })
             }
-            pending={Boolean(actions.isPending("refresh-devices"))}
+            loading={Boolean(actions.isPending("refresh-devices"))}
           >
             Refresh devices
-          </PendingButton>
+          </Button>
         )}
         {command.uncertain && (
-          <PendingButton
+          <Button
             type="button"
-            className={cx("", true)}
             disabled={disabled || command.busy}
             onClick={() => void runCommand("", "", {}, () => void reload())}
-            pending={Boolean(actions.isPending(":"))}
+            loading={Boolean(actions.isPending(":"))}
           >
-            Retry unconfirmed
-            device change
-          </PendingButton>
+            Retry unconfirmed device change
+          </Button>
         )}
       </section>
     </>

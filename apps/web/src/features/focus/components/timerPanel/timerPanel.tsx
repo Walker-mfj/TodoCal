@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -182,8 +182,8 @@ export function TimerPanel({
           settlementPending={focus.query.isFetching}
         />
         <div className={cx("focus-actions")}>
-          <PendingButton
-            className={cx("focus-start", true)}
+          <Button
+            className={cx("focus-start")}
             disabled={
               focus.blocked ||
               (!active && !valid) ||
@@ -198,46 +198,43 @@ export function TimerPanel({
                   : focus.start(kind, selectedTask?.id, minutes),
               )
             }
-            pending={Boolean(actions.isPending("primary") && focus.connected)}
+            loading={Boolean(actions.isPending("primary") && focus.connected)}
           >
             {active
               ? active.status === "paused"
                 ? "Resume"
                 : "Pause"
               : "Start session"}
-          </PendingButton>
+          </Button>
           {active && (
-            <PendingButton
+            <Button
               disabled={focus.blocked}
               onClick={() => void actions.run("end", () => focus.change("end"))}
-              className={cx("", true)}
-              pending={Boolean(actions.isPending("end") && focus.connected)}
+              loading={Boolean(actions.isPending("end") && focus.connected)}
             >
               End session
-            </PendingButton>
+            </Button>
           )}
         </div>
         {focus.command.error && <p role="alert">{focus.command.error}</p>}
         {focus.command.uncertain && (
-          <PendingButton
+          <Button
             disabled={!focus.connected || focus.command.busy}
             onClick={() => void actions.run("retry", focus.retry)}
-            className={cx("", true)}
-            pending={Boolean(actions.isPending("retry") && focus.connected)}
+            loading={Boolean(actions.isPending("retry") && focus.connected)}
           >
             Retry timer action
-          </PendingButton>
+          </Button>
         )}
         {focus.query.error && (
-          <PendingButton
+          <Button
             onClick={() =>
               void actions.run("refresh", () => focus.query.refetch())
             }
-            className={cx("", true)}
-            pending={Boolean(actions.isPending("refresh") && focus.connected)}
+            loading={Boolean(actions.isPending("refresh") && focus.connected)}
           >
             Refresh timer
-          </PendingButton>
+          </Button>
         )}
         {!active && focus.state?.last && (
           <p role="status" className={cx("focus-session-result")}>
@@ -258,16 +255,15 @@ export function TimerPanel({
           Settings → Notifications. Timer sound is a separate setting.
         </p>
         {focus.permission === "default" && (
-          <PendingButton
-            className={cx("focus-free", true)}
+          <Button
+            className={cx("focus-free")}
             onClick={() =>
               void actions.run("permission", focus.enableNotifications)
             }
-            pending={Boolean(actions.isPending("permission"))}
+            loading={Boolean(actions.isPending("permission"))}
           >
-            Enable
-            completion notifications
-          </PendingButton>
+            Enable completion notifications
+          </Button>
         )}
         {focus.permission === "denied" && (
           <p role="status">

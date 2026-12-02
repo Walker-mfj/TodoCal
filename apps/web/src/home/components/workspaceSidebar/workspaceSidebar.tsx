@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../shared/components/button/button";
 import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./workspaceSidebar.module.css";
 const cx = bindStyles(styles);
@@ -76,15 +77,16 @@ export function WorkspaceSidebar({
           )}
         </button>
       </div>
-      <button
-        className={cx("primary new-task", true)}
+      <Button
+        color="primary"
+        className={cx("new-task")}
         aria-label="New task"
         title="New task"
         onClick={() => onNew()}
       >
         <Plus size={17} />
         <span className={cx("nav-label")}>New task</span>
-      </button>
+      </Button>
       <nav aria-label="Main navigation">
         {navigation.map(([key, label, Icon]) => (
           <button

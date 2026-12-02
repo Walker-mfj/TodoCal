@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -80,8 +80,8 @@ export function Groups({
             >
               Edit
             </button>
-            <PendingButton
-              className={cx("danger", true)}
+            <Button
+              color="danger"
               disabled={disabled || command.busy || command.uncertain}
               onClick={async () => {
                 if (
@@ -101,10 +101,10 @@ export function Groups({
                     clear,
                   );
               }}
-              pending={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
+              loading={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
             >
               Delete
-            </PendingButton>
+            </Button>
           </div>
         ))}
       </div>
@@ -196,10 +196,10 @@ export function Groups({
             {command.error}
           </p>
         )}
-        <PendingButton
-          className={cx("primary", true)}
+        <Button
+          color="primary"
           disabled={disabled || command.busy || !ready}
-          pending={Boolean(
+          loading={Boolean(
             actions.isPending("POST:/groups") ||
             actions.isPending(`PATCH:/groups/${editing?.id}`),
           )}
@@ -209,7 +209,7 @@ export function Groups({
             : editing
               ? "Save group"
               : "Create group"}
-        </PendingButton>
+        </Button>
         {editing && !command.uncertain && (
           <button
             type="button"

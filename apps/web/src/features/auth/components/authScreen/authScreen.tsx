@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { LoadingPage } from "../../../../shared/components/loadingPage/loadingPage";
 
@@ -124,13 +124,14 @@ export function AuthScreen() {
               {error}
             </p>
           )}
-          <PendingButton
-            className={cx("primary wide", true)}
+          <Button
+            color="primary"
+            className={cx("wide")}
             disabled={busy}
-            pending={Boolean(busy)}
+            loading={Boolean(busy)}
           >
             {register ? "Create account" : "Sign in"}
-          </PendingButton>
+          </Button>
         </ValidatedForm>
         <button
           className={cx("text-button", true)}

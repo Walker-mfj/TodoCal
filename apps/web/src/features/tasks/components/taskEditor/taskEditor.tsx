@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskEditor.module.css";
@@ -291,13 +291,14 @@ export function TaskEditor({
             Discard draft and reload
           </button>
         )}
-        <PendingButton
-          className={cx("primary wide", true)}
+        <Button
+          color="primary"
+          className={cx("wide")}
           disabled={busy || disabled || conflict || !ready}
-          pending={Boolean(busy)}
+          loading={Boolean(busy)}
         >
           {retrying ? "Retry save" : task ? "Save changes" : "Create task"}
-        </PendingButton>
+        </Button>
       </ValidatedForm>
       {scopePrompt && (
         <RecurrenceScopeDialog

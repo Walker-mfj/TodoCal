@@ -1,6 +1,6 @@
 "use client";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../../shared/components/button/button";
 import { useSuccessToast } from "../../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
@@ -432,34 +432,30 @@ function SettingsEditor({
               Your input is kept. Review the latest settings before applying it
               again.
             </p>
-            <PendingButton
+            <Button
               type="button"
               disabled={recovering || disabled}
               onClick={() =>
                 void actions.run("reapply", () => recoverDraft(true))
               }
-              className={cx("", true)}
-              pending={Boolean(actions.isPending("reapply"))}
+              loading={Boolean(actions.isPending("reapply"))}
             >
-              Reapply
-              draft to latest settings
-            </PendingButton>
-            <PendingButton
+              Reapply draft to latest settings
+            </Button>
+            <Button
               type="button"
               disabled={recovering || disabled}
               onClick={() =>
                 void actions.run("discard", () => recoverDraft(false))
               }
-              className={cx("", true)}
-              pending={Boolean(actions.isPending("discard"))}
+              loading={Boolean(actions.isPending("discard"))}
             >
-              Discard
-              draft and reload settings
-            </PendingButton>
+              Discard draft and reload settings
+            </Button>
           </div>
         )}
-        <PendingButton
-          className={cx("primary", true)}
+        <Button
+          color="primary"
           disabled={
             !ready ||
             disabled ||
@@ -469,10 +465,10 @@ function SettingsEditor({
             command.conflict ||
             !ready
           }
-          pending={Boolean(command.busy)}
+          loading={Boolean(command.busy)}
         >
           {command.uncertain ? "Retry save" : "Save changes"}
-        </PendingButton>
+        </Button>
       </ValidatedForm>
     </ContentCard>
   );

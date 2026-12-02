@@ -1,5 +1,5 @@
 "use client";
-import { PendingButton } from "../../../shared/components/pendingButton/pendingButton";
+import { Button } from "../../../shared/components/button/button";
 import { ToastNotice } from "../../../shared/components/toast/toast";
 import type { useCommand } from "../../../shared/hooks/useCommand";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
@@ -38,14 +38,13 @@ export function WorkspaceCommandNotice({
     >
       {retrying ? "Confirming the previous request…" : message || command.error}
       {(retrying || command.uncertain) && (
-        <PendingButton
+        <Button
           disabled={!connected || command.busy}
           onClick={() => void actions.run("retry", onRetry)}
-          className={cx("", true)}
-          pending={retrying}
+          loading={retrying}
         >
           Retry request
-        </PendingButton>
+        </Button>
       )}
     </ToastNotice>
   );

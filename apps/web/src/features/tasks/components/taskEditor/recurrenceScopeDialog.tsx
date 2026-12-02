@@ -1,3 +1,4 @@
+import { Button } from "../../../../shared/components/button/button";
 import { Dialog } from "../../../../shared/components/dialog/dialog";
 import { Repeat2 } from "lucide-react";
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -35,9 +36,9 @@ export function RecurrenceScopeDialog({
           >
             This occurrence
           </button>
-          <button
+          <Button
             type="button"
-            className={cx("primary", true)}
+            color="primary"
             disabled={
               seriesRevision === null ||
               task?.status === "complete" ||
@@ -46,7 +47,7 @@ export function RecurrenceScopeDialog({
             onClick={() => onSave("following")}
           >
             This and following
-          </button>
+          </Button>
         </>
       }
     >

@@ -485,19 +485,8 @@ function SettingsEditor({
           aria-busy={Boolean(command.busy)}
         >
           <span data-button-content="true">
-            {command.busy ? (
-              <>
-                <LoadingIndicator />
-                Saving…
-              </>
-            ) : command.uncertain ? (
-              "Retry save"
-            ) : (
-              "Save changes"
-            )}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Saving…
+            {command.busy && <LoadingIndicator />}
+            {command.uncertain ? "Retry save" : "Save changes"}
           </span>
           <span aria-hidden="true" data-button-reserve="true">
             Retry save

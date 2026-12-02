@@ -142,6 +142,7 @@ export function useSuccessToast() {
   const { put, remove } = context;
   return useCallback(
     (message: string) => {
+      // Unlike useId (one ID per component), each success is a new event.
       const id = crypto.randomUUID();
       put({
         id,

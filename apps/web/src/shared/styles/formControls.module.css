@@ -138,28 +138,26 @@ select:where(.control) {
   appearance: none;
   padding-right: 36px;
 }
-/* Reserve labels; add symmetric spinner padding only while it is rendered. */
+/* Keep default button padding and place the spinner alongside the full label. */
 button:where(.control)[data-pending-control] {
-  position: relative;
   display: inline-grid;
   grid-template-areas: "label";
   text-align: center;
 }
-button:where(.control)[data-pending-control]:has(
-  > [data-button-content] :global(.lucide-loader-circle)
-) {
-  padding-inline: 36px;
-}
 button:where(.control)[data-pending-control] > [data-button-content],
 button:where(.control)[data-pending-control] > [data-button-reserve] {
   grid-area: label;
+  min-width: 0;
+}
+button:where(.control)[data-pending-control] > [data-button-content] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 button:where(.control)[data-pending-control] > [data-button-reserve] {
   visibility: hidden;
   pointer-events: none;
-}
-button:where(.control)[data-pending-control] :global(.lucide-loader-circle) {
-  position: absolute;
-  inset-inline-start: 12px;
-  top: calc(50% - 8px);
 }

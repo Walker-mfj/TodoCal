@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -80,7 +80,7 @@ export function Groups({
             >
               Edit
             </button>
-            <button
+            <PendingButton
               className={cx("danger", true)}
               disabled={disabled || command.busy || command.uncertain}
               onClick={async () => {
@@ -101,19 +101,10 @@ export function Groups({
                     clear,
                   );
               }}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
+              pending={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
             >
-              <span data-button-content="true">
-                {actions.isPending(`DELETE:/groups/${g.id}`) && (
-                  <LoadingIndicator />
-                )}
-                Delete
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
-                Delete
-              </span>
-            </button>
+              Delete
+            </PendingButton>
           </div>
         ))}
       </div>
@@ -205,36 +196,20 @@ export function Groups({
             {command.error}
           </p>
         )}
-        <button
+        <PendingButton
           className={cx("primary", true)}
           disabled={disabled || command.busy || !ready}
-          data-pending-control="true"
-          aria-busy={Boolean(
+          pending={Boolean(
             actions.isPending("POST:/groups") ||
             actions.isPending(`PATCH:/groups/${editing?.id}`),
           )}
         >
-          <span data-button-content="true">
-            {(actions.isPending("POST:/groups") ||
-              actions.isPending(`PATCH:/groups/${editing?.id}`)) && (
-              <LoadingIndicator />
-            )}
-            {command.uncertain
-              ? "Retry request"
-              : editing
-                ? "Save group"
-                : "Create group"}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry request
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Save group
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Create group
-          </span>
-        </button>
+          {command.uncertain
+            ? "Retry request"
+            : editing
+              ? "Save group"
+              : "Create group"}
+        </PendingButton>
         {editing && !command.uncertain && (
           <button
             type="button"

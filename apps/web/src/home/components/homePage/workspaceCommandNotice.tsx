@@ -1,6 +1,5 @@
 "use client";
-import { useState } from "react";
-import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../shared/components/pendingButton/pendingButton";
 import { ToastNotice } from "../../../shared/components/toast/toast";
 import type { useCommand } from "../../../shared/hooks/useCommand";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
@@ -21,11 +20,11 @@ export function WorkspaceCommandNotice({
   onDismiss: () => void;
 }) {
   const actions = usePendingAction();
-  const [attempt, setAttempt] = useState(0);
   const retrying = actions.isPending("retry");
   if (!retrying && !message && !command.error) return null;
   return (
     <ToastNotice
+      key={retrying ? "pending" : "result"}
       tone={
         retrying
           ? "info"
@@ -34,31 +33,19 @@ export function WorkspaceCommandNotice({
             : "error"
       }
       duration={retrying || command.uncertain ? 0 : undefined}
-      resetKey={
-        retrying ? `command-retry-pending:${attempt}` : message || command.error
-      }
+      resetKey={retrying ? undefined : message || command.error}
       onDismiss={onDismiss}
     >
       {retrying ? "Confirming the previous request…" : message || command.error}
       {(retrying || command.uncertain) && (
-        <button
-          disabled={!connected || command.busy || retrying}
-          onClick={() => {
-            setAttempt((previous) => previous + 1);
-            void actions.run("retry", onRetry);
-          }}
+        <PendingButton
+          disabled={!connected || command.busy}
+          onClick={() => void actions.run("retry", onRetry)}
           className={cx("", true)}
-          data-pending-control="true"
-          aria-busy={retrying}
+          pending={retrying}
         >
-          <span data-button-content="true">
-            {retrying && <LoadingIndicator />}
-            Retry request
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry request
-          </span>
-        </button>
+          Retry request
+        </PendingButton>
       )}
     </ToastNotice>
   );

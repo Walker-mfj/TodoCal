@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
 
 import { LoadingPage } from "../../../../shared/components/loadingPage/loadingPage";
 
@@ -124,34 +124,13 @@ export function AuthScreen() {
               {error}
             </p>
           )}
-          <button
+          <PendingButton
             className={cx("primary wide", true)}
             disabled={busy}
-            data-pending-control="true"
-            aria-busy={Boolean(busy)}
+            pending={Boolean(busy)}
           >
-            <span data-button-content="true">
-              {busy ? (
-                <>
-                  <LoadingIndicator />
-                  Please wait…
-                </>
-              ) : register ? (
-                "Create account"
-              ) : (
-                "Sign in"
-              )}
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Please wait…
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Create account
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Sign in
-            </span>
-          </button>
+            {register ? "Create account" : "Sign in"}
+          </PendingButton>
         </ValidatedForm>
         <button
           className={cx("text-button", true)}

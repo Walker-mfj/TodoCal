@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -248,24 +248,14 @@ export function TaskDetail({
         </p>
       )}
       <div className={cx("button-stack")}>
-        <button
+        <PendingButton
           className={cx("primary", true)}
           disabled={locked}
           onClick={() => void actions.run("complete", () => onComplete(task))}
-          data-pending-control="true"
-          aria-busy={Boolean(actions.isPending("complete"))}
+          pending={Boolean(actions.isPending("complete"))}
         >
-          <span data-button-content="true">
-            {actions.isPending("complete") && <LoadingIndicator />}
-            {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Mark incomplete
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Mark complete
-          </span>
-        </button>
+          {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
+        </PendingButton>
         <button disabled={locked} onClick={onEdit} className={cx("", true)}>
           Edit task
         </button>
@@ -305,7 +295,7 @@ export function TaskDetail({
           {command.error}
         </p>
       )}
-      <button
+      <PendingButton
         className={cx("danger wide", true)}
         disabled={locked}
         onClick={() => {
@@ -313,34 +303,19 @@ export function TaskDetail({
           if (task.seriesId) setDeleteChoice(true);
           else remove();
         }}
-        data-pending-control="true"
-        aria-busy={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
+        pending={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
       >
-        <span data-button-content="true">
-          {actions.isPending(`DELETE:/tasks/${task.id}`) && (
-            <LoadingIndicator />
-          )}
-          Delete task
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Delete task
-        </span>
-      </button>
+        Delete task
+      </PendingButton>
       {command.uncertain && (
-        <button
+        <PendingButton
           disabled={command.busy}
           onClick={() => void runCommand("", "", null)}
           className={cx("", true)}
-          data-pending-control="true"
-          aria-busy={Boolean(actions.isPending(":"))}
+          pending={Boolean(actions.isPending(":"))}
         >
-          <span data-button-content="true">
-            {actions.isPending(":") && <LoadingIndicator />}Retry request
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry request
-          </span>
-        </button>
+          Retry request
+        </PendingButton>
       )}
       {deleteChoice && (
         <Dialog

@@ -1,5 +1,5 @@
 "use client";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskEditor.module.css";
@@ -283,39 +283,13 @@ export function TaskEditor({
             Discard draft and reload
           </button>
         )}
-        <button
+        <PendingButton
           className={cx("primary wide", true)}
           disabled={busy || disabled || conflict || !ready}
-          data-pending-control="true"
-          aria-busy={Boolean(busy)}
+          pending={Boolean(busy)}
         >
-          <span data-button-content="true">
-            {busy ? (
-              <>
-                <LoadingIndicator />
-                Saving…
-              </>
-            ) : pending ? (
-              "Retry save"
-            ) : task ? (
-              "Save changes"
-            ) : (
-              "Create task"
-            )}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Saving…
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry save
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Save changes
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Create task
-          </span>
-        </button>
+          {pending ? "Retry save" : task ? "Save changes" : "Create task"}
+        </PendingButton>
       </ValidatedForm>
       {scopePrompt && (
         <RecurrenceScopeDialog

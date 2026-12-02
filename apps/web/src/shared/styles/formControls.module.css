@@ -138,26 +138,16 @@ select:where(.control) {
   appearance: none;
   padding-right: 36px;
 }
-/* Keep default button padding and place the spinner alongside the full label. */
-button:where(.control)[data-pending-control] {
-  display: inline-grid;
-  grid-template-areas: "label";
-  text-align: center;
-}
-button:where(.control)[data-pending-control] > [data-button-content],
-button:where(.control)[data-pending-control] > [data-button-reserve] {
-  grid-area: label;
-  min-width: 0;
-}
+/* Pending buttons use normal layout and the control's own padding and gap. */
 button:where(.control)[data-pending-control] > [data-button-content] {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   gap: inherit;
   white-space: normal;
-  overflow-wrap: anywhere;
 }
-button:where(.control)[data-pending-control] > [data-button-reserve] {
-  visibility: hidden;
-  pointer-events: none;
+button:where(.control)[data-pending-control] > [data-button-content] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

@@ -1,7 +1,7 @@
 "use client";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 
-import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../shared/components/pendingButton/pendingButton";
 import { useSuccessToast } from "../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
@@ -93,7 +93,7 @@ export function NotificationSettings({
   );
   function revokeButton(device: NotificationState["subscriptions"][number]) {
     return (
-      <button
+      <PendingButton
         type="button"
         className={cx("", true)}
         disabled={busy}
@@ -109,21 +109,12 @@ export function NotificationSettings({
             },
           )
         }
-        data-pending-control="true"
-        aria-busy={Boolean(
+        pending={Boolean(
           actions.isPending(`DELETE:/notifications/subscriptions/${device.id}`),
         )}
       >
-        <span data-button-content="true">
-          {actions.isPending(
-            `DELETE:/notifications/subscriptions/${device.id}`,
-          ) && <LoadingIndicator />}
-          Revoke
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Revoke
-        </span>
-      </button>
+        Revoke
+      </PendingButton>
     );
   }
   async function enable() {
@@ -186,31 +177,15 @@ export function NotificationSettings({
             !currentDevice &&
             state.publicKey &&
             supportsBrowserPush() && (
-              <button
+              <PendingButton
                 type="button"
                 className={cx("", true)}
                 disabled={busy}
                 onClick={() => void enable()}
-                data-pending-control="true"
-                aria-busy={Boolean(preparing)}
+                pending={Boolean(preparing)}
               >
-                <span data-button-content="true">
-                  {preparing ? (
-                    <>
-                      <LoadingIndicator />
-                      Enabling…
-                    </>
-                  ) : (
-                    "Enable on this device"
-                  )}
-                </span>
-                <span aria-hidden="true" data-button-reserve="true">
-                  Enabling…
-                </span>
-                <span aria-hidden="true" data-button-reserve="true">
-                  Enable on this device
-                </span>
-              </button>
+                Enable on this device
+              </PendingButton>
             )}
         </div>
         {!state.publicKey && (
@@ -346,7 +321,7 @@ export function NotificationSettings({
           </ul>
         )}
         {command.conflict && (
-          <button
+          <PendingButton
             type="button"
             className={cx("", true)}
             disabled={busy}
@@ -356,35 +331,22 @@ export function NotificationSettings({
                 command.dismissError();
               })
             }
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending("refresh-devices"))}
+            pending={Boolean(actions.isPending("refresh-devices"))}
           >
-            <span data-button-content="true">
-              {actions.isPending("refresh-devices") && <LoadingIndicator />}
-              Refresh devices
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Refresh devices
-            </span>
-          </button>
+            Refresh devices
+          </PendingButton>
         )}
         {command.uncertain && (
-          <button
+          <PendingButton
             type="button"
             className={cx("", true)}
             disabled={disabled || command.busy}
             onClick={() => void runCommand("", "", {}, () => void reload())}
-            data-pending-control="true"
-            aria-busy={Boolean(actions.isPending(":"))}
+            pending={Boolean(actions.isPending(":"))}
           >
-            <span data-button-content="true">
-              {actions.isPending(":") && <LoadingIndicator />}Retry unconfirmed
-              device change
-            </span>
-            <span aria-hidden="true" data-button-reserve="true">
-              Retry unconfirmed device change
-            </span>
-          </button>
+            Retry unconfirmed
+            device change
+          </PendingButton>
         )}
       </section>
     </>

@@ -2,6 +2,7 @@
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
 import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./timerBar.module.css";
@@ -49,7 +50,7 @@ export function TimerBar({
           kindLabel[a.kind]
         )}
       </span>
-      <button
+      <PendingButton
         disabled={focus.blocked || remaining === 0}
         onClick={() =>
           void actions.run("primary", () =>
@@ -57,38 +58,20 @@ export function TimerBar({
           )
         }
         className={cx("", true)}
-        data-pending-control="true"
-        aria-busy={Boolean(actions.isPending("primary") && focus.connected)}
+        pending={Boolean(actions.isPending("primary") && focus.connected)}
+        icon={a.status === "paused" ? <Play size={14} /> : <Pause size={14} />}
+        spinnerSize={14}
       >
-        <span data-button-content="true">
-          {actions.isPending("primary") && focus.connected && (
-            <LoadingIndicator />
-          )}
-          {a.status === "paused" ? <Play size={14} /> : <Pause size={14} />}{" "}
-          {a.status === "paused" ? "Resume" : "Pause"}
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Resume
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          Pause
-        </span>
-      </button>
-      <button
+        {a.status === "paused" ? "Resume" : "Pause"}
+      </PendingButton>
+      <PendingButton
         disabled={focus.blocked}
         onClick={() => void actions.run("end", () => focus.change("end"))}
         className={cx("", true)}
-        data-pending-control="true"
-        aria-busy={Boolean(actions.isPending("end") && focus.connected)}
+        pending={Boolean(actions.isPending("end") && focus.connected)}
       >
-        <span data-button-content="true">
-          {actions.isPending("end") && focus.connected && <LoadingIndicator />}
-          End session
-        </span>
-        <span aria-hidden="true" data-button-reserve="true">
-          End session
-        </span>
-      </button>
+        End session
+      </PendingButton>
     </section>
   );
 }

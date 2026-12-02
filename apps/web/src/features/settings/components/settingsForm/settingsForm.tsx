@@ -1,6 +1,6 @@
 "use client";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import { PendingButton } from "../../../../shared/components/pendingButton/pendingButton";
 import { useSuccessToast } from "../../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
@@ -432,45 +432,33 @@ function SettingsEditor({
               Your input is kept. Review the latest settings before applying it
               again.
             </p>
-            <button
+            <PendingButton
               type="button"
               disabled={recovering || disabled}
               onClick={() =>
                 void actions.run("reapply", () => recoverDraft(true))
               }
               className={cx("", true)}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending("reapply"))}
+              pending={Boolean(actions.isPending("reapply"))}
             >
-              <span data-button-content="true">
-                {actions.isPending("reapply") && <LoadingIndicator />}Reapply
-                draft to latest settings
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
-                Reapply draft to latest settings
-              </span>
-            </button>
-            <button
+              Reapply
+              draft to latest settings
+            </PendingButton>
+            <PendingButton
               type="button"
               disabled={recovering || disabled}
               onClick={() =>
                 void actions.run("discard", () => recoverDraft(false))
               }
               className={cx("", true)}
-              data-pending-control="true"
-              aria-busy={Boolean(actions.isPending("discard"))}
+              pending={Boolean(actions.isPending("discard"))}
             >
-              <span data-button-content="true">
-                {actions.isPending("discard") && <LoadingIndicator />}Discard
-                draft and reload settings
-              </span>
-              <span aria-hidden="true" data-button-reserve="true">
-                Discard draft and reload settings
-              </span>
-            </button>
+              Discard
+              draft and reload settings
+            </PendingButton>
           </div>
         )}
-        <button
+        <PendingButton
           className={cx("primary", true)}
           disabled={
             !ready ||
@@ -481,20 +469,10 @@ function SettingsEditor({
             command.conflict ||
             !ready
           }
-          data-pending-control="true"
-          aria-busy={Boolean(command.busy)}
+          pending={Boolean(command.busy)}
         >
-          <span data-button-content="true">
-            {command.busy && <LoadingIndicator />}
-            {command.uncertain ? "Retry save" : "Save changes"}
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Retry save
-          </span>
-          <span aria-hidden="true" data-button-reserve="true">
-            Save changes
-          </span>
-        </button>
+          {command.uncertain ? "Retry save" : "Save changes"}
+        </PendingButton>
       </ValidatedForm>
     </ContentCard>
   );

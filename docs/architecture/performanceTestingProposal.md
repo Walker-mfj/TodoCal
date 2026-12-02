@@ -1,6 +1,6 @@
 # Performance testing infrastructure proposal
 
-Status: proposed (documentation only). Companion: [Calendar performance and request observability proposal (PR #63)](https://github.com/Walker-mfj/TodoCal/pull/63). Both proposals can merge independently. This document owns reusable measurement infrastructure; #63 owns cancellation, observability, Calendar/DayReport batching, recurrence/settlement and analytics optimization. Preserve its semantic parity and rollout requirements. No measured speedup is claimed.
+Status: proposed (documentation only). [PR #63](https://github.com/Walker-mfj/TodoCal/pull/63) implements the initial Stage A–C code (request cancellation, observability and Calendar/DayReport batching). This document is the single follow-up plan for reusable performance testing, outstanding verification and measured Stage D/E work; the superseded calendarPerformanceObservabilityProposal.md is removed from #63. PR #65 does not implement D/E or claim measured speedups. Merge #63 before running its new benchmark and instrumentation; this documentation PR has no runtime branch dependency.
 
 ## 1. Goals and technology choices
 
@@ -61,7 +61,7 @@ Collect p50/p95/p99 HTTP latency by endpoint/scenario, throughput, failed reques
 
 ## 9. Baseline and reporting
 
-Store lightweight Markdown/JSON summaries or CI artifacts, not large DB dumps or raw sensitive logs. Include commit SHA, baseline/candidate identifiers, fixture manifest, clock, hardware (CPU/RAM/disk), deployment topology and RTT, OS, PostgreSQL/Go/k6 versions, pool/index settings, telemetry config, cache state, warm-up, repetitions, concurrency/rate and duration. Report per-scenario metrics with sample counts, uncertainty, parity checks and known limits. Keep query plans redacted. Compare latency and resource changes with query counts; justify chosen implementation by evidence. The historical #63 incident is motivation, not a current baseline. Reuse bounded query counters/operation spans from #63 when available; basic benchmark can run without Better Stack.
+Store lightweight Markdown/JSON summaries or CI artifacts, not large DB dumps or raw sensitive logs. Include commit SHA, baseline/candidate identifiers, fixture manifest, clock, hardware (CPU/RAM/disk), deployment topology and RTT, OS, PostgreSQL/Go/k6 versions, pool/index settings, telemetry config, cache state, warm-up, repetitions, concurrency/rate and duration. Report per-scenario metrics with sample counts, uncertainty, parity checks and known limits. Keep query plans redacted. Compare latency and resource changes with query counts; justify chosen implementation by evidence. The historical #63 incident is motivation, not a current baseline. Reuse bounded query counters/operation spans and BenchmarkDayReportRange from #63; do not duplicate the legacy parity fixture. Basic benchmarks can run without Better Stack.
 
 ## 10. CI and developer workflow
 
@@ -87,12 +87,116 @@ Apply as developer/AI review guidance first; integrate with existing repo guidel
 
 - [ ] Phase 1a: audit existing fixtures, migrations, benchmark helpers and repo conventions; agree final layout and safety guards. Dedicated performance DB cannot point to production; seed/reset commands documented.
 - [ ] Phase 1b: deterministic profiles generate valid data and reproduce logical fingerprint; verify settled/unsettled, DST, snapshot and tenant invariants; record seed time and storage.
-- [ ] Phase 1c: current-main CalendarCommand/DayReport baseline using agreed #63 scenarios, repeated Go benchmarks and query counts, representative EXPLAIN plans, parity tests. Record environment and limitations. Capture before Stage C/D/E optimizations; Stage A/B of #63 can proceed independently. Compare each optimization separately; do not block fixes on k6.
+- [ ] Phase 1c: current-main CalendarCommand/DayReport baseline using agreed #63 scenarios, repeated Go benchmarks and query counts, representative EXPLAIN plans, parity tests. Record environment and limitations. Stage C code already exists in #63: capture the pre-C comparison with its frozen legacy benchmark and, for end-to-end measurements, the pinned pre-C revision using the same fixture. Reuse the post-C baseline for D/E; capture each before/after separately. Do not block #63 fixes on k6.
 - [ ] Phase 2: k6 smoke, read and mixed workloads in isolated environment; authentication, bounded load, response validation, repeatable reports and reliable cleanup. Document capacity limitations and resource metrics.
 - [ ] Phase 3: optional CI automation after local validation, query-count regressions and measured timing thresholds only on suitable runners.
 - [ ] Review and consolidate documentation after implementation; retain reusable runbook and guidelines rather than stale proposal.
 
-Non-goals: runtime implementation, production schema changes, cloud deployment, production load, new monitoring stack, immediate optimization of every endpoint, guaranteed latency or user capacity. All numeric examples, file paths and tool choices are proposed defaults pending implementation review.
+Non-goals for this documentation PR: runtime implementation, production schema changes, cloud deployment, production load, new monitoring stack, immediate optimization of every endpoint, guaranteed latency or user capacity. All numeric examples, file paths and tool choices are proposed defaults pending implementation review.
+
+## 13. Carry-forward from PR #63
+
+The historical incident (2026-11-13, release bb82a175ce0dae95bb3325fdca05591eb07c3249) is evidence from an older topology, not a current baseline. [Incident 1051757389](https://incidents.betterstack.com/team/t622845/incidents/1051757389) recorded 757.84 ms HTTP duration and 291 DB queries totaling 750.953 ms; the abort initiator was not established. The pre-optimization proposal used main at 272a8e55fb4da1c184ea4c1c2adf5291498f6742. Do not use incident timings as before/after measurements.
+
+### Stage A–C code and verification status
+
+Code in #63 (review and CI acceptance remain separate):
+- Central internal-error handling distinguishes incoming cancellation from live-context cancellation, deadlines, PostgreSQL errors, joined independent failures and panic. Unfinished canceled responses abort with `http.ErrAbortHandler`, preventing the HTTP server from generating an implicit 200. Written status is preserved; response write/flush failures remain explicit. Expected cancellation does not reserve an exception event or consume the critical-log budget.
+- Account and authentication transaction rollback uses a detached five-second cleanup deadline. This changes cleanup only; query and commit contexts, idempotency receipts and scheduler commit behavior are unchanged.
+- Fixed operation summaries are constructed even for unsampled requests; individual exported logs are still sampled/budgeted. DB query/acquire counts and timings belong exclusively to the innermost operation; operation elapsed duration is inclusive of nested work. `account.lock_acquire` includes the entire settings-lock SQL round trip, not a claim of exact PostgreSQL lock-wait time. `account.lock_hold` covers callback, commit or rollback after lock acquisition.
+- Stage spans have a separate limit of 16 per request; the existing eight DB-span limit remains. Repeated settlement batches aggregate into the fixed stage summaries. Exported logs retain flat IDs and additionally derive nested `span.trace_id`/`span.span_id` only from validated IDs. No ingestion transforms or provider settings changed.
+- `LoadDayReports` reads explicit date sets and uses bounded chunks of 500 dates/task IDs/group IDs. Single-day and Calendar paths share pure assembly. Calendar unions requested and overlapping-history dates once, and keeps the live overlap query separate. Snapshot projections preserve missing/deleted-task behavior and enrich only the fields previously enriched by `DayReport`. Existing `TaskColumns` projections are retained; this removes application round trips, not every correlated SQL subplan. No index or schema changes.
+
+Verification commands:
+```sh
+make format-go-check check-go-architecture
+cd apps/api
+go vet ./...
+go test -race -count=1 ./...
+# With the dedicated test databases provisioned:
+make -C ../.. test-integration
+# Reuse the services test DB; fixture changes roll back, but do not run concurrently with its integration suite:
+NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^TestRangeReportsMatchLegacyAndBoundQueries
+
+- https://pkg.go.dev/testing
+- https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
+- https://www.postgresql.org/docs/current/using-explain.html
+- https://grafana.com/docs/k6/latest/
+ -v -count=1
+NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^
+
+- https://pkg.go.dev/testing
+- https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
+- https://www.postgresql.org/docs/current/using-explain.html
+- https://grafana.com/docs/k6/latest/
+ -bench '^BenchmarkDayReportRange
+
+- https://pkg.go.dev/testing
+- https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
+- https://www.postgresql.org/docs/current/using-explain.html
+- https://grafana.com/docs/k6/latest/
+ -benchtime=10x -count=3 -benchmem
+```
+
+The parity test compares the frozen pre-batching implementation with the shared loader on identical transaction state, with 150 tasks, shared/null groups, completed/deleted tasks, stored snapshot presentation, focus enrichment, reopened dates and tenant isolation. It covers 1/7/42/93-day ranges and three account zones and asserts the proposed <=12-query read budget. The paired benchmark adds 0/150/1000-task fixtures. These fixtures measure report reads, not full Calendar settlement/materialization, realistic network RTT or production p95/p99. Existing timezone/recurrence/history integration and browser suites remain required.
+
+Local validation: affected Go packages pass race tests, vet and architecture/format checks. Full unit execution is blocked by the sandbox at the existing monitoring TLS-listener test; Docker and local Postgres connections are also denied. DB parity, query-budget assertions, benchmark timings, full browser CI and end-to-end Better Stack correlation are not claimed as locally verified. Keep staging/production verification below unchecked until measured.
+Local validation reported by #63: affected Go packages passed race tests, vet and architecture/format checks. Full unit execution was blocked by sandbox socket permissions; Docker and local Postgres were inaccessible. Check the latest CI result independently. No DB parity result, benchmark speedup, staging correlation or production rollout is assumed.
+
+### Better Stack runbook and aggregate rollout measurements
+
+
+Open [Telemetry](https://telemetry.betterstack.com/) > Live tail. The source selector has LOGS and SPANS entries for todocal-api-production, plus TodoCal EXCEPTIONS. The main Search field is separate from the source-picker search. For a historical incident choose an absolute interval around the occurrence, not a rolling Last 2 days. The incident was at 2026-11-13 13:23:47 UTC (22:23:47 JST, 20:23:47 ICT); use 13:20–13:30 UTC in a UTC UI. Read the occurrence time rather than the later alert time.
+
+1. Select only LOGS, paste `request_id="2d66762021e4104bb5bc35e4"` into main Search and submit. Open the matching row to inspect its JSON fields. Alternative: search the literal ID or use `trace_id="4a4ca06aa7060b220879dc49ac6e061b"`.
+2. Select only SPANS, keep the same time window and replace the search with `span.trace_id="4a4ca06aa7060b220879dc49ac6e061b"`. Open the matching server trace to inspect waterfall and attributes. Root duration is elapsed HTTP processing time; child timings are not a complete query accounting.
+3. In trace details, use Logs & events for automatic correlation when available. If absent, return to LOGS and search the top-level trace ID manually. Inspect actual JSON field names if ingestion transforms have changed.
+4. If no result, check the time zone, source, retention, sampling and export configuration/budgets/dropped counters. An error event may outlive its logs or trace. For a fresh check open Calendar, select a recent interval and search SPANS with `span.name="GET /api/v1/calendar"`. Sampled traces are not guaranteed for every request. Use staging with controlled sampling for deterministic validation, not unbounded production export.
+
+Useful LOGS filters:
+- `status_code>=500`
+- `error_category="request_cancelled"`
+- `route="GET /api/v1/calendar" AND duration_ms>500`
+- `db_query_count>100`
+
+Vendor references: [Live tail query language](https://betterstack.com/docs/logs/using-logtail/live-tail-query-language/), [Distributed tracing](https://betterstack.com/docs/logs/tracing/). These are UI search expressions, not SQL.
+
+A database observation is not itself an unhandled HTTP failure. For example, a unique constraint translated to a registration 409 completes normally: retain the DB diagnostic category/child span for investigation, but do not mark the root span as failed or spend critical-log budget. Explicit boundary errors, 5xx, panic and incomplete/failed response writes remain failures.
+
+When log export is enabled, `request_telemetry_summary` is emitted approximately once per minute and once on clean shutdown (bounded to two seconds). This cumulative snapshot bypasses individual-log sampling, queue capacity and daily log budgets, adding about 1,440 small records per day per process. It contains no user/route labels or request payloads. Ordinary cancellation logs remain sampled 1/100.
+
+- `requests_total`, `requests_completed_total`, `requests_canceled_total`, `requests_failed_total` count HTTP completions before sampling and probe-log suppression. The denominator includes health/readiness and monitoring requests; these are process-wide rates, not Calendar-only rates.
+- For matching time intervals, calculate cancellation rate as `sum(delta(requests_canceled_total)) / sum(delta(requests_total))`, taking deltas within each `instance_id` first. Never sum cumulative snapshots or average instance percentages. A fresh UUID and `process_started_at` identify each process lifetime; counters begin at zero there.
+- `traces_started_total` and `traces_sampled_total` measure head-sampling coverage using the same delta calculation. A zero trace denominator means unavailable, not zero coverage; sampled does not mean successfully exported.
+- `log_records_seen_total`, `log_sampled_out_total`, `log_budget_dropped_total`, `log_queue_dropped_total` and `log_exported_total` expose individual-log coverage and policy drops. The budget-drop field includes rejected oversized payloads. `telemetry_export_failures_total` includes failed log and summary sends; `trace_export_errors_total` records trace-export errors separately. Export counters are individual atomic observations, not a transactional queue balance.
+
+Failed summary sends are not retried; the next successful cumulative snapshot recovers totals over the gap. Counters are process-local, not durable: a hard crash or permanent export outage can lose the unexported tail. Check summary freshness and instance continuity before rollout decisions; missing summaries mean unknown coverage, not zero cancellations. Exact arbitrary time-window boundaries require corresponding snapshots. The final shutdown send is best effort. No production source settings or alert rules are changed by this implementation.
+
+For verification, check proxy cancellation propagation (Browser/PWA -> Worker -> tunnel -> Nginx -> API), cancellation versus actual server failures, alert queries, nested trace/log linkage, fixed stage budgets (16 operation spans and eight DB spans), exporter overhead/quotas and redaction. Keep provider changes separate. A sampled trace is not guaranteed to have an exported log and vice versa.
+
+### Stage D — Recurrence materialization and settlement
+
+Measure first, separate PR. Current materializeSelected loops over eligible series and aligned occurrence dates, querying OccurrenceIsMaterialized and inserting exceptions/occurrences/events. Settle loops over bounded 31-day batches, materializes and finalizes dates, advances the cursor and settles reopened days. These are write paths, not merely reads.
+
+- Profile existing cost of occurrence checks, event/snapshot writes and reopened-day queries. Batch existence lookups by series/original date and relevant report date/cutoff/exception state if equivalence proven. Keep DST gap handling, series zones, offsets, end-date/stopped-after inclusivity, explicit-series finalized-date permission, split/skip/delete/undo rules, deterministic effective times and unique constraints. Prefer set-based reads first. Batch writes only with proven event ordering, attribution and idempotency equivalence.
+- Preserve bounded catch-up batches, cursor monotonicity, snapshot immutability, historical attribution, supplemental entries and scheduler transactional wake/broadcast after commit. Keep cancellation and partial committed batches safe; do not materialize unbounded future occurrences.
+- Review snapshot/finalize and reopened-day reads for similar batching. Avoid architectural rewrite or asynchronous settlement in this proposal.
+
+
+### Stage E — Analytics weekly/monthly
+
+After Calendar parity, inspect analyticsService.go aggregate/day/DayAt. Reuse the range loader only where semantics match. Batch completed-task and focus interval reads with correct per-day boundaries, DST, focus session start-day attribution, as-of cutoffs and previous-period comparison. Preserve report counts and unique completed IDs; historical comparison must not silently use current task state. Evaluate separately.
+
+
+### Remaining validation and rollout checklist
+
+- [ ] PR #63: fix remaining review findings and verify full Go, Postgres parity/query-budget, architecture and browser CI before acceptance; run existing paired report-read benchmark on dedicated DB, without waiting for the full performance infrastructure.
+- [ ] PR #63 staging: verify cancellation through proxy, genuine failure alerts, correlation, summaries and provider quotas. Track these checks here without treating code completion as rollout completion.
+- [ ] Performance infrastructure Phase 1: reuse existing fixtures/diagnostics, establish realistic post-C Calendar and full settlement/materialization baselines, run EXPLAIN plans and add recurrence/settlement and analytics benchmark scenarios. Reproduce pre-C measurements on identical data, not the historical incident.
+- [ ] Preserve parity for historical snapshots, reopened dates, historical overlaps, cross-midnight, timezone switches, DST folds/gaps, missing/deleted tasks/groups, recurrence split/stop/undo, focus/revision enrichment and account isolation. Concurrent mutation/cancellation tests must protect event ordering, lock/connection cleanup, idempotency and scheduler wake behavior.
+- [ ] Phase 2: isolated HTTP load test (k6); use measured resource/latency limits. Phase 3: optional CI automation.
+- [ ] Stage D and E: separate implementation PRs only if measurements justify optimization; retain before/after results, correctness tests and independently revertible changes. Do not weaken transaction boundaries or introduce speculative indexes.
+- [ ] Verify production by release with aggregate failure/cancellation rates, latency, query counts, pool/lock pressure and scheduler behavior; rollback on correctness or stability regression. No synthetic production load. Consolidate proposal into maintained runbook after implementation.
 
 ## References
 

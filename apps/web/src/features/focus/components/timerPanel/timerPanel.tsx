@@ -98,14 +98,14 @@ export function TimerPanel({
       <header className={cx("focus-scene-header")}>
         <strong>TodoCal</strong>
         <span>A little space for one thing.</span>
-        <button
+        <Button
           ref={close}
           onClick={onClose}
           aria-label="Close focus timer — Back to calendar"
           className={cx("", true)}
         >
           <span aria-hidden="true">↗</span> Back to calendar
-        </button>
+        </Button>
       </header>
       <div className={cx("focus-scene-body")}>
         <p className={cx("eyebrow")}>
@@ -142,7 +142,7 @@ export function TimerPanel({
         >
           {(["focus", "short_break", "long_break"] as FocusKind[]).map(
             (mode) => (
-              <button
+              <Button
                 key={mode}
                 disabled={!!active || focus.blocked}
                 aria-pressed={currentKind === mode}
@@ -150,7 +150,7 @@ export function TimerPanel({
                 className={cx("", true)}
               >
                 {kindLabel[mode]}
-              </button>
+              </Button>
             ),
           )}
         </div>

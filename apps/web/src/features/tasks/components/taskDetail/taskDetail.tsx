@@ -257,13 +257,13 @@ export function TaskDetail({
         >
           {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
         </Button>
-        <button disabled={locked} onClick={onEdit} className={cx("", true)}>
+        <Button disabled={locked} onClick={onEdit} className={cx("", true)}>
           Edit task
-        </button>
+        </Button>
         {onFocus && (
-          <button disabled={locked} onClick={onFocus} className={cx("", true)}>
+          <Button disabled={locked} onClick={onFocus} className={cx("", true)}>
             Focus on this task
-          </button>
+          </Button>
         )}
       </div>
       {task.status === "complete" && (
@@ -376,9 +376,9 @@ export function TaskDetail({
           {deletionPreview.error && (
             <p role="alert">
               Unable to check affected occurrences.{" "}
-              <button onClick={() => void deletionPreview.refetch()}>
+              <Button onClick={() => void deletionPreview.refetch()}>
                 Retry deletion preview
-              </button>
+              </Button>
             </p>
           )}
           {needsCompletedConfirmation && (

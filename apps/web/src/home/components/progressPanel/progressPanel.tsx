@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../shared/components/button/button";
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
 import { Skeleton } from "../../../shared/components/skeleton/skeleton";
@@ -61,7 +62,7 @@ export function ProgressPanel({
             }}
             className={cx("", true)}
           />
-          <button
+          <Button
             aria-label="Previous period"
             onClick={() =>
               setPeriodDate(
@@ -73,11 +74,11 @@ export function ProgressPanel({
             className={cx("", true)}
           >
             ←
-          </button>
-          <button onClick={() => setPeriodDate(date)} className={cx("", true)}>
+          </Button>
+          <Button onClick={() => setPeriodDate(date)} className={cx("", true)}>
             Today
-          </button>
-          <button
+          </Button>
+          <Button
             aria-label="Next period"
             onClick={() =>
               setPeriodDate(
@@ -89,7 +90,7 @@ export function ProgressPanel({
             className={cx("", true)}
           >
             →
-          </button>
+          </Button>
           <span className={cx("select-wrap")}>
             <select
               aria-label="Progress period"

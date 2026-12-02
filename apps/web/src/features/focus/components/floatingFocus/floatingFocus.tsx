@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../shared/components/button/button";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./floatingFocus.module.css";
 const cx = bindStyles(styles);
@@ -55,7 +56,7 @@ export function FloatingFocus({
           : undefined
       }
     >
-      <button
+      <Button
         className={cx("floating-focus", true)}
         aria-label={
           focus.active ? `Focus timer ${timerLabel(remaining)}` : "Focus timer"
@@ -104,7 +105,7 @@ export function FloatingFocus({
       >
         <Timer size={23} />
         {focus.active && <small>{timerLabel(remaining)}</small>}
-      </button>
+      </Button>
     </div>
   );
 }

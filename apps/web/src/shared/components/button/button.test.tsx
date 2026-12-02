@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Pause } from "lucide-react";
+import { createRef, type FormEvent } from "react";
 import { expect, it, vi } from "vitest";
 import { Button } from "./button";
 
@@ -78,4 +79,30 @@ it("supports all color and variant combinations", () => {
       view.unmount();
     }
   }
+});
+
+it("preserves native refs, accessibility and form behavior", () => {
+  const ref = createRef<HTMLButtonElement>();
+  const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+  render(
+    <form onSubmit={onSubmit}>
+      <Button ref={ref} aria-busy="true">
+        <span>Submit</span>
+      </Button>
+      <Button type="button" aria-pressed={true}>
+        Toggle
+      </Button>
+    </form>,
+  );
+  const submit = screen.getByRole("button", { name: "Submit" });
+  const toggle = screen.getByRole("button", { name: "Toggle" });
+  expect(ref.current).toBe(submit);
+  expect(submit).toHaveAttribute("aria-busy", "true");
+  expect(submit.firstElementChild?.tagName).toBe("SPAN");
+  expect(toggle).toHaveAttribute("aria-pressed", "true");
+  expect(toggle).not.toHaveAttribute("aria-busy");
+  fireEvent.click(toggle);
+  expect(onSubmit).not.toHaveBeenCalled();
+  fireEvent.click(submit);
+  expect(onSubmit).toHaveBeenCalledOnce();
 });

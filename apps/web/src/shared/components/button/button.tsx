@@ -1,8 +1,8 @@
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { LoadingIndicator } from "../loadingIndicator/loadingIndicator";
 import styles from "./button.module.css";
 
-type Props = Omit<ComponentPropsWithoutRef<"button">, "aria-busy" | "color"> & {
+type Props = Omit<ComponentPropsWithRef<"button">, "color"> & {
   color?: "default" | "primary" | "danger";
   variant?: "outlined" | "dashed" | "solid" | "filled";
   loading?: boolean;
@@ -19,6 +19,7 @@ export function Button({
   disabled,
   children,
   className,
+  "aria-busy": ariaBusy,
   ...props
 }: Props) {
   const classes = ["control", styles.button, className]
@@ -32,7 +33,7 @@ export function Button({
       data-button-color={color}
       data-button-variant={variant}
       disabled={disabled || loading}
-      aria-busy={Boolean(loading)}
+      aria-busy={loading ?? ariaBusy}
       data-pending-control={hasLoadingContent ? "true" : undefined}
     >
       {hasLoadingContent ? (

@@ -26,9 +26,9 @@ export function TimerBar({
   return (
     <section className={cx("timer-bar")} aria-label="Active timer">
       <Timer size={18} />
-      <button className={cx("text-button timer-title", true)} onClick={onOpen}>
+      <Button className={cx("text-button timer-title", true)} onClick={onOpen}>
         {a.taskTitle || kindLabel[a.kind]}
-      </button>
+      </Button>
       <span
         className={cx("timer-digits")}
         role="timer"

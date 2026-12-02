@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../shared/components/button/button";
 import { bindStyles } from "../../utils/classNames";
 import styles from "./sidebarPanel.module.css";
 const cx = bindStyles(styles);
@@ -68,7 +69,7 @@ export function SidebarPanel({
           <p className={cx("eyebrow")}>{eyebrow}</p>
           {title && <h2>{title}</h2>}
         </div>
-        <button
+        <Button
           type="button"
           className={cx("icon-button", true)}
           aria-label={closeLabel}
@@ -76,7 +77,7 @@ export function SidebarPanel({
           onClick={() => void onClose()}
         >
           <X size={18} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       {children}
     </aside>

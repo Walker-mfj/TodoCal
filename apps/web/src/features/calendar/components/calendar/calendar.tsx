@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../../shared/components/button/button";
 import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./calendar.module.css";
@@ -131,7 +132,7 @@ export default function Calendar({
           : "No plan"
         : `${day.percentage === 100 ? "✓ " : ""}${day.percentage}% · ${day.completed}/${day.planned}`;
     return (
-      <button
+      <Button
         className={cx(
           `calendar-progress ${progressLevel(completionRatio(day))}`,
           true,
@@ -147,7 +148,7 @@ export default function Calendar({
             ? "Upcoming"
             : "No plan"
           : `${day.percentage === 100 ? "✓ " : ""}${day.percentage}% · ${day.completed}/${day.planned}`}
-      </button>
+      </Button>
     );
   };
   return (

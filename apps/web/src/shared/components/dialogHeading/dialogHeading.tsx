@@ -1,3 +1,4 @@
+import { Button } from "../../../shared/components/button/button";
 import { bindStyles } from "../../utils/classNames";
 import styles from "./dialogHeading.module.css";
 const cx = bindStyles(styles);
@@ -26,7 +27,7 @@ export function DialogHeading({
         <Icon size={20} aria-hidden="true" />
       </span>
       <h2 id={id}>{title}</h2>
-      <button
+      <Button
         type="button"
         className={cx("app-dialog-close icon-button", true)}
         aria-label="Close dialog"
@@ -34,7 +35,7 @@ export function DialogHeading({
         onClick={onClose}
       >
         <X size={18} aria-hidden="true" />
-      </button>
+      </Button>
     </div>
   );
 }

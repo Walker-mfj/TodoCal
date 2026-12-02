@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../../../shared/components/button/button";
 import { type ReactNode, useState } from "react";
 import { useSession } from "../../../features/auth";
 import { SettingsForm } from "../../../features/settings";
@@ -27,11 +28,11 @@ export function TimezoneGate({ children }: { children: ReactNode }) {
           choose a supported timezone in Settings below. Changing it updates
           your account on all devices.
         </p>
-        <button
+        <Button
           onClick={() => void logout().catch((e) => setError(errorMessage(e)))}
         >
           Sign out
-        </button>
+        </Button>
         {error && <p role="alert">{error}</p>}
       </ContentCard>
       <SettingsForm

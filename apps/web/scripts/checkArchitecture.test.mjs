@@ -54,3 +54,29 @@ test("resolves aliases, re-exports, lazy imports and cycles across feature APIs"
   );
   assert.ok(errors.some((e) => e.startsWith("Feature dependency cycle:")));
 });
+
+test("requires shared Button in production JSX", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "todocal-buttons-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  function put(file, body) {
+    const dest = path.join(dir, file);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, body);
+  }
+  put("tsconfig.json", JSON.stringify({ compilerOptions: {} }));
+  put(
+    "src/shared/components/button/button.tsx",
+    "export const Button = () => <button />;",
+  );
+  put("src/app/view.test.tsx", "export const Fixture = () => <button />;");
+  put("src/app/view.tsx", "export const View = () => <Button />;");
+  assert.deepEqual(checkArchitecture(dir), []);
+  put("src/app/view.tsx", "export const View = () => <button>Open</button>;");
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Button",
+  ]);
+  put("src/app/view.tsx", "export const View = () => <button />;");
+  assert.deepEqual(checkArchitecture(dir), [
+    "app/view.tsx:1 must use shared Button",
+  ]);
+});

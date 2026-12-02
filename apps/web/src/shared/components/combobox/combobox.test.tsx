@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef, useState } from "react";
 import { expect, it, vi } from "vitest";
+import { Fieldset } from "../fieldset/fieldset";
 import { Combobox } from "./combobox";
 
 const options = [
@@ -90,4 +91,99 @@ it("supports single-result Enter and disabled inputs", () => {
   );
   expect(input).toBeDisabled();
   expect(input).toHaveAttribute("aria-expanded", "false");
+});
+
+it("clears search and active option when disabled and reenabled", () => {
+  const change = vi.fn();
+  const view = render(
+    <Combobox value="one" options={options} onChange={change} />,
+  );
+  const input = screen.getByRole("combobox");
+  fireEvent.change(input, { target: { value: "third" } });
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  expect(input).toHaveAttribute("aria-expanded", "true");
+  expect(input).toHaveAttribute("aria-activedescendant");
+  view.rerender(
+    <Combobox value="one" options={options} onChange={change} disabled />,
+  );
+  expect(input).toBeDisabled();
+  expect(input).toHaveValue("Same");
+  expect(input).not.toHaveAttribute("aria-activedescendant");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  view.rerender(
+    <Combobox value="one" options={options} onChange={change} />,
+  );
+  expect(input).toBeEnabled();
+  expect(input).toHaveAttribute("aria-expanded", "false");
+  expect(input).toHaveValue("Same");
+  fireEvent.click(input);
+  expect(screen.getAllByRole("option")).toHaveLength(3);
+  expect(input).not.toHaveAttribute("aria-activedescendant");
+  expect(change).not.toHaveBeenCalled();
+});
+
+it("closes when an ancestor fieldset is disabled", async () => {
+  const change = vi.fn();
+  function Example({ disabled }: { disabled: boolean }) {
+    return (
+      <Fieldset disabled={disabled}>
+        <Combobox value="one" options={options} onChange={change} />
+      </Fieldset>
+    );
+  }
+  const view = render(<Example disabled={false} />);
+  const input = screen.getByRole("combobox");
+  fireEvent.change(input, { target: { value: "third" } });
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  expect(screen.getByRole("listbox")).toBeInTheDocument();
+  view.rerender(<Example disabled />);
+  expect(input).toBeDisabled();
+  await waitFor(() => {
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+  expect(input).toHaveValue("Same");
+  expect(input).not.toHaveAttribute("aria-activedescendant");
+  view.rerender(<Example disabled={false} />);
+  expect(input).toBeEnabled();
+  expect(input).toHaveAttribute("aria-expanded", "false");
+  expect(input).toHaveValue("Same");
+  fireEvent.click(input);
+  await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
+  expect(input).not.toHaveAttribute("aria-activedescendant");
+  expect(change).not.toHaveBeenCalled();
+});
+
+it("blocks option clicks before the fieldset observer runs", () => {
+  const change = vi.fn();
+  const fieldset = createRef<HTMLFieldSetElement>();
+  render(
+    <Fieldset ref={fieldset}>
+      <Combobox value="one" options={options} onChange={change} />
+    </Fieldset>,
+  );
+  const input = screen.getByRole("combobox");
+  fireEvent.focus(input);
+  const option = screen.getByRole("option", { name: "Third" });
+  fieldset.current!.disabled = true;
+  fireEvent.click(option);
+  expect(change).not.toHaveBeenCalled();
+  expect(input).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
+it("respects the native first legend exception", () => {
+  const change = vi.fn();
+  render(
+    <Fieldset disabled>
+      <legend>
+        <Combobox value="one" options={options} onChange={change} />
+      </legend>
+    </Fieldset>,
+  );
+  const input = screen.getByRole("combobox");
+  expect(input).toBeEnabled();
+  fireEvent.focus(input);
+  fireEvent.click(screen.getByRole("option", { name: "Third" }));
+  expect(change).toHaveBeenCalledWith("three");
 });

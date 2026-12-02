@@ -1,5 +1,13 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ComponentPropsWithRef } from "react";
 import { Input } from "../input/input";
 import styles from "./combobox.module.css";
@@ -39,6 +47,7 @@ export function Combobox({
   emptyMessage = "No matching options.",
   className,
   disabled,
+  ref,
   ...inputProps
 }: Props) {
   const generatedId = useId();
@@ -47,21 +56,59 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const expanded = open && !disabled;
-  const visible = options.filter((option) => filterOption(option, search ?? ""));
+  const [nativeDisabled, setNativeDisabled] = useState(false);
+  useImperativeHandle(ref, () => input.current!, []);
+  const expanded = open && !disabled && !nativeDisabled;
+  const query = expanded ? (search ?? "") : "";
+  const visible = options.filter((option) => filterOption(option, query));
   const activeIndex = visible.findIndex((option) => option.value === active);
   const optionId = (value: string) =>
     `${listId}-option-${encodeURIComponent(value)}`;
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     setSearch(null);
     setActive(null);
+  }, []);
+  const isDisabled = () => disabled || input.current?.matches(":disabled");
+  const blockDisabled = () => {
+    if (!isDisabled()) return false;
+    close();
+    return true;
   };
   const choose = (value: string) => {
+    if (blockDisabled()) return;
     onChange(value);
     close();
   };
+
+  // Native :disabled includes ancestor fieldsets and the first-legend exception.
+  // Observe only ancestor fieldsets, not the entire document.
+  useLayoutEffect(() => {
+    const element = input.current;
+    if (!element) return;
+    const sync = () => {
+      const next = element.matches(":disabled");
+      setNativeDisabled(next);
+      if (next) close();
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    for (
+      let parent = element.parentElement;
+      parent;
+      parent = parent.parentElement
+    ) {
+      if (parent.tagName === "FIELDSET") {
+        observer.observe(parent, {
+          attributes: true,
+          attributeFilter: ["disabled"],
+        });
+      }
+    }
+    return () => observer.disconnect();
+  }, [disabled, close]);
 
   useEffect(() => {
     if (expanded && activeIndex >= 0) {
@@ -79,6 +126,7 @@ export function Combobox({
       <Input
         {...inputProps}
         id={inputId}
+        ref={input}
         disabled={disabled}
         role="combobox"
         aria-autocomplete="list"
@@ -96,17 +144,22 @@ export function Combobox({
             : (options.find((option) => option.value === value)?.label ?? value)
         }
         onFocus={() => {
+          if (blockDisabled()) return;
           setOpen(true);
           setActive(null);
         }}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (!blockDisabled()) setOpen(true);
+        }}
         onBlur={close}
         onChange={(event) => {
+          if (blockDisabled()) return;
           setSearch(event.target.value);
           setActive(null);
           setOpen(true);
         }}
         onKeyDown={(event) => {
+          if (blockDisabled()) return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             setOpen(true);
@@ -146,9 +199,7 @@ export function Combobox({
                 id={optionId(option.value)}
                 role="option"
                 aria-selected={option.value === value}
-                className={
-                  option.value === active ? styles.active : undefined
-                }
+                className={option.value === active ? styles.active : undefined}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(option.value)}
               >

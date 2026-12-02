@@ -23,8 +23,10 @@ const normalize = (value: string) => value.toLowerCase().replaceAll("_", " ");
 export function TimezonePicker({
   value,
   onChange,
+  disabled = false,
 }: {
   value: string;
+  disabled?: boolean;
   onChange: (zone: string) => void;
 }) {
   const id = useId();
@@ -52,6 +54,7 @@ export function TimezonePicker({
       <FormLabel htmlFor={id}>Timezone</FormLabel>
       <Combobox
         id={id}
+        disabled={disabled}
         value={value}
         options={options}
         onChange={onChange}
@@ -64,7 +67,7 @@ export function TimezonePicker({
       <Button
         type="button"
         className={cx("device", true)}
-        disabled={!device}
+        disabled={disabled || !device}
         onClick={() => onChange(device)}
       >
         Use device timezone

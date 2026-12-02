@@ -59,9 +59,10 @@ func HTTP(next http.Handler, logger *slog.Logger) http.Handler {
 			outcome := "completed"
 			if s.canceled && code < 500 {
 				outcome = "canceled"
-			} else if code >= 500 || !complete || s.writeFailed || s.category != "" {
+			} else if code >= 500 || !complete || s.writeFailed || s.serverFailed {
 				outcome = "failed"
 			}
+			httpTotals.record(outcome, span != nil, span != nil && span.SpanContext().IsSampled())
 			if span != nil {
 				span.SetName(s.route)
 				span.SetAttributes(attribute.String("http.route", s.route), attribute.String("request.outcome", outcome))
@@ -69,6 +70,9 @@ func HTTP(next http.Handler, logger *slog.Logger) http.Handler {
 					span.SetAttributes(attribute.Int("http.response.status_code", code))
 				}
 				category := s.category
+				if outcome == "completed" {
+					category = ""
+				}
 				if outcome == "canceled" {
 					category = ""
 					span.SetAttributes(attribute.Bool("request.canceled", true))

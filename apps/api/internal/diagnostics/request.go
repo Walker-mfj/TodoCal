@@ -21,6 +21,7 @@ type state struct {
 	operations                            map[Stage]StageMetrics
 	contextDone                           bool
 	canceled, writeFailed                 bool
+	serverFailed                          bool
 }
 
 func from(ctx context.Context) *state { s, _ := ctx.Value(requestKey{}).(*state); return s }
@@ -63,9 +64,15 @@ func operation(route string) string {
 	}
 }
 func RecordError(ctx context.Context, err error) {
+	if err == nil {
+		return
+	}
 	if s := from(ctx); s != nil {
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		// Only the request boundary records an unhandled server error. Raw DB
+		// observations may later be translated to an expected domain response.
+		s.serverFailed = true
 		if s.category == "" || s.category == "request_cancelled" {
 			s.category = Category(err, s.stage)
 			if s.category != "request_cancelled" {
@@ -138,6 +145,7 @@ func RecordPanic(ctx context.Context) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.category = "panic"
+		s.serverFailed = true
 		s.canceled = false
 	}
 }

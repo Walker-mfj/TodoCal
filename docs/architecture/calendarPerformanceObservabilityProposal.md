@@ -143,6 +143,19 @@ The parity test compares the frozen pre-batching implementation with the shared 
 
 Local validation: affected Go packages pass race tests, vet and architecture/format checks. Full unit execution is blocked by the sandbox at the existing monitoring TLS-listener test; Docker and local Postgres connections are also denied. DB parity, query-budget assertions, benchmark timings, full browser CI and end-to-end Better Stack correlation are not claimed as locally verified. Keep staging/production verification below unchecked until measured.
 
+### Request outcomes and aggregate rollout measurements
+
+A database observation is not itself an unhandled HTTP failure. For example, a unique constraint translated to a registration 409 completes normally: retain the DB diagnostic category/child span for investigation, but do not mark the root span as failed or spend critical-log budget. Explicit boundary errors, 5xx, panic and incomplete/failed response writes remain failures.
+
+When log export is enabled, `request_telemetry_summary` is emitted approximately once per minute and once on clean shutdown (bounded to two seconds). This cumulative snapshot bypasses individual-log sampling, queue capacity and daily log budgets, adding about 1,440 small records per day per process. It contains no user/route labels or request payloads. Ordinary cancellation logs remain sampled 1/100.
+
+- `requests_total`, `requests_completed_total`, `requests_canceled_total`, `requests_failed_total` count HTTP completions before sampling and probe-log suppression. The denominator includes health/readiness and monitoring requests; these are process-wide rates, not Calendar-only rates.
+- For matching time intervals, calculate cancellation rate as `sum(delta(requests_canceled_total)) / sum(delta(requests_total))`, taking deltas within each `instance_id` first. Never sum cumulative snapshots or average instance percentages. A fresh UUID and `process_started_at` identify each process lifetime; counters begin at zero there.
+- `traces_started_total` and `traces_sampled_total` measure head-sampling coverage using the same delta calculation. A zero trace denominator means unavailable, not zero coverage; sampled does not mean successfully exported.
+- `log_records_seen_total`, `log_sampled_out_total`, `log_budget_dropped_total`, `log_queue_dropped_total` and `log_exported_total` expose individual-log coverage and policy drops. The budget-drop field includes rejected oversized payloads. `telemetry_export_failures_total` includes failed log and summary sends; `trace_export_errors_total` records trace-export errors separately. Export counters are individual atomic observations, not a transactional queue balance.
+
+Failed summary sends are not retried; the next successful cumulative snapshot recovers totals over the gap. Counters are process-local, not durable: a hard crash or permanent export outage can lose the unexported tail. Check summary freshness and instance continuity before rollout decisions; missing summaries mean unknown coverage, not zero cancellations. Exact arbitrary time-window boundaries require corresponding snapshots. The final shutdown send is best effort. No production source settings or alert rules are changed by this implementation.
+
 ## 10. Implementation checklist
 
 - [x] A code: context-aware cancellation handling, outcome distinction and regression tests.

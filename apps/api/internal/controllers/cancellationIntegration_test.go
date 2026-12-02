@@ -92,3 +92,30 @@ func TestCanceledAccountLockWaitReleasesConnection(t *testing.T) {
 		t.Fatalf("pool/lock not reusable: %v", err)
 	}
 }
+
+func TestDuplicateRegistrationIsCompletedDomainResponse(t *testing.T) {
+	s, p := testServer(t)
+	cfg := p.Config()
+	cfg.ConnConfig.Tracer = diagnostics.PGTracer{}
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	s.pool = pool
+	register(t, s, "existing@example.com")
+	var logs bytes.Buffer
+	handler := diagnostics.HTTP(s.Handler(), slog.New(slog.NewJSONHandler(&logs, nil)))
+	r := httptest.NewRequest("POST", "/api/v1/auth/register", bytes.NewBufferString(`{"email":"existing@example.com","password":"correct horse battery","timezone":"UTC"}`))
+	r.Header.Set("Origin", "http://localhost:3000")
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	var got map[string]any
+	if err = json.Unmarshal(logs.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != 409 || got["outcome"] != "completed" || got["level"] != "INFO" || got["error_category"] != "database_constraint" {
+		t.Fatalf("domain fault became server failure: %d %s %v", w.Code, w.Body.String(), got)
+	}
+}

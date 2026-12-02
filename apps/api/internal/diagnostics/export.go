@@ -41,48 +41,70 @@ func (b *dailyBudget) allow() bool {
 // logSender accepts only structured diagnostics, never arbitrary application
 // log messages. Limits are per process; provider quotas must cap the account.
 type logSender struct {
-	queue         chan []byte
-	cancel        context.CancelFunc
-	done          chan struct{}
-	budget        dailyBudget
-	routineBudget dailyBudget
-	dropped       atomic.Uint64
-	sample        atomic.Uint64
+	queue                                                                   chan []byte
+	cancel                                                                  context.CancelFunc
+	done                                                                    chan struct{}
+	budget                                                                  dailyBudget
+	routineBudget                                                           dailyBudget
+	dropped                                                                 atomic.Uint64
+	sample                                                                  atomic.Uint64
+	seen, sampledOut, budgetDropped, queueDropped, exported, exportFailures atomic.Uint64
+	release, environment                                                    string
 }
 
-func newLogSender(endpoint, token string) *logSender {
+func newLogSender(endpoint, token string, metadata ...string) *logSender {
 	s := &logSender{queue: make(chan []byte, 64), done: make(chan struct{}), budget: dailyBudget{limit: 10000}, routineBudget: dailyBudget{limit: 1000}}
+	if len(metadata) == 2 {
+		s.release, s.environment = metadata[0], metadata[1]
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
 	client := &http.Client{Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	go func() {
 		defer close(s.done)
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
 		for {
 			select {
 			case <-ctx.Done():
+				final, finish := context.WithTimeout(context.Background(), 2*time.Second)
+				s.sendSummary(final, client, endpoint, token)
+				finish()
 				return
+			case <-ticker.C:
+				s.sendSummary(ctx, client, endpoint, token)
 			case b := <-s.queue:
-				req, e := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(b))
-				if e != nil {
-					s.dropped.Add(1)
-					continue
-				}
-				req.Header.Set("Authorization", "Bearer "+token)
-				req.Header.Set("Content-Type", "application/json")
-				resp, e := client.Do(req)
-				if e != nil {
-					s.dropped.Add(1)
-					continue
-				}
-				_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-				_ = resp.Body.Close()
-				if resp.StatusCode >= 300 {
+				if s.send(ctx, client, endpoint, token, b) {
+					s.exported.Add(1)
+				} else {
 					s.dropped.Add(1)
 				}
 			}
 		}
 	}()
 	return s
+}
+
+func (s *logSender) send(ctx context.Context, client *http.Client, endpoint, token string, body []byte) bool {
+	req, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(body))
+	if err != nil {
+		s.exportFailures.Add(1)
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		s.exportFailures.Add(1)
+		return false
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	_ = resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		s.exportFailures.Add(1)
+		return false
+	}
+	return true
 }
 func (s *logSender) Write(p []byte) (int, error) {
 	var fields map[string]any
@@ -93,29 +115,43 @@ func (s *logSender) Write(p []byte) (int, error) {
 	if len(fields) == 0 {
 		return len(p), nil
 	}
+	s.seen.Add(1)
 	// Routine traffic may use at most 10% of the total daily budget.
 	// Sampling alone cannot protect the error budget against sustained traffic.
 	critical := fields["event"] == "scheduled_operation_failed" || fields["error_category"] != nil
 	if fields["event"] == "http_request_completed" {
 		n, _ := fields["status_code"].(float64)
-		critical = fields["outcome"] == "failed" || n >= 500 || (fields["outcome"] != "canceled" && (critical || fields["response_complete"] == false))
+		switch fields["outcome"] {
+		case "completed":
+			critical = n >= 500 || fields["response_complete"] == false
+		case "canceled":
+			critical = n >= 500
+		case "failed":
+			critical = true
+		default:
+			critical = critical || n >= 500 || fields["response_complete"] == false
+		}
 		if !critical && s.sample.Add(1)%100 != 0 {
+			s.sampledOut.Add(1)
 			return len(p), nil
 		}
 	}
 	if !critical && !s.routineBudget.allow() {
+		s.budgetDropped.Add(1)
 		s.dropped.Add(1)
 		return len(p), nil
 	}
 	fields["telemetry_dropped_total"] = s.dropped.Load()
 	b, e := json.Marshal(fields)
 	if e != nil || len(b) > 8192 || !s.budget.allow() {
+		s.budgetDropped.Add(1)
 		s.dropped.Add(1)
 		return len(p), nil
 	}
 	select {
 	case s.queue <- b:
 	default:
+		s.queueDropped.Add(1)
 		s.dropped.Add(1)
 	}
 	return len(p), nil

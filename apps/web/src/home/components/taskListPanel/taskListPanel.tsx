@@ -101,9 +101,7 @@ export function TaskListPanel({
         </div>
       )}
       <div className={cx("pagination")}>
-        {cursor && (
-          <Button onClick={() => setCursor("")}>First page</Button>
-        )}
+        {cursor && <Button onClick={() => setCursor("")}>First page</Button>}
         {tasks.data?.nextCursor && (
           <Button onClick={() => setCursor(tasks.data!.nextCursor!)}>
             Next 100 tasks

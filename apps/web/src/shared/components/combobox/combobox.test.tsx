@@ -110,9 +110,7 @@ it("clears search and active option when disabled and reenabled", () => {
   expect(input).toHaveValue("Same");
   expect(input).not.toHaveAttribute("aria-activedescendant");
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-  view.rerender(
-    <Combobox value="one" options={options} onChange={change} />,
-  );
+  view.rerender(<Combobox value="one" options={options} onChange={change} />);
   expect(input).toBeEnabled();
   expect(input).toHaveAttribute("aria-expanded", "false");
   expect(input).toHaveValue("Same");

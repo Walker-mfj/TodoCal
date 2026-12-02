@@ -2,6 +2,7 @@
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 
 import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
+import { ToastNotice } from "../../../shared/components/toast/toast";
 
 import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
 
@@ -45,7 +46,9 @@ export function NotificationSettings({
   const [checking, setChecking] = useState(true);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState({ message: "", sequence: 0 });
+  const notifySuccess = (message: string) =>
+    setNotice((old) => ({ message, sequence: old.sequence + 1 }));
   const alive = useRef(false);
   const command = useCommand(
     execute,
@@ -103,7 +106,7 @@ export function NotificationSettings({
             "DELETE",
             {},
             () => {
-              setNotice("Device notifications revoked.");
+              notifySuccess("Device notifications revoked.");
               void reload();
             },
           )
@@ -128,7 +131,6 @@ export function NotificationSettings({
   async function enable() {
     setPreparing(true);
     setError("");
-    setNotice("");
     try {
       const subscription = await subscribeBrowserPush(state.publicKey || "");
       if (!alive.current) return;
@@ -137,7 +139,7 @@ export function NotificationSettings({
         "POST",
         subscription,
         () => {
-          setNotice("Device notifications enabled.");
+          notifySuccess("Device notifications enabled.");
           void reload();
         },
       );
@@ -236,10 +238,10 @@ export function NotificationSettings({
             {error || command.error}
           </p>
         )}
-        {notice && (
-          <p role="status" style={{ flex: 1, minWidth: 0 }}>
-            {notice}
-          </p>
+        {notice.message && (
+          <ToastNotice tone="success" resetKey={String(notice.sequence)}>
+            {notice.message}
+          </ToastNotice>
         )}
         <fieldset className={cx("", true)} disabled={disabled || pending}>
           <legend className={cx("sr-only")}>Reminder types</legend>

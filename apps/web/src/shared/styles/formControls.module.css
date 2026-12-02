@@ -138,12 +138,13 @@ select:where(.control) {
   appearance: none;
   padding-right: 36px;
 }
-/* Reserve both icon and all existing pending/idle labels in the same grid cell. */
+/* Reserve symmetric spinner space and all pending/idle labels to keep text centered. */
 button:where(.control)[data-pending-control] {
   position: relative;
   display: inline-grid;
   grid-template-areas: "label";
-  padding-inline-start: 36px;
+  padding-inline: 36px;
+  text-align: center;
 }
 button:where(.control)[data-pending-control] > [data-button-content],
 button:where(.control)[data-pending-control] > [data-button-reserve] {

@@ -146,7 +146,6 @@ function DailyChart({
                   key={d.date}
                   className={cx(
                     `chart-column ${type === "completion" ? progressLevel(completionRatio(d)) : "focus"}`,
-                    true,
                   )}
                   onClick={() => onDay(d.date)}
                   aria-label={`${dateLabel(d.date)}: ${value === null ? "No completion percentage" : type === "completion" ? `${d.percentage}% complete` : `${Math.floor(d.focusSeconds / 60)} focus minutes`}`}

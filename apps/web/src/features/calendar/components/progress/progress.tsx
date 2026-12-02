@@ -118,7 +118,6 @@ export function DayStrip({
             key={d.date}
             className={cx(
               `day-progress ${progressLevel(completionRatio(d))}`,
-              true,
             )}
             aria-pressed={selectedDate === d.date}
             onClick={() => onOpen(d.date)}

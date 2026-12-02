@@ -97,16 +97,12 @@ export function TaskListPanel({
           <ListTodo size={30} />
           <h3>A little space to begin.</h3>
           <p>No tasks match this view.</p>
-          <Button onClick={() => onCreate()}>
-            Add your first task
-          </Button>
+          <Button onClick={() => onCreate()}>Add your first task</Button>
         </div>
       )}
       <div className={cx("pagination")}>
         {cursor && (
-          <Button onClick={() => setCursor("")}>
-            First page
-          </Button>
+          <Button onClick={() => setCursor("")}>First page</Button>
         )}
         {tasks.data?.nextCursor && (
           <Button onClick={() => setCursor(tasks.data!.nextCursor!)}>

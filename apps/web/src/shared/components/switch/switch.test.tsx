@@ -4,7 +4,7 @@ import { createRef, useState } from "react";
 import { expect, it, vi } from "vitest";
 import { Switch } from "./switch";
 
-it("supports keyboard, pointer, controlled checked state and native refs", async () => {
+it("supports keyboard, pointer, checked state and refs", async () => {
   const user = userEvent.setup();
   const change = vi.fn();
   const submit = vi.fn((event) => event.preventDefault());
@@ -46,12 +46,7 @@ it("does not toggle while disabled", async () => {
   const user = userEvent.setup();
   const change = vi.fn();
   render(
-    <Switch
-      aria-label="Enabled"
-      checked
-      disabled
-      onCheckedChange={change}
-    />,
+    <Switch aria-label="Enabled" checked disabled onCheckedChange={change} />,
   );
   const control = screen.getByRole("switch");
   expect(control).toBeDisabled();

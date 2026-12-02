@@ -50,7 +50,7 @@ it("uses unique stable option IDs and selects by keyboard identity", () => {
   expect(reopened[1].id).toBe(same[1].id);
 });
 
-it("filters search text, restores selection and supports pointer choice", () => {
+it("filters, restores selection and supports pointer choice", () => {
   const change = vi.fn();
   render(
     <Combobox

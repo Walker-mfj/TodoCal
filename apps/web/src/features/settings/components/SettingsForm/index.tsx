@@ -436,17 +436,19 @@ function SettingsEditor({
                   <option value="dark">Dark</option>
                 </Select>
               </FormField>
-              <TimezonePicker
-                disabled={formDisabled}
-                value={draft.timezone}
-                onChange={(zone) => field("timezone", zone)}
-              />
-              <p className={cx("muted")}>
-                Timed tasks and deadlines keep the same actual moments; their
-                displayed dates and times change. Date-only tasks and saved
-                history keep their dates. Changing timezone can finalize days
-                that have ended.
-              </p>
+              <div className={cx("field-with-hint")}>
+                <TimezonePicker
+                  disabled={formDisabled}
+                  value={draft.timezone}
+                  onChange={(zone) => field("timezone", zone)}
+                />
+                <p className={cx("muted")}>
+                  Timed tasks and deadlines keep the same actual moments; their
+                  displayed dates and times change. Date-only tasks and saved
+                  history keep their dates. Changing timezone can finalize days
+                  that have ended.
+                </p>
+              </div>
             </section>
           </Collapsible>
           <Collapsible
@@ -550,26 +552,28 @@ function SettingsEditor({
                   </span>
                 </span>
               </FormLabel>
-              <Button
-                type="button"
-                disabled={!draft.sound}
-                onClick={() => {
-                  if (playing) {
-                    stopPreview.current?.();
-                    if (previewTimeout.current)
-                      clearTimeout(previewTimeout.current);
-                    setPlaying(false);
-                  } else void previewSound();
-                }}
-              >
-                {playing ? "Stop preview" : "Preview sound"}
-              </Button>
-              {previewError && (
-                <Alert tone="error" variant="plain" role="alert">
-                  {previewError}
-                </Alert>
-              )}
-              <p>Play a sound when the timer finishes.</p>
+              <div className={cx("field-with-hint")}>
+                <Button
+                  type="button"
+                  disabled={!draft.sound}
+                  onClick={() => {
+                    if (playing) {
+                      stopPreview.current?.();
+                      if (previewTimeout.current)
+                        clearTimeout(previewTimeout.current);
+                      setPlaying(false);
+                    } else void previewSound();
+                  }}
+                >
+                  {playing ? "Stop preview" : "Preview sound"}
+                </Button>
+                {previewError && (
+                  <Alert tone="error" variant="plain" role="alert">
+                    {previewError}
+                  </Alert>
+                )}
+                <p>Play a sound when the timer finishes.</p>
+              </div>
             </section>
           </Collapsible>
         </Fieldset>
@@ -648,8 +652,8 @@ function SettingsEditor({
         )}
         <div className={cx("save-row")}>
           <Button
-            color={saveDisabled && !command.busy ? "default" : "primary"}
-            variant={saveDisabled && !command.busy ? "filled" : "solid"}
+            color="primary"
+            variant="solid"
             disabled={saveDisabled}
             loading={Boolean(command.busy)}
           >

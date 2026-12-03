@@ -240,48 +240,52 @@ export function NotificationSettings({
               </FormField>
             ))}
           </div>
-          <FormField label="Reminder lead minutes">
-            <Input
-              type="number"
-              min={0}
-              max={1440}
-              required
-              value={draft.leadMinutes}
-              onChange={(e) =>
-                setDraft({ ...draft, leadMinutes: +e.target.value })
-              }
-            />
-          </FormField>
-          <p className={cx("muted")}>
-            Tasks get a reminder at their start and this many minutes
-            beforehand. Deadlines use the same lead time.
-          </p>
-          <div className={cx("form-row")}>
-            <FormField label="Quiet hours start">
+          <div className={cx("field-with-hint")}>
+            <FormField label="Reminder lead minutes">
               <Input
-                type="time"
-                value={draft.quietStart}
-                required={!!draft.quietEnd}
+                type="number"
+                min={0}
+                max={1440}
+                required
+                value={draft.leadMinutes}
                 onChange={(e) =>
-                  setDraft({ ...draft, quietStart: e.target.value })
+                  setDraft({ ...draft, leadMinutes: +e.target.value })
                 }
               />
             </FormField>
-            <FormField label="Quiet hours end">
-              <Input
-                type="time"
-                value={draft.quietEnd}
-                required={!!draft.quietStart}
-                onChange={(e) =>
-                  setDraft({ ...draft, quietEnd: e.target.value })
-                }
-              />
-            </FormField>
+            <p className={cx("muted")}>
+              Tasks get a reminder at their start and this many minutes
+              beforehand. Deadlines use the same lead time.
+            </p>
           </div>
-          <p className={cx("muted")}>
-            Quiet hours use your account timezone. Reminders during quiet hours
-            are skipped. Leave both fields empty to turn them off.
-          </p>
+          <div className={cx("field-with-hint")}>
+            <div className={cx("form-row")}>
+              <FormField label="Quiet hours start">
+                <Input
+                  type="time"
+                  value={draft.quietStart}
+                  required={!!draft.quietEnd}
+                  onChange={(e) =>
+                    setDraft({ ...draft, quietStart: e.target.value })
+                  }
+                />
+              </FormField>
+              <FormField label="Quiet hours end">
+                <Input
+                  type="time"
+                  value={draft.quietEnd}
+                  required={!!draft.quietStart}
+                  onChange={(e) =>
+                    setDraft({ ...draft, quietEnd: e.target.value })
+                  }
+                />
+              </FormField>
+            </div>
+            <p className={cx("muted")}>
+              Quiet hours use your account timezone. Reminders during quiet hours
+              are skipped. Leave both fields empty to turn them off.
+            </p>
+          </div>
         </Fieldset>
       </section>
       <section className={cx("section")} aria-labelledby="devices-heading">

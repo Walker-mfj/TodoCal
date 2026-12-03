@@ -1,7 +1,11 @@
 "use client";
 import { sessionStore } from "../utils/sessionStorage";
 import { useEffect, useEffectEvent, useState } from "react";
-export function useAccountDraft<T>(key: string, initial: T) {
+export function useAccountDraft<T>(
+  key: string,
+  initial: T,
+  restoreOnlyWithCommand?: string,
+) {
   const [draft, setDraft] = useState(initial),
     [loadedKey, setLoadedKey] = useState<string | null>(null);
   const ready = loadedKey === key;
@@ -9,13 +13,18 @@ export function useAccountDraft<T>(key: string, initial: T) {
   const initialForKey = useEffectEvent(() => initial);
   useEffect(() => {
     try {
-      const saved = sessionStore.getItem(key);
+      // Settings restores only an unresolved submission on remount. Other
+      // forms retain their existing draft recovery behavior.
+      const saved =
+        !restoreOnlyWithCommand || sessionStore.getItem(restoreOnlyWithCommand)
+          ? sessionStore.getItem(key)
+          : null;
       setDraft(saved ? JSON.parse(saved) : initialForKey());
     } catch {
       setDraft(initialForKey());
     }
     setLoadedKey(key);
-  }, [key]);
+  }, [key, restoreOnlyWithCommand]);
   useEffect(() => {
     if (ready) sessionStore.setItem(key, JSON.stringify(draft));
   }, [key, draft, ready]);

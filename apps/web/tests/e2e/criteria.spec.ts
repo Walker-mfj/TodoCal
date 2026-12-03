@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import { DateTime } from "luxon";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 
 test("criteria 4 and 7: overlapping calendar events selectable and Month creation remains untimed", async ({
   page,
@@ -132,11 +133,7 @@ test("criteria 35–36: every completion band and exact 100% checkmark across th
   }
   await expect(page.locator(".progress-hero .ring-check")).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Appearance").selectOption("dark");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Save changes", exact: true }),
-  ).toBeEnabled();
+  await setWorkspaceAppearance(page, "dark");
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(page.locator(".progress-hero.complete")).toContainText("100%");
   await expect(page.locator(".progress-hero .ring-check")).toBeVisible();

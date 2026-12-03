@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 const password = "A-strong-test-password-123";
 async function signIn(page: Page, email: string, register = false) {
   await page.goto("/");
@@ -66,9 +67,7 @@ test("real API: tasks, recurrence, groups, progress, theme and second-browser pe
   await page.getByRole("button", { name: "Create group", exact: true }).click();
   await expect(page.locator(".group-row")).toContainText("Personal");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Appearance").selectOption("dark");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+  await setWorkspaceAppearance(page, "dark");
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".fc-event")).toHaveCount(2);
   await page.screenshot({
@@ -110,9 +109,7 @@ test("real API: tasks, recurrence, groups, progress, theme and second-browser pe
   });
   await page.getByRole("button", { name: "Close day details" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Appearance").selectOption("light");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+  await setWorkspaceAppearance(page, "light");
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.screenshot({
     path: "test-results/clear-week-light.png",

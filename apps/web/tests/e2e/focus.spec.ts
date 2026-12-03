@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 async function signIn(
   page: Page,
   account: { email: string; password: string },
@@ -90,11 +91,7 @@ test("optional timer persists across reloads and devices; task completion is ind
     await expect(panel).toContainText("Break time does not count as focus.");
     await panel.getByRole("button", { name: "Close focus timer" }).click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByLabel("Appearance").selectOption("dark");
-    await page
-      .getByRole("button", { name: "Save changes", exact: true })
-      .click();
-    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    await setWorkspaceAppearance(page, "dark");
     await page.screenshot({
       animations: "disabled",
       path: test.info().outputPath("focus-dark.png"),

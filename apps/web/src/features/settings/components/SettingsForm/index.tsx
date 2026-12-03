@@ -1,6 +1,8 @@
 "use client";
+import { Bell, ChevronDown, Settings2, Timer } from "lucide-react";
 import { Alert } from "../../../../shared/components/Alert";
-import { FormField } from "../../../../shared/components/FormField";
+import { Collapsible } from "../../../../shared/components/Collapsible";
+import { FormField, FormLabel } from "../../../../shared/components/FormField";
 import { Fieldset } from "../../../../shared/components/Fieldset";
 import { Input } from "../../../../shared/components/Input";
 import { Checkbox } from "../../../../shared/components/Checkbox";
@@ -15,7 +17,13 @@ import {
   Skeleton,
   SkeletonStack,
 } from "../../../../shared/components/Skeleton";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { playTimerSound, timerSounds } from "../../../focus";
 import { ContentCard } from "../../../../shared/components/ContentCard";
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -34,6 +42,64 @@ import { useAccountDraft } from "../../../../shared/hooks/useAccountDraft";
 import type { Settings } from "../../../../shared/api/domainTypes";
 import type { Execute } from "../../../../shared/api/apiClient";
 import { useCommand } from "../../../../shared/hooks/useCommand";
+function SettingsGroupSummary({
+  title,
+  description,
+  icon: Icon,
+}: {
+  title: string;
+  description: string;
+  icon: typeof Settings2;
+}) {
+  return (
+    <>
+      <Icon className={cx("group-icon")} size={20} aria-hidden="true" />
+      <span className={cx("group-copy")}>
+        <span className={cx("group-title")}>{title}</span>
+        <span className={cx("group-description")}>{description}</span>
+      </span>
+      <ChevronDown
+        className={cx("group-chevron")}
+        size={18}
+        aria-hidden="true"
+      />
+    </>
+  );
+}
+
+type WorkspaceDraft = {
+  settings: Settings;
+  notifications: NotificationPreferences;
+};
+
+function sameSettings(a: Settings, b: Settings) {
+  return (
+    a.appearance === b.appearance &&
+    a.timezone === b.timezone &&
+    a.focusMinutes === b.focusMinutes &&
+    a.shortBreakMinutes === b.shortBreakMinutes &&
+    a.longBreakMinutes === b.longBreakMinutes &&
+    a.sound === b.sound &&
+    (a.timerSound ?? "classic") === (b.timerSound ?? "classic") &&
+    (a.soundVolume ?? 75) === (b.soundVolume ?? 75)
+  );
+}
+
+function sameNotifications(
+  a: NotificationPreferences,
+  b: NotificationPreferences,
+) {
+  return (
+    a.taskStart === b.taskStart &&
+    a.deadline === b.deadline &&
+    a.focusComplete === b.focusComplete &&
+    a.breakComplete === b.breakComplete &&
+    a.leadMinutes === b.leadMinutes &&
+    a.quietStart === b.quietStart &&
+    a.quietEnd === b.quietEnd
+  );
+}
+
 type Props = {
   owner: string;
   settings: Settings;
@@ -131,22 +197,44 @@ function SettingsEditor({
   reload: () => Promise<NotificationState | null>;
   loadError: string;
 }) {
+  const commandKey = `focus:command:${owner}:workspace-settings`;
+  const [baseline, setBaseline] = useState<WorkspaceDraft>({
+    settings,
+    notifications: state.preferences,
+  });
   const {
     draft: combined,
     setDraft: setCombined,
     ready,
-  } = useAccountDraft(`focus:form:${owner}:workspace-settings`, {
-    settings,
-    notifications: state.preferences,
-  });
+  } = useAccountDraft(
+    `focus:form:${owner}:workspace-settings`,
+    { settings, notifications: state.preferences },
+    commandKey,
+  );
+  const isDirty =
+    !sameSettings(combined.settings, baseline.settings) ||
+    !sameNotifications(combined.notifications, baseline.notifications);
   const draft = combined.settings;
+  // Rebase each group as soon as its values match the current baseline.
+  // Do this in the edit update, not a later effect: the next edit must
+  // inherit the new revision even when the server has not refetched again.
   const setDraft = (value: Settings | ((old: Settings) => Settings)) =>
+    setCombined((old) => {
+      const next = typeof value === "function" ? value(old.settings) : value;
+      return {
+        ...old,
+        settings: sameSettings(next, baseline.settings)
+          ? baseline.settings
+          : next,
+      };
+    });
+  const setNotifications = (notifications: NotificationPreferences) =>
     setCombined((old) => ({
       ...old,
-      settings: typeof value === "function" ? value(old.settings) : value,
+      notifications: sameNotifications(notifications, baseline.notifications)
+        ? baseline.notifications
+        : notifications,
     }));
-  const setNotifications = (notifications: NotificationPreferences) =>
-    setCombined((old) => ({ ...old, notifications }));
   const [devicePending, setDevicePending] = useState(false);
   const notifySuccess = useSuccessToast();
   const actions = usePendingAction();
@@ -196,10 +284,57 @@ function SettingsEditor({
       );
     }
   };
-  const command = useCommand<typeof combined>(
-    execute,
-    `focus:command:${owner}:workspace-settings`,
-  );
+  const command = useCommand<WorkspaceDraft>(execute, commandKey);
+  // Ignore stale refetches after a successful save. Refresh clean fields
+  // without overwriting a local edit or advancing its expected revision.
+  useEffect(() => {
+    if (
+      !ready ||
+      recovering ||
+      command.busy ||
+      command.uncertain ||
+      command.conflict
+    )
+      return;
+    const latest = {
+      settings:
+        settings.revision > baseline.settings.revision
+          ? settings
+          : baseline.settings,
+      notifications:
+        state.preferences.revision > baseline.notifications.revision
+          ? state.preferences
+          : baseline.notifications,
+    };
+    if (
+      latest.settings === baseline.settings &&
+      latest.notifications === baseline.notifications
+    )
+      return;
+    setCombined((old) => ({
+      settings:
+        sameSettings(old.settings, baseline.settings) ||
+        sameSettings(old.settings, latest.settings)
+          ? latest.settings
+          : old.settings,
+      notifications:
+        sameNotifications(old.notifications, baseline.notifications) ||
+        sameNotifications(old.notifications, latest.notifications)
+          ? latest.notifications
+          : old.notifications,
+    }));
+    setBaseline(latest);
+  }, [
+    baseline,
+    settings,
+    state.preferences,
+    ready,
+    recovering,
+    command.busy,
+    command.uncertain,
+    command.conflict,
+    setCombined,
+  ]);
   async function recoverDraft(keep: boolean) {
     setRecovering(true);
     setRecoveryError("");
@@ -212,6 +347,10 @@ function SettingsEditor({
         throw new Error(
           "Could not load the latest notification preferences. Try again.",
         );
+      setBaseline({
+        settings: latestSettings,
+        notifications: latestNotifications.preferences,
+      });
       setCombined((old) =>
         keep
           ? {
@@ -242,16 +381,24 @@ function SettingsEditor({
     recovering ||
     command.busy ||
     command.uncertain;
+  const saveDisabled =
+    !ready ||
+    disabled ||
+    devicePending ||
+    recovering ||
+    command.busy ||
+    command.conflict ||
+    (!isDirty && !command.uncertain);
   return (
     <ContentCard>
-      <p className={cx("eyebrow")}>MAKE IT YOURS</p>
       <h2>Settings</h2>
-      <p className={cx("muted")}>
-        Your workspace, focus routine, and reminders in one place.
+      <p className={cx("settings-description")}>
+        Manage your workspace, focus routine, and notifications.
       </p>
       <ValidatedForm
         onSubmit={(e) => {
           e.preventDefault();
+          if (saveDisabled) return;
           const { revision, ...body } = draft;
           const { revision: notificationRevision, ...notifications } =
             combined.notifications;
@@ -270,6 +417,7 @@ function SettingsEditor({
               },
             },
             (saved) => {
+              setBaseline(saved);
               setCombined(saved);
               notifySuccess("Changes saved.");
               void refresh();
@@ -279,145 +427,197 @@ function SettingsEditor({
         }}
       >
         <Fieldset disabled={formDisabled}>
-          <section className={cx("section")}>
-            <h3>Workspace</h3>
-            <FormField label="Appearance">
-              <Select
-                value={draft.appearance}
-                onChange={(e) => field("appearance", e.target.value)}
-              >
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </Select>
-            </FormField>
-            <TimezonePicker
-              disabled={formDisabled}
-              value={draft.timezone}
-              onChange={(zone) => field("timezone", zone)}
-            />
-            <p className={cx("muted")}>
-              Timed tasks and deadlines keep the same actual moments; their
-              displayed dates and times change. Date-only tasks and saved
-              history keep their dates. Changing timezone can finalize days that
-              have ended.
-            </p>
-          </section>
-          <section className={cx("section")}>
-            <h3>Focus & breaks</h3>
-            <div className={cx("form-row")}>
-              <FormField label="Focus minutes">
-                <Input
-                  type="number"
-                  required
-                  min={1}
-                  max={180}
-                  value={draft.focusMinutes}
-                  onChange={(e) => field("focusMinutes", +e.target.value)}
-                />
-              </FormField>
-              <FormField label="Short break minutes">
-                <Input
-                  type="number"
-                  required
-                  min={1}
-                  max={60}
-                  value={draft.shortBreakMinutes}
-                  onChange={(e) => field("shortBreakMinutes", +e.target.value)}
-                />
-              </FormField>
-              <FormField label="Long break minutes">
-                <Input
-                  type="number"
-                  required
-                  min={1}
-                  max={60}
-                  value={draft.longBreakMinutes}
-                  onChange={(e) => field("longBreakMinutes", +e.target.value)}
-                />
-              </FormField>
-            </div>
-          </section>
-          <section className={cx("section")}>
-            <h3>Sound</h3>
-            <FormField
-              label="Timer sound"
-              layout="checkbox"
-              className={cx("check-label")}
-            >
-              <Checkbox
-                checked={draft.sound}
-                onChange={(e) => field("sound", e.target.checked)}
+          <Collapsible
+            className={cx("group")}
+            summaryClassName={cx("group-summary")}
+            summary={
+              <SettingsGroupSummary
+                title="General"
+                description="Appearance and timezone"
+                icon={Settings2}
               />
-            </FormField>
-            <FormField label="Completion sound">
-              <Select
-                value={draft.timerSound ?? "classic"}
-                disabled={!draft.sound}
-                onChange={(e) => field("timerSound", e.target.value)}
-              >
-                {timerSounds.map((sound) => (
-                  <option key={sound.value} value={sound.value}>
-                    {sound.label}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField
-              label="Sound volume"
-              after={<span aria-hidden="true">{draft.soundVolume ?? 75}%</span>}
-            >
-              <Input
-                type="range"
-                aria-label="Sound volume"
-                min={0}
-                max={100}
-                step={1}
-                value={draft.soundVolume ?? 75}
-                disabled={!draft.sound}
-                onChange={(e) => field("soundVolume", +e.target.value)}
+            }
+            defaultOpen
+          >
+            <section className={cx("section")}>
+              <FormField label="Appearance">
+                <Select
+                  value={draft.appearance}
+                  onChange={(e) => field("appearance", e.target.value)}
+                >
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </Select>
+              </FormField>
+              <div className={cx("field-with-hint")}>
+                <TimezonePicker
+                  disabled={formDisabled}
+                  value={draft.timezone}
+                  onChange={(zone) => field("timezone", zone)}
+                />
+                <p className={cx("muted")}>
+                  Timed tasks and deadlines keep the same actual moments; their
+                  displayed dates and times change. Date-only tasks and saved
+                  history keep their dates. Changing timezone can finalize days
+                  that have ended.
+                </p>
+              </div>
+            </section>
+          </Collapsible>
+          <Collapsible
+            className={cx("group")}
+            summaryClassName={cx("group-summary")}
+            summary={
+              <SettingsGroupSummary
+                title="Focus & sound"
+                description="Timer duration, breaks and completion sound"
+                icon={Timer}
               />
-            </FormField>
-            <Button
-              type="button"
-              disabled={!draft.sound}
-              onClick={() => {
-                if (playing) {
-                  stopPreview.current?.();
-                  if (previewTimeout.current)
-                    clearTimeout(previewTimeout.current);
-                  setPlaying(false);
-                } else void previewSound();
-              }}
-            >
-              {playing ? "Stop preview" : "Preview sound"}
-            </Button>
-            {previewError && (
-              <Alert tone="error" variant="plain" role="alert">
-                {previewError}
-              </Alert>
-            )}
-            <p>
-              Play a completion sound while the app is open, independently of
-              notification settings.
-            </p>
-          </section>
+            }
+          >
+            <section className={cx("section")}>
+              <h3>Focus & breaks</h3>
+              <div className={cx("form-row")}>
+                <FormField label="Focus minutes">
+                  <Input
+                    type="number"
+                    required
+                    min={1}
+                    max={180}
+                    value={draft.focusMinutes}
+                    onChange={(e) => field("focusMinutes", +e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Short break minutes">
+                  <Input
+                    type="number"
+                    required
+                    min={1}
+                    max={60}
+                    value={draft.shortBreakMinutes}
+                    onChange={(e) =>
+                      field("shortBreakMinutes", +e.target.value)
+                    }
+                  />
+                </FormField>
+                <FormField label="Long break minutes">
+                  <Input
+                    type="number"
+                    required
+                    min={1}
+                    max={60}
+                    value={draft.longBreakMinutes}
+                    onChange={(e) => field("longBreakMinutes", +e.target.value)}
+                  />
+                </FormField>
+              </div>
+            </section>
+            <section className={cx("section")}>
+              <h3>Sound</h3>
+              <FormField
+                label="Timer sound"
+                layout="checkbox"
+                className={cx("check-label")}
+              >
+                <Checkbox
+                  checked={draft.sound}
+                  onChange={(e) => field("sound", e.target.checked)}
+                />
+              </FormField>
+              <FormField label="Completion sound">
+                <Select
+                  value={draft.timerSound ?? "classic"}
+                  disabled={!draft.sound}
+                  onChange={(e) => field("timerSound", e.target.value)}
+                >
+                  {timerSounds.map((sound) => (
+                    <option key={sound.value} value={sound.value}>
+                      {sound.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormLabel>
+                <span>Sound volume</span>
+                <span
+                  className={cx("volume-slider")}
+                  style={
+                    {
+                      "--volume-position": (draft.soundVolume ?? 75) / 100,
+                    } as CSSProperties
+                  }
+                >
+                  <span className={cx("volume-track")}>
+                    <span className={cx("volume-value")} aria-hidden="true">
+                      {draft.soundVolume ?? 75}%
+                    </span>
+                    <Input
+                      type="range"
+                      aria-label="Sound volume"
+                      aria-valuetext={`${draft.soundVolume ?? 75}%`}
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={draft.soundVolume ?? 75}
+                      disabled={!draft.sound}
+                      onChange={(e) => field("soundVolume", +e.target.value)}
+                    />
+                  </span>
+                </span>
+              </FormLabel>
+              <div className={cx("field-with-hint")}>
+                <Button
+                  type="button"
+                  disabled={!draft.sound}
+                  onClick={() => {
+                    if (playing) {
+                      stopPreview.current?.();
+                      if (previewTimeout.current)
+                        clearTimeout(previewTimeout.current);
+                      setPlaying(false);
+                    } else void previewSound();
+                  }}
+                >
+                  {playing ? "Stop preview" : "Preview sound"}
+                </Button>
+                {previewError && (
+                  <Alert tone="error" variant="plain" role="alert">
+                    {previewError}
+                  </Alert>
+                )}
+                <p>Play a sound when the timer finishes.</p>
+              </div>
+            </section>
+          </Collapsible>
         </Fieldset>
-        <NotificationSettings
-          owner={owner}
-          state={state}
-          draft={combined.notifications}
-          setDraft={setNotifications}
-          execute={execute}
-          reload={reload}
-          disabled={
-            !ready ||
-            disabled ||
-            recovering ||
-            command.busy ||
-            command.uncertain
+        <Collapsible
+          className={cx("group")}
+          summaryClassName={cx("group-summary")}
+          summary={
+            <SettingsGroupSummary
+              title="Notifications"
+              description="Reminders, quiet hours and devices"
+              icon={Bell}
+            />
           }
-          onPendingChange={setDevicePending}
-        />
+        >
+          <NotificationSettings
+            owner={owner}
+            state={state}
+            draft={combined.notifications}
+            setDraft={setNotifications}
+            execute={execute}
+            reload={reload}
+            disabled={
+              !ready ||
+              disabled ||
+              recovering ||
+              command.busy ||
+              command.uncertain
+            }
+            onPendingChange={setDevicePending}
+          />
+        </Collapsible>
         {loadError && (
           <Alert tone="error" variant="plain" role="alert">
             {loadError}
@@ -463,22 +663,16 @@ function SettingsEditor({
             </div>
           </Alert>
         )}
-        <Button
-          color="primary"
-          variant="solid"
-          disabled={
-            !ready ||
-            disabled ||
-            devicePending ||
-            recovering ||
-            command.busy ||
-            command.conflict ||
-            !ready
-          }
-          loading={Boolean(command.busy)}
-        >
-          {command.uncertain ? "Retry save" : "Save changes"}
-        </Button>
+        <div className={cx("save-row")}>
+          <Button
+            color="primary"
+            variant="solid"
+            disabled={saveDisabled}
+            loading={Boolean(command.busy)}
+          >
+            {command.uncertain ? "Retry save" : "Save changes"}
+          </Button>
+        </div>
       </ValidatedForm>
     </ContentCard>
   );

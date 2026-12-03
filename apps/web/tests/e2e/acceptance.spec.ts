@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 
 // Move with real Tab keys: focus() would conceal an unreachable control.
 async function tabTo(page: Page, target: Locator) {
@@ -110,15 +111,7 @@ test("acceptance: keyboard-only task workflow, custom errors, long names and emp
       page.getByRole("button", { name: "Settings", exact: true }),
     );
     // Theme/layout coverage is separate from the keyboard-only create/complete journey.
-    await page.getByLabel("Appearance").selectOption(theme);
-    await activate(
-      page,
-      page.getByRole("button", { name: "Save changes", exact: true }),
-    );
-    await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
-    await expect(
-      page.getByRole("button", { name: "Save changes", exact: true }),
-    ).toBeEnabled();
+    await setWorkspaceAppearance(page, theme, (save) => activate(page, save));
     await activate(
       page,
       page.getByRole("button", { name: "Tasks", exact: true }),

@@ -1,5 +1,4 @@
 "use client";
-import { Collapsible } from "../../../../shared/components/Collapsible";
 import { Alert } from "../../../../shared/components/Alert";
 import { FormField } from "../../../../shared/components/FormField";
 import { Fieldset } from "../../../../shared/components/Fieldset";
@@ -152,11 +151,8 @@ export function NotificationSettings({
         className={cx("section")}
         aria-labelledby="notifications-heading"
       >
-        <h3 id="notifications-heading">Notifications</h3>
-        <p className={cx("muted")}>
-          Choose your reminders. Enable each device separately to receive them
-          when TodoCal is closed.
-        </p>
+        <h3 id="notifications-heading">Reminders</h3>
+        <p className={cx("muted")}>Choose which reminders to receive.</p>
         <div className={cx("device-status")}>
           {checking ? (
             <p style={{ flex: 1, minWidth: 0 }}>
@@ -198,14 +194,12 @@ export function NotificationSettings({
             )}
         </div>
         {!state.publicKey && (
-          <p className={cx("muted")}>
-            Background notifications are not configured yet.
-          </p>
+          <p className={cx("muted")}>Notifications are not available yet.</p>
         )}
         {!!state.publicKey && !supportsBrowserPush() && (
           <p>
-            This browser does not support background notifications. On iOS,
-            install TodoCal on your Home Screen first.
+            Notifications are not supported in this browser. On iOS, install
+            TodoCal on your Home Screen first.
           </p>
         )}
         {typeof Notification !== "undefined" &&
@@ -246,59 +240,53 @@ export function NotificationSettings({
               </FormField>
             ))}
           </div>
-          <FormField label="Reminder lead minutes">
-            <Input
-              type="number"
-              min={0}
-              max={1440}
-              required
-              value={draft.leadMinutes}
-              onChange={(e) =>
-                setDraft({ ...draft, leadMinutes: +e.target.value })
-              }
-            />
-          </FormField>
-          <p className={cx("muted")}>
-            Tasks get a reminder at their start and this many minutes
-            beforehand. Deadlines use the same lead time.
-          </p>
-          <div className={cx("form-row")}>
-            <FormField label="Quiet hours start">
+          <div className={cx("field-with-hint")}>
+            <FormField label="Reminder lead minutes">
               <Input
-                type="time"
-                value={draft.quietStart}
-                required={!!draft.quietEnd}
+                type="number"
+                min={0}
+                max={1440}
+                required
+                value={draft.leadMinutes}
                 onChange={(e) =>
-                  setDraft({ ...draft, quietStart: e.target.value })
+                  setDraft({ ...draft, leadMinutes: +e.target.value })
                 }
               />
             </FormField>
-            <FormField label="Quiet hours end">
-              <Input
-                type="time"
-                value={draft.quietEnd}
-                required={!!draft.quietStart}
-                onChange={(e) =>
-                  setDraft({ ...draft, quietEnd: e.target.value })
-                }
-              />
-            </FormField>
+            <p className={cx("muted")}>
+              Tasks get a reminder at their start and this many minutes
+              beforehand. Deadlines use the same lead time.
+            </p>
           </div>
-          <p className={cx("muted")}>
-            Quiet hours use your account timezone. Reminders during quiet hours
-            are skipped. Leave both fields empty to turn them off.
-          </p>
+          <div className={cx("field-with-hint")}>
+            <div className={cx("form-row")}>
+              <FormField label="Quiet hours start">
+                <Input
+                  type="time"
+                  value={draft.quietStart}
+                  required={!!draft.quietEnd}
+                  onChange={(e) =>
+                    setDraft({ ...draft, quietStart: e.target.value })
+                  }
+                />
+              </FormField>
+              <FormField label="Quiet hours end">
+                <Input
+                  type="time"
+                  value={draft.quietEnd}
+                  required={!!draft.quietStart}
+                  onChange={(e) =>
+                    setDraft({ ...draft, quietEnd: e.target.value })
+                  }
+                />
+              </FormField>
+            </div>
+            <p className={cx("muted")}>
+              Quiet hours use your account timezone. Reminders during quiet
+              hours are skipped. Leave both fields empty to turn them off.
+            </p>
+          </div>
         </Fieldset>
-        <Collapsible className={cx("details")} summary="About delivery">
-          <p>
-            Delivery can be delayed by your browser or network. Reminders never
-            start a timer. When TodoCal is open, the timer can also show a
-            browser notification if permission is granted, independently of
-            these reminder preferences. Both may appear. Block site
-            notifications in your browser to stop both. Timer sound is
-            controlled separately above.
-          </p>
-        </Collapsible>
       </section>
       <section className={cx("section")} aria-labelledby="devices-heading">
         <h3 id="devices-heading">Devices</h3>

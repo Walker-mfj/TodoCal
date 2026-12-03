@@ -13,7 +13,7 @@ Centralize account-level preferences and their effects on planning, recurrence, 
 - Appearance changes should persist across reloads/devices without resetting drafts, navigation, running sessions, or task data.
 - A time-zone change calls `BeforeZoneChange` to seal dates crossed by a forward time-zone jump. Existing finalized plans retain their saved timezone; future local-date calculation uses the new zone. Future invalid-wall-time recurrence exceptions may be reevaluated.
 - A changed default Focus duration should affect **new** sessions, not mutate elapsed time, targets, or past sessions already persisted.
-- The Notifications panel controls **Web Push** only. Its explanation distinguishes open-tab completion notifications (controlled by browser permission), warns that both paths can notify for the same completion, and explains how to block site notifications in browser settings. **Timer sound** remains independent. The Focus panel repeats this distinction; this clarification does not change delivery behavior.
+- Notification preferences and timer sound remain independent. Settings shows short, actionable explanations and device permission status.
 - Notification permissions are **device/browser local**. A separate `notification_preferences` record stores account event toggles, lead time and quiet hours; Settings also lists and revokes device subscriptions whose delivery lifetime is independent of access-token expiry.
 
 ## Product rules and edge cases
@@ -41,6 +41,6 @@ Related: [auth](01-accounts-auth.md), [recurrence](06-recurrence.md), [finalizat
 
 ## Unified workspace settings
 
-`PATCH /settings/workspace` accepts `{settings, notifications}` with each group's `expectedRevision`. The account transaction commits both or neither; the usual idempotency key prevents duplicate saves. One Save changes action covers Workspace, Focus timer and Notifications. Enable/Revoke remain immediate device actions. Drafts survive authentication renewal and explicit conflict recovery.
+`PATCH /settings/workspace` accepts `{settings, notifications}` with each group's `expectedRevision`. The account transaction commits both or neither; the usual idempotency key prevents duplicate saves. One Save changes action covers General, Focus & sound, and Notifications. It is enabled only for changed values or an unresolved save retry. Opening or closing sections preserves edits; leaving Settings discards ordinary unsaved edits. Enable/Revoke remain immediate device actions. In-flight and uncertain commands retain their exact payload and retry key; explicit conflict recovery preserves the current draft.
 
-Synthesized completion sounds last 4.8 seconds, with a modestly increased default amplitude, volume adjustment and Preview/Stop controls. Volume affects in-app timer audio only; OS Web Push sound remains browser/system controlled.
+Synthesized completion sounds last 4.8 seconds, with a modestly increased default amplitude, volume adjustment with the value aligned above the slider thumb, and Preview/Stop controls. Volume affects in-app timer audio only; OS Web Push sound remains browser/system controlled.

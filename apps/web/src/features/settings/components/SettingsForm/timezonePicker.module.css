@@ -1,12 +1,16 @@
 .picker {
   position: relative;
+  display: grid;
+  gap: 6px;
   min-width: 0;
 }
+.picker > label {
+  margin-bottom: 0;
+}
 .device {
-  margin-top: 8px;
+  justify-self: start;
+  margin-top: 2px;
 }
 .hint {
-  display: block;
-  margin-top: 6px;
   color: var(--color-muted);
 }

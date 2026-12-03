@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { selectCalendarSlot } from "./calendarHelpers";
 import AxeBuilder from "@axe-core/playwright";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 async function setup(page: Page) {
   const nativeDialogs: string[] = [];
   page.on("dialog", async (dialog) => {
@@ -88,14 +89,7 @@ test("shared delete confirmation supports cancel, light/dark and accessible labe
   const native = await setup(page);
   for (const theme of ["light", "dark"]) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByLabel("Appearance").selectOption(theme);
-    await page
-      .getByRole("button", { name: "Save changes", exact: true })
-      .click();
-    await expect(
-      page.getByRole("button", { name: "Save changes", exact: true }),
-    ).toBeEnabled();
-    await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+    await setWorkspaceAppearance(page, theme);
     await page.getByRole("button", { name: "Groups", exact: true }).click();
     await page.getByLabel("Group name").fill(`Group ${theme}`);
     await page.getByRole("button", { name: "Create group" }).click();

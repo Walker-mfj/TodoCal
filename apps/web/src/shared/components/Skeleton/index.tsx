@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import styles from "./skeleton.module.css";
+import styles from "./index.module.css";
 export function Skeleton({
   width = "100%",
   height = 16,

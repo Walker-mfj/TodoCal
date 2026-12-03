@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { SidebarPanel } from "./sidebarPanel";
-import { AppDialogProvider, useConfirm } from "../appDialog/appDialog";
+import { SidebarPanel } from "./index";
+import { AppDialogProvider, useConfirm } from "../AppDialog";
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {

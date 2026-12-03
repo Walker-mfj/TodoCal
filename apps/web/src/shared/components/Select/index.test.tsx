@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
-import { Select } from "./select";
+import { Select } from "./index";
 
 it("owns the chevron wrapper and preserves native select semantics", () => {
   const ref = createRef<HTMLSelectElement>();

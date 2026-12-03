@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Skeleton } from "./skeleton";
+import { Skeleton } from "./index";
 describe("Skeleton", () => {
   it("reserves dimensions without exposing fake content or controls", () => {
     const { container } = render(

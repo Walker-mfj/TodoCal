@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef } from "react";
-import { Button } from "../button/button";
-import styles from "./switch.module.css";
+import { Button } from "../Button";
+import styles from "./index.module.css";
 
 type Props = Omit<
   ComponentPropsWithRef<"button">,

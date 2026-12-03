@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { expect, it, vi } from "vitest";
-import { Switch } from "./switch";
+import { Switch } from "./index";
 
 it("supports keyboard, pointer, checked state and refs", async () => {
   const user = userEvent.setup();

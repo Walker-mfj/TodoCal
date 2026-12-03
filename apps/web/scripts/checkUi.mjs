@@ -27,7 +27,7 @@ export function checkSource(file, source) {
     report("UI004", 0);
   if (file.endsWith(".css")) {
     if (
-      !/shared\/components\/(?:loadingIndicator|skeleton)\//.test(file) &&
+      !/shared\/components\/(?:LoadingIndicator|Skeleton)\//.test(file) &&
       /@keyframes\s+[\w-]*(?:spin|rotate|shimmer|skeleton)/i.test(source)
     )
       report("UI003", 0);

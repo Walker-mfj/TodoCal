@@ -65,7 +65,7 @@ test("requires shared Button in production JSX", (t) => {
   }
   put("tsconfig.json", JSON.stringify({ compilerOptions: {} }));
   put(
-    "src/shared/components/button/button.tsx",
+    "src/shared/components/Button/index.tsx",
     "export const Button = () => <button />;",
   );
   put("src/app/view.test.tsx", "export const Fixture = () => <button />;");
@@ -91,14 +91,14 @@ test("requires shared native form controls in production JSX", (t) => {
   }
   put("tsconfig.json", JSON.stringify({ compilerOptions: {} }));
   for (const [folder, tag] of [
-    ["input", "input"],
-    ["checkbox", "input"],
-    ["select", "select"],
-    ["textArea", "textarea"],
-    ["fieldset", "fieldset"],
+    ["Input", "input"],
+    ["Checkbox", "input"],
+    ["Select", "select"],
+    ["TextArea", "textarea"],
+    ["Fieldset", "fieldset"],
   ]) {
     put(
-      `src/shared/components/${folder}/${folder}.tsx`,
+      `src/shared/components/${folder}/index.tsx`,
       `export const Control = () => <${tag} />;`,
     );
   }
@@ -121,12 +121,12 @@ test("requires shared Collapsible for native disclosure JSX", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "todocal-disclosure-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, "src/app"), { recursive: true });
-  fs.mkdirSync(path.join(dir, "src/shared/components/collapsible"), {
+  fs.mkdirSync(path.join(dir, "src/shared/components/Collapsible"), {
     recursive: true,
   });
   fs.writeFileSync(path.join(dir, "tsconfig.json"), "{}");
   fs.writeFileSync(
-    path.join(dir, "src/shared/components/collapsible/collapsible.tsx"),
+    path.join(dir, "src/shared/components/Collapsible/index.tsx"),
     "const view = <details><summary>More</summary></details>;",
   );
   const view = path.join(dir, "src/app/view.tsx");
@@ -151,11 +151,11 @@ test("requires shared interactive primitives for literal roles", (t) => {
   }
   put("tsconfig.json", "{}");
   put(
-    "src/shared/components/combobox/combobox.tsx",
+    "src/shared/components/Combobox/index.tsx",
     'const view = <Input role="combobox" />;',
   );
   put(
-    "src/shared/components/switch/switch.tsx",
+    "src/shared/components/Switch/index.tsx",
     'const view = <Button role="switch" />;',
   );
   put("src/app/view.test.tsx", 'const view = <Button role="switch" />;');
@@ -172,19 +172,19 @@ test("requires shared interactive primitives for literal roles", (t) => {
 
   put("src/app/view.tsx", "const view = <><Combobox /><Switch /></>;");
   put(
-    "src/shared/components/button/button.tsx",
+    "src/shared/components/Button/index.tsx",
     'const view = <button role="switch" />;',
   );
   put(
-    "src/shared/components/input/input.tsx",
+    "src/shared/components/Input/index.tsx",
     'const view = <input role={"combobox"} />;',
   );
   assert.deepEqual(checkArchitecture(dir).sort(), [
-    "shared/components/button/button.tsx:1 must use shared Switch",
-    "shared/components/input/input.tsx:1 must use shared Combobox",
+    "shared/components/Button/index.tsx:1 must use shared Switch",
+    "shared/components/Input/index.tsx:1 must use shared Combobox",
   ]);
-  put("src/shared/components/button/button.tsx", "const view = <button />;");
-  put("src/shared/components/input/input.tsx", "const view = <input />;");
+  put("src/shared/components/Button/index.tsx", "const view = <button />;");
+  put("src/shared/components/Input/index.tsx", "const view = <input />;");
   assert.deepEqual(checkArchitecture(dir), []);
 
   put("src/app/view.tsx", 'const view = <button role="switch" />;');

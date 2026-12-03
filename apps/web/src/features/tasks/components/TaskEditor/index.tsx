@@ -1,0 +1,314 @@
+"use client";
+import { Alert } from "../../../../shared/components/Alert";
+import { Fieldset } from "../../../../shared/components/Fieldset";
+import { Button } from "../../../../shared/components/Button";
+
+import { bindStyles } from "../../../../shared/utils/classNames";
+import styles from "./index.module.css";
+const cx = bindStyles(styles);
+
+import { SidebarPanel } from "../../../../shared/components/SidebarPanel";
+import { useConfirm } from "../../../../shared/components/AppDialog";
+import { sessionStore } from "../../../../shared/utils/sessionStorage";
+import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
+import { useEffect, useRef, useState } from "react";
+import { Repeat2 } from "lucide-react";
+import { apiFetch, errorMessage } from "../../../../shared/api/apiClient";
+import {
+  FieldError,
+  sameDraftSchedule,
+  taskPayload,
+} from "../../utils/taskPayload";
+import { type Draft } from "../../types/taskTypes";
+import {
+  type Task,
+  type Group,
+  type RecurrenceRule,
+} from "../../../../shared/api/domainTypes";
+import type { Execute } from "../../../../shared/api/apiClient";
+import { useTaskDraft } from "../../hooks/useTaskDraft";
+import { useTaskSave } from "../../hooks/useTaskSave";
+import {
+  TaskContentFields,
+  TaskScheduleFields,
+  TaskRecurrenceFields,
+  TaskFocusFields,
+} from "./taskEditorFields";
+import { RecurrenceScopeDialog } from "./recurrenceScopeDialog";
+export function TaskEditor({
+  owner,
+  zone,
+  groups,
+  task,
+  seed,
+  disabled,
+  execute,
+  onSaved,
+  onClose,
+  onStateChange,
+  onDraftChange,
+  defaultFocusMinutes = 25,
+}: {
+  defaultFocusMinutes?: number;
+  owner: string;
+  zone: string;
+  groups: Group[];
+  task?: Task;
+  seed?: Partial<Draft>;
+  disabled: boolean;
+  execute: Execute;
+  onSaved: (created?: Draft) => void;
+  onClose: () => void;
+  onDraftChange?: (draft: Draft) => void;
+  onStateChange?: (state: { dirty: boolean; blocked: boolean }) => void;
+}) {
+  const confirm = useConfirm();
+  const [scopePrompt, setScopePrompt] = useState(false);
+  const [seriesError, setSeriesError] = useState("");
+  const [seriesRule, setSeriesRule] = useState<RecurrenceRule | null>(null);
+  const lastSeed = useRef(seed);
+  const {
+    draft,
+    setDraft,
+    baseline,
+    setBaseline,
+    planFocus,
+    setPlanFocus,
+    ready,
+    baseRevision,
+    pending,
+    setPending,
+    seriesRevision,
+    setSeriesRevision,
+    storageKey,
+    dirty,
+  } = useTaskDraft({ owner, task, zone, seed, defaultFocusMinutes });
+  const {
+    save,
+    busy,
+    retrying,
+    error,
+    setError,
+    conflict,
+    fieldError,
+    setFieldError,
+  } = useTaskSave({
+    task,
+    draft,
+    baseline,
+    zone,
+    pending,
+    setPending,
+    baseRevision,
+    seriesRevision,
+    seriesRule,
+    storageKey,
+    execute,
+    onSaved,
+    setScopePrompt,
+  });
+  useEffect(() => {
+    if (!task?.seriesId || !ready || seriesRule !== null) return;
+    let active = true;
+    apiFetch<RecurrenceRule & { revision: number }>(
+      `/series/${task.seriesId}`,
+      { owner },
+    )
+      .then((data) => {
+        if (active) {
+          setSeriesRevision((previous) => previous ?? data.revision);
+          setSeriesRule(data);
+        }
+      })
+      .catch((e) => {
+        if (active) setSeriesError(errorMessage(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [task?.seriesId, ready, owner, seriesRule, setSeriesRevision]);
+  useEffect(() => {
+    if (ready) onDraftChange?.(draft);
+  }, [draft, task?.id, ready, onDraftChange]);
+
+  useEffect(() => {
+    onStateChange?.({ dirty, blocked: busy || !!pending });
+  }, [dirty, busy, pending, onStateChange]);
+
+  useEffect(() => {
+    if (seed === lastSeed.current) return;
+    lastSeed.current = seed;
+    if (!ready || !seed || busy || pending) return;
+    const schedule = {
+      scheduledDate: seed.scheduledDate || "",
+      scheduledEndDate: seed.scheduledEndDate || "",
+      startTime: seed.startTime || "",
+      endTime: seed.endTime || "",
+    };
+    setDraft((previous) => ({ ...previous, ...schedule }));
+    // Picking the initial slot is not an edit to the task's content.
+    if (!task) setBaseline((previous) => ({ ...previous, ...schedule }));
+    setError("");
+    setFieldError(null);
+  }, [
+    seed,
+    ready,
+    task,
+    busy,
+    pending,
+    setDraft,
+    setBaseline,
+    setError,
+    setFieldError,
+  ]);
+
+  const change = (key: keyof Draft, value: string | number) => {
+    setDraft((d) => ({
+      ...d,
+      [key]:
+        key === "scheduledEndDate" && value === d.scheduledDate ? "" : value,
+      ...((key === "startTime" && !value && !d.endTime) ||
+      (key === "endTime" && !value && !d.startTime)
+        ? { scheduledEndDate: "" }
+        : {}),
+      ...(key === "cadence" &&
+      value === "interval" &&
+      d.intervalDays === undefined
+        ? {
+            intervalDays:
+              seriesRule?.cadence === "interval" ? seriesRule.intervalDays : 2,
+          }
+        : {}),
+    }));
+    setError("");
+    setFieldError(null);
+  };
+  const close = async () => {
+    if (
+      dirty &&
+      !(await confirm("Unsaved changes will be discarded.", {
+        title: "Discard unsaved changes?",
+        confirmLabel: "Discard changes",
+        destructive: true,
+        cancelLabel: "Keep editing",
+      }))
+    )
+      return;
+    sessionStore.removeItem(storageKey);
+    onClose();
+  };
+  return (
+    <SidebarPanel
+      className={cx("task-editor")}
+      label={task ? "Edit task" : "New task"}
+      title={task ? "Edit task" : "New task"}
+      eyebrow={task ? "TASK DETAILS" : "MAKE A LITTLE ROOM"}
+      closeLabel="Close editor"
+      disabled={busy || !ready}
+      onClose={close}
+    >
+      {task?.seriesId && (
+        <Alert tone="info">
+          <Repeat2 size={14} /> When saving, choose this occurrence or all
+          current and future occurrences.
+        </Alert>
+      )}
+      <ValidatedForm
+        fieldError={fieldError}
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            if (!pending)
+              taskPayload(draft, zone, {
+                unchangedSchedule: !!task && sameDraftSchedule(draft, baseline),
+                editing: !!task,
+                previousTask: task,
+              });
+            if (task?.seriesId && !pending) setScopePrompt(true);
+            else void save();
+          } catch (e) {
+            if (e instanceof FieldError) setFieldError(e);
+            else setError(errorMessage(e));
+          }
+        }}
+      >
+        <Fieldset disabled={busy || !!pending || disabled || !ready}>
+          <TaskContentFields draft={draft} change={change} groups={groups} />
+          <TaskScheduleFields draft={draft} change={change} zone={zone} />
+          <TaskRecurrenceFields
+            draft={draft}
+            change={change}
+            task={task}
+            seriesRule={seriesRule}
+          />
+          <TaskFocusFields
+            draft={draft}
+            change={change}
+            planFocus={planFocus}
+            defaultFocusMinutes={defaultFocusMinutes}
+            onPlanFocusChange={(checked) => {
+              setPlanFocus(checked);
+              setDraft((d) => ({
+                ...d,
+                estimatedPomodoros: checked ? "1" : "",
+                focusMinutes: checked
+                  ? d.focusMinutes || String(defaultFocusMinutes)
+                  : "",
+              }));
+              setFieldError(null);
+            }}
+          />
+        </Fieldset>
+        {error && (
+          <Alert tone="error" role="alert">
+            {error}
+          </Alert>
+        )}
+        {pending && !busy && (
+          <Alert tone="info">
+            This save has not been confirmed. Retry the same request to avoid
+            duplicates.
+          </Alert>
+        )}
+        {conflict && (
+          <Button
+            type="button"
+            onClick={async () => {
+              if (
+                await confirm("Replace this draft with the latest task?", {
+                  title: "Discard local changes?",
+                  confirmLabel: "Discard and reload",
+                  destructive: true,
+                })
+              ) {
+                sessionStore.removeItem(storageKey);
+                onSaved();
+              }
+            }}
+          >
+            Discard draft and reload
+          </Button>
+        )}
+        <Button
+          color="primary"
+          variant="solid"
+          className={cx("wide")}
+          disabled={busy || disabled || conflict || !ready}
+          loading={Boolean(busy)}
+        >
+          {retrying ? "Retry save" : task ? "Save changes" : "Create task"}
+        </Button>
+      </ValidatedForm>
+      {scopePrompt && (
+        <RecurrenceScopeDialog
+          task={task}
+          draft={draft}
+          seriesRevision={seriesRevision}
+          seriesError={seriesError}
+          onDismiss={() => setScopePrompt(false)}
+          onSave={(scope) => void save(scope)}
+        />
+      )}
+    </SidebarPanel>
+  );
+}

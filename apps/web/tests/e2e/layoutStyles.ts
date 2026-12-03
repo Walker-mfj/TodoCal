@@ -23,10 +23,10 @@ export function layoutStyles(...modules: string[]) {
     "src/shared/styles/tokens.css",
     "src/shared/styles/reset.css",
     "src/shared/styles/globals.css",
-    "src/shared/components/formField/formField.module.css",
-    "src/shared/components/fieldset/fieldset.module.css",
+    "src/shared/components/FormField/index.module.css",
+    "src/shared/components/Fieldset/index.module.css",
     "src/shared/styles/uiPrimitives.module.css",
-    "src/shared/components/alert/alert.module.css",
+    "src/shared/components/Alert/index.module.css",
     ...modules,
   ]
     .map((file) =>

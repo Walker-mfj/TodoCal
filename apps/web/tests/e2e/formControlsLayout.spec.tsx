@@ -6,17 +6,17 @@ test("form controls preserve keyboard focus and native select roles", async ({
   page,
 }) => {
   const { Input } = await layoutComponent<
-    typeof import("../../src/shared/components/input/input")
-  >("/src/shared/components/input/input.tsx");
+    typeof import("../../src/shared/components/Input")
+  >("/src/shared/components/Input/index.tsx");
   const { Select } = await layoutComponent<
-    typeof import("../../src/shared/components/select/select")
-  >("/src/shared/components/select/select.tsx");
+    typeof import("../../src/shared/components/Select")
+  >("/src/shared/components/Select/index.tsx");
   const { TextArea } = await layoutComponent<
-    typeof import("../../src/shared/components/textArea/textArea")
-  >("/src/shared/components/textArea/textArea.tsx");
+    typeof import("../../src/shared/components/TextArea")
+  >("/src/shared/components/TextArea/index.tsx");
   const { Checkbox } = await layoutComponent<
-    typeof import("../../src/shared/components/checkbox/checkbox")
-  >("/src/shared/components/checkbox/checkbox.tsx");
+    typeof import("../../src/shared/components/Checkbox")
+  >("/src/shared/components/Checkbox/index.tsx");
   const markup = renderToStaticMarkup(
     <form>
       <Input aria-label="Title" aria-invalid="true" />
@@ -37,10 +37,10 @@ test("form controls preserve keyboard focus and native select roles", async ({
     </form>,
   );
   const styles = layoutStyles(
-    "src/shared/components/input/input.module.css",
-    "src/shared/components/select/select.module.css",
-    "src/shared/components/textArea/textArea.module.css",
-    "src/shared/components/checkbox/checkbox.module.css",
+    "src/shared/components/Input/index.module.css",
+    "src/shared/components/Select/index.module.css",
+    "src/shared/components/TextArea/index.module.css",
+    "src/shared/components/Checkbox/index.module.css",
   );
   for (const mode of ["light", "dark"]) {
     await page.setContent(

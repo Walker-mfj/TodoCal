@@ -1,7 +1,7 @@
-export { TaskEditor } from "./components/taskEditor/taskEditor";
-export { TaskDetail } from "./components/taskDetail/taskDetail";
-export { TaskRow } from "./components/taskRow/taskRow";
-export { Groups } from "./components/groups/groups";
-export { RecoveryToast } from "./components/recoveryToast/recoveryToast";
-export type { RecoveryItem } from "./components/recoveryToast/recoveryToast";
+export { TaskEditor } from "./components/TaskEditor";
+export { TaskDetail } from "./components/TaskDetail";
+export { TaskRow } from "./components/TaskRow";
+export { Groups } from "./components/Groups";
+export { RecoveryToast } from "./components/RecoveryToast";
+export type { RecoveryItem } from "./components/RecoveryToast";
 export type { Draft } from "./types/taskTypes";

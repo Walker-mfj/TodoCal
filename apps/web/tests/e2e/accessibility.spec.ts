@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 
 async function audit(page: Page, name: string) {
   // Audit the settled theme, not a mixed foreground/background halfway through
@@ -59,14 +60,7 @@ test("WCAG A/AA audit of authentication, every workspace, editor errors and time
   await expect(page.locator(".fc")).toBeVisible();
   for (const theme of ["light", "dark"]) {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByLabel("Appearance").selectOption(theme);
-    const save = page.getByRole("button", {
-      name: "Save changes",
-      exact: true,
-    });
-    if (await save.isEnabled()) await save.click();
-    await expect(save).toBeDisabled();
-    await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+    await setWorkspaceAppearance(page, theme);
     for (const view of [
       "Settings",
       "Groups",

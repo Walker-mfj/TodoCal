@@ -1,5 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import {
+  saveWorkspaceSettings,
+  setWorkspaceAppearance,
+} from "./settingsHelpers";
 
 async function register(page: Page) {
   await page.goto("/");
@@ -36,8 +40,7 @@ test("expired access recovers during a combined settings save without losing edi
     if (r.url().endsWith("/auth/refresh")) refreshes++;
   });
   await context.clearCookies({ name: "focus_session" });
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+  await saveWorkspaceSettings(page);
   const me = await (await page.request.get("/api/v1/auth/me")).json();
   expect(me.user.id).toBe(identity);
   expect(me.settings.focusMinutes).toBe(35);
@@ -61,9 +64,7 @@ test("expired access recovers during a combined settings save without losing edi
     path: info.outputPath("settings-dark-mobile.png"),
     fullPage: true,
   });
-  await page.getByLabel("Appearance").selectOption("light");
-  await page.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+  await setWorkspaceAppearance(page, "light");
   await page.screenshot({
     path: info.outputPath("settings-light-mobile.png"),
     fullPage: true,
@@ -114,9 +115,7 @@ test("settings reset when leaving the page and save only changed values", async 
   await expect(appearance).toHaveValue(initial);
   await expect(save).toBeDisabled();
   await appearance.selectOption(changed);
-  await save.click();
-  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
-  await expect(save).toBeDisabled();
+  await saveWorkspaceSettings(page);
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(appearance).toHaveValue(changed);

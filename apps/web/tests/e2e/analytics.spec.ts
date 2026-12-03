@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 test("weekly/monthly analytics reconcile with daily details and preserve selection when navigating", async ({
   page,
   auth,
@@ -93,14 +94,7 @@ test("weekly/monthly analytics reconcile with daily details and preserve selecti
   await test.step("Reports and completion bands remain correct across themes", async () => {
     for (const theme of ["light", "dark"]) {
       await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByLabel("Appearance").selectOption(theme);
-      const save = page.getByRole("button", {
-        name: "Save changes",
-        exact: true,
-      });
-      if (await save.isEnabled()) await save.click();
-      await expect(save).toBeDisabled();
-      await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+      await setWorkspaceAppearance(page, theme);
       await page.getByRole("button", { name: "Progress", exact: true }).click();
       await expect(page.locator(".progress-legend")).toContainText("100%");
       await expect(page.locator(".day-progress.starting")).toHaveCount(1);

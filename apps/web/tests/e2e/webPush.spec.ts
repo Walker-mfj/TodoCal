@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
+import { saveWorkspaceSettings } from "./settingsHelpers";
 
 // Real UI/API/database/service worker. Only provider enrollment and incoming
 // push transport are simulated. This does not certify production/OS delivery.
@@ -80,8 +81,7 @@ test("Web Push device opt-in persists preferences and supports revocation", asyn
   await page.getByLabel("Focus session completed").check();
   await page.getByLabel("Quiet hours start").fill("22:00");
   await page.getByLabel("Quiet hours end").fill("07:00");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Changes saved.")).toBeVisible();
+  await saveWorkspaceSettings(page);
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.locator("summary").filter({ hasText: "Notifications" }).click();

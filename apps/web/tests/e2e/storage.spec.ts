@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { setWorkspaceAppearance } from "./settingsHelpers";
 for (const failure of ["denied", "quota"]) {
   test(`storage ${failure}: task retry, settings, timer and logout remain usable`, async ({
     page,
@@ -68,14 +69,7 @@ for (const failure of ["denied", "quota"]) {
       page.locator(".task-open").filter({ hasText: "Safe in memory" }),
     ).toHaveCount(1);
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.getByLabel("Appearance").selectOption("dark");
-    await page
-      .getByRole("button", { name: "Save changes", exact: true })
-      .click();
-    await expect(
-      page.getByRole("button", { name: "Save changes", exact: true }),
-    ).toBeDisabled();
-    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    await setWorkspaceAppearance(page, "dark");
     await page.getByRole("button", { name: /^Focus timer/ }).click();
     await page
       .getByRole("button", { name: "Start session", exact: true })

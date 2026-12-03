@@ -215,13 +215,26 @@ function SettingsEditor({
     !sameSettings(combined.settings, baseline.settings) ||
     !sameNotifications(combined.notifications, baseline.notifications);
   const draft = combined.settings;
+  // Rebase each group as soon as its values match the current baseline.
+  // Do this in the edit update, not a later effect: the next edit must
+  // inherit the new revision even when the server has not refetched again.
   const setDraft = (value: Settings | ((old: Settings) => Settings)) =>
+    setCombined((old) => {
+      const next = typeof value === "function" ? value(old.settings) : value;
+      return {
+        ...old,
+        settings: sameSettings(next, baseline.settings)
+          ? baseline.settings
+          : next,
+      };
+    });
+  const setNotifications = (notifications: NotificationPreferences) =>
     setCombined((old) => ({
       ...old,
-      settings: typeof value === "function" ? value(old.settings) : value,
+      notifications: sameNotifications(notifications, baseline.notifications)
+        ? baseline.notifications
+        : notifications,
     }));
-  const setNotifications = (notifications: NotificationPreferences) =>
-    setCombined((old) => ({ ...old, notifications }));
   const [devicePending, setDevicePending] = useState(false);
   const notifySuccess = useSuccessToast();
   const actions = usePendingAction();

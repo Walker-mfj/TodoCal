@@ -282,8 +282,8 @@ export function NotificationSettings({
               </FormField>
             </div>
             <p className={cx("muted")}>
-              Quiet hours use your account timezone. Reminders during quiet hours
-              are skipped. Leave both fields empty to turn them off.
+              Quiet hours use your account timezone. Reminders during quiet
+              hours are skipped. Leave both fields empty to turn them off.
             </p>
           </div>
         </Fieldset>

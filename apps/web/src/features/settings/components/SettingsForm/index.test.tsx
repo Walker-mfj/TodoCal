@@ -1,6 +1,7 @@
 import { it, expect, vi } from "vitest";
 import {
   render as renderWithProvider,
+  act,
   screen,
   fireEvent,
   waitFor,
@@ -615,3 +616,81 @@ it("disables unchanged saves, preserves disclosure edits, and resets on remount"
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   expect(execute).not.toHaveBeenCalled();
 });
+
+it.each([
+  { settingsClean: true, notificationsClean: true },
+  { settingsClean: true, notificationsClean: false },
+  { settingsClean: false, notificationsClean: true },
+])(
+  "rebases only clean groups after a remote update ($settingsClean, $notificationsClean)",
+  async ({ settingsClean, notificationsClean }) => {
+    const remoteSettings = { ...settings, focusMinutes: 35, revision: 5 };
+    const remoteNotifications = {
+      ...notifications,
+      preferences: {
+        ...notifications.preferences,
+        leadMinutes: 10,
+        revision: 3,
+      },
+    };
+    const localRead = vi.fn().mockResolvedValue(notifications);
+    const execute = vi.fn().mockResolvedValue({
+      settings: { ...remoteSettings, revision: 6 },
+      notifications: { ...remoteNotifications.preferences, revision: 4 },
+    });
+    const props = {
+      owner: "rebase-clean-groups",
+      settings,
+      read: localRead,
+      execute,
+      refresh: vi.fn(),
+      disabled: false,
+    };
+    const view = render(<SettingsForm {...props} />);
+    await openSections();
+    const appearance = screen.getByLabelText("Appearance");
+    const focus = screen.getByLabelText("Focus minutes");
+    const lead = screen.getByLabelText("Reminder lead minutes");
+    const reminder = screen.getByLabelText("Scheduled task reminders");
+    const volume = screen.getByRole("slider", { name: "Sound volume" });
+    const save = screen.getByRole("button", { name: "Save changes" });
+    fireEvent.change(appearance, { target: { value: "dark" } });
+    fireEvent.click(reminder);
+    localRead.mockResolvedValue(remoteNotifications);
+    view.rerender(<SettingsForm {...props} settings={remoteSettings} />);
+    await act(async () => {
+      fireEvent(window, new Event("focus"));
+    });
+
+    // Remote updates must not overwrite either dirty group.
+    expect(appearance).toHaveValue("dark");
+    expect(focus).toHaveValue(25);
+    expect(reminder).toBeChecked();
+    expect(lead).toHaveValue(5);
+
+    if (settingsClean) {
+      fireEvent.change(appearance, { target: { value: "light" } });
+      fireEvent.change(focus, { target: { value: "35" } });
+    }
+    if (notificationsClean) {
+      fireEvent.click(reminder);
+      fireEvent.change(lead, { target: { value: "10" } });
+    }
+    if (settingsClean && notificationsClean) expect(save).toBeDisabled();
+    else expect(save).toBeEnabled();
+
+    // A new edit must inherit the adopted revision, without another refetch.
+    fireEvent.change(volume, { target: { value: "58" } });
+    fireEvent.change(lead, { target: { value: "20" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    expect(execute.mock.calls[0][1].body).toMatchObject({
+      settings: { expectedRevision: settingsClean ? 5 : 4, soundVolume: 58 },
+      notifications: {
+        expectedRevision: notificationsClean ? 3 : 2,
+        leadMinutes: 20,
+      },
+    });
+    await screen.findByText("Changes saved.");
+  },
+);

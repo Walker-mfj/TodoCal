@@ -79,6 +79,7 @@ it("replaces the persisted draft with the server response", async () => {
       settings={{ ...settings, timezone: "Asia/Saigon" }}
       read={read}
       execute={execute}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -107,12 +108,14 @@ it("persists Light/Dark with the account revision", async () => {
     settings: { ...settings, appearance: "dark", revision: 5 },
     notifications: { ...notifications.preferences, revision: 3 },
   });
+  const refresh = vi.fn();
   render(
     <SettingsForm
       read={read}
       owner="owner"
       settings={settings}
       execute={save}
+      refresh={refresh}
       disabled={false}
     />,
   );
@@ -130,6 +133,7 @@ it("persists Light/Dark with the account revision", async () => {
     appearance: "dark",
     expectedRevision: 4,
   });
+  await waitFor(() => expect(refresh).toHaveBeenCalled());
   const toast = await screen.findByText("Changes saved.");
   expect(toast.closest('section[aria-label="Notifications"]')).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
@@ -153,6 +157,7 @@ it("recovers a conflict without silently replacing the draft", async () => {
       owner="owner"
       settings={settings}
       execute={save}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -171,6 +176,7 @@ it("recovers a conflict without silently replacing the draft", async () => {
       owner="owner"
       settings={{ ...settings, revision: 5 }}
       execute={save}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -202,6 +208,7 @@ it("restores settings draft and exact uncertain command for the original account
       owner="owner"
       settings={settings}
       execute={save}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -221,6 +228,7 @@ it("restores settings draft and exact uncertain command for the original account
       owner="owner"
       settings={settings}
       execute={save}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -256,6 +264,7 @@ it.each([
         owner="bounds"
         settings={settings}
         execute={save}
+        refresh={vi.fn()}
         disabled={false}
       />,
     );
@@ -283,6 +292,7 @@ it("saves the selected completion sound and disables selection when muted", asyn
       owner="sound-owner"
       settings={settings}
       execute={save}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -309,6 +319,7 @@ it("offers all eight cues and reports unavailable preview without saving", async
       owner="preview-owner"
       settings={settings}
       execute={save}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -346,6 +357,7 @@ it("saves settings and notification drafts together in one command", async () =>
       settings={settings}
       read={read}
       execute={execute}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -408,6 +420,7 @@ it("previews without saving and stops playback explicitly", async () => {
         settings={settings}
         read={read}
         execute={execute}
+        refresh={vi.fn()}
         disabled={false}
       />,
     );
@@ -447,6 +460,7 @@ it("reloads revoked devices on return without replacing unsaved preferences", as
       settings={settings}
       read={read}
       execute={vi.fn()}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -475,6 +489,7 @@ it("searches timezones, selects by keyboard, and uses the device timezone", asyn
       owner="timezone-picker"
       settings={settings}
       execute={vi.fn()}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -522,6 +537,7 @@ it.each([
       execute={vi
         .fn()
         .mockRejectedValue(new ApiError(409, "Changed elsewhere"))}
+      refresh={vi.fn()}
       disabled={false}
     />,
   );
@@ -557,6 +573,7 @@ it("disables unchanged saves, preserves disclosure edits, and resets on remount"
     settings,
     read,
     execute,
+    refresh: vi.fn(),
     disabled: false,
   };
   const view = render(<SettingsForm {...props} />);
@@ -626,6 +643,7 @@ it.each([
       settings,
       read: localRead,
       execute,
+      refresh: vi.fn(),
       disabled: false,
     };
     const view = render(<SettingsForm {...props} />);

@@ -67,19 +67,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [client],
   );
-  // A refresh or auth renewal may have started before a settings mutation.
-  // Never let its older settings overwrite a newer revision for this account.
-  const publishSession = useCallback((incoming: Session) => {
-    const active = current.current;
-    const next =
-      active?.user.id === incoming.user.id &&
-      active.settings.revision > incoming.settings.revision
-        ? { ...incoming, settings: active.settings }
-        : incoming;
-    current.current = next;
-    setSession(next);
-    document.documentElement.dataset.mode = next.settings.appearance;
-  }, []);
   const refreshing = useRef<{ version: number; promise: Promise<void> } | null>(
     null,
   );
@@ -98,9 +85,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (current.current && current.current.user.id !== result.user.id) {
           clear();
         }
-        publishSession(result);
+        current.current = result;
+        setSession(result);
         setConnected(navigator.onLine);
         setExpired(false);
+        document.documentElement.dataset.mode = result.settings.appearance;
       } catch (e) {
         if (version !== epoch.current) return;
         if (e instanceof ApiError && e.status === 401) {
@@ -114,7 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
     refreshing.current = { version, promise };
     return promise;
-  }, [clear, publishSession]);
+  }, [clear]);
   useEffect(() => {
     void refresh();
     const tick = () => {
@@ -178,7 +167,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             (auth && renewed.user.id !== auth.user.id)
           )
             throw new ApiError(401, "Account changed", "account_changed");
-          publishSession(renewed);
+          current.current = renewed;
+          setSession(renewed);
           out = await send(renewed.csrfToken);
         }
         if (version !== epoch.current)
@@ -206,28 +196,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     },
-    [clear, publishSession],
+    [clear],
   );
   const execute: Execute = useCallback(
     async <T,>(path: string, options: RequestOptions = {}) => {
       if (!navigator.onLine || !connected) throw new TypeError("Offline");
-      const version = epoch.current;
-      const owner = current.current?.user.id;
       try {
         const result = await request<T>(path, options);
-        const active = current.current;
-        if (
-          path === "/settings/workspace" &&
-          options.method === "PATCH" &&
-          version === epoch.current &&
-          active &&
-          active.user.id === owner
-        ) {
-          // The response contains canonical persisted settings. Publish them
-          // even when the originating editor has already unmounted.
-          const saved = result as Pick<Session, "settings">;
-          publishSession({ ...active, settings: saved.settings });
-        }
         await client.invalidateQueries();
         channel.current?.postMessage("changed");
         return result;
@@ -238,7 +213,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     },
-    [request, connected, client, refresh, publishSession],
+    [request, connected, client, refresh],
   );
   const authenticate = async (
     email: string,

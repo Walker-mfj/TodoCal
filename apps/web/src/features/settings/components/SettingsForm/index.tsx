@@ -105,6 +105,7 @@ type Props = {
   settings: Settings;
   read: Execute;
   execute: Execute;
+  refresh: () => unknown;
   disabled: boolean;
 };
 export function SettingsForm(props: Props) {
@@ -186,6 +187,7 @@ function SettingsEditor({
   settings,
   read,
   execute,
+  refresh,
   disabled,
   state,
   reload,
@@ -418,6 +420,7 @@ function SettingsEditor({
               setBaseline(saved);
               setCombined(saved);
               notifySuccess("Changes saved.");
+              void refresh();
               void reload();
             },
           );

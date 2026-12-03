@@ -17,7 +17,12 @@ type state struct {
 	acquire, query                        time.Duration
 	queries, acquires                     int
 	spans                                 int
+	stageSpans                            int
+	operations                            map[Stage]StageMetrics
 	contextDone                           bool
+	canceled, writeFailed                 bool
+	serverFailed                          bool
+	categoryHandled, additionalDBFailure  bool
 }
 
 func from(ctx context.Context) *state { s, _ := ctx.Value(requestKey{}).(*state); return s }
@@ -60,11 +65,20 @@ func operation(route string) string {
 	}
 }
 func RecordError(ctx context.Context, err error) {
+	if err == nil {
+		return
+	}
 	if s := from(ctx); s != nil {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.category == "" {
+		// Only the request boundary records an unhandled server error. Raw DB
+		// observations may later be translated to an expected domain response.
+		s.serverFailed = true
+		if s.category == "" || s.category == "request_cancelled" {
 			s.category = Category(err, s.stage)
+			if s.category != "request_cancelled" {
+				s.canceled = false
+			}
 		}
 	}
 }
@@ -132,5 +146,20 @@ func RecordPanic(ctx context.Context) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.category = "panic"
+		s.serverFailed = true
+		s.canceled = false
+	}
+}
+
+// RecordHandledConstraint acknowledges a lone database constraint immediately
+// after the service translates it to a domain fault. Ambiguous multiple errors
+// remain unresolved; acknowledging one must not suppress an independent failure.
+func RecordHandledConstraint(ctx context.Context) {
+	if s := from(ctx); s != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.category == "database_constraint" && !s.serverFailed && !s.additionalDBFailure {
+			s.categoryHandled = true
+		}
 	}
 }

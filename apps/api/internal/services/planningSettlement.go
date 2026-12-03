@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"focuscalendar/internal/database"
+	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/localdate"
 	"focuscalendar/internal/repository"
 
@@ -16,6 +17,8 @@ import (
 // Settle performs at most 31 calendar days per transaction. False means the
 // caller must commit this batch and repeat before allowing the user's command.
 func Settle(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time) (bool, error) {
+	ctx, finish := diagnostics.StartStage(ctx, diagnostics.PlanningSettle)
+	defer finish()
 	loc, e := time.LoadLocation(zone)
 	if e != nil {
 		return false, e

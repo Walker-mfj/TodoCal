@@ -76,7 +76,7 @@ func ConfigureExports(getenv func(string) string, stdout io.Writer) (io.Writer, 
 	if getenv("OBSERVABILITY_LOG_EXPORT_ENABLED") == "true" {
 		endpoint, token := getenv("BETTER_STACK_LOG_ENDPOINT"), getenv("BETTER_STACK_LOG_TOKEN")
 		if validEndpoint(endpoint) && token != "" {
-			logs = newLogSender(endpoint, token)
+			logs = newLogSender(endpoint, token, getenv("APP_RELEASE"), getenv("APP_ENV"))
 			out = io.MultiWriter(stdout, logs)
 		} else {
 			slog.Warn("log exporter disabled: invalid configuration")

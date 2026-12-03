@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,12 +44,28 @@ func endDB(ctx context.Context, key dbKey, err error) {
 		return
 	}
 	category := ""
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	cleanupAfterCancel, _ := ctx.Value(cleanupKey{}).(bool)
+	secondaryCleanup := cleanupAfterCancel && pgconn.SafeToRetry(err)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) && !secondaryCleanup {
 		category = Category(err, string(key))
 	}
-	finishSpan(call.span, category)
+	if category == "request_cancelled" && cancellationOnly(err) && ctx.Err() == context.Canceled {
+		finishSpan(call.span, "")
+	} else {
+		finishSpan(call.span, category)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if run, ok := ctx.Value(stageKey{}).(*stageRun); ok {
+		elapsed := float64(time.Since(call.start).Microseconds()) / 1000
+		if key == "pool_acquire" {
+			run.metrics.Acquires++
+			run.metrics.AcquireMS += elapsed
+		} else {
+			run.metrics.Queries++
+			run.metrics.QueryMS += elapsed
+		}
+	}
 	if key == "pool_acquire" {
 		s.acquire += time.Since(call.start)
 		s.acquires++
@@ -58,9 +75,18 @@ func endDB(ctx context.Context, key dbKey, err error) {
 	}
 	s.contextDone = s.contextDone || call.contextDone
 	// No rows is commonly an expected domain outcome, not a failed DB operation.
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) && s.category == "" {
-		s.stage = string(key)
-		s.category = Category(err, s.stage)
+	if category != "" {
+		if category != "request_cancelled" && s.category != "" && s.category != "request_cancelled" && !s.categoryHandled {
+			s.additionalDBFailure = true
+		}
+		if s.category == "" || s.category == "request_cancelled" || s.categoryHandled {
+			s.stage = string(key)
+			s.category = category
+		}
+		if category != "request_cancelled" {
+			s.categoryHandled = false
+			s.canceled = false
+		}
 	}
 }
 func (PGTracer) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireStartData) context.Context {

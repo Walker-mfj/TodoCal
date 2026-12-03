@@ -3,6 +3,8 @@ package database
 
 import (
 	"context"
+	"focuscalendar/internal/diagnostics"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,13 +17,25 @@ func WithTx(ctx context.Context, pool *pgxpool.Pool, userID string, fn func(pgx.
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	finishHold := func() {}
+	defer func() { Rollback(ctx, tx); finishHold() }()
 	var zone string
-	if err = tx.QueryRow(ctx, `SELECT timezone FROM settings WHERE user_id=$1 FOR UPDATE`, userID).Scan(&zone); err != nil {
+	lockCtx, finishAcquire := diagnostics.StartStage(ctx, diagnostics.AccountLockAcquire)
+	err = tx.QueryRow(lockCtx, `SELECT timezone FROM settings WHERE user_id=$1 FOR UPDATE`, userID).Scan(&zone)
+	finishAcquire()
+	if err != nil {
 		return err
 	}
+	_, finishHold = diagnostics.StartStage(ctx, diagnostics.AccountLockHold)
 	if err = fn(tx, zone); err != nil {
 		return err
 	}
 	return Commit(ctx, tx)
+}
+
+// Rollback bounds cleanup independently of the canceled request.
+func Rollback(ctx context.Context, tx pgx.Tx) {
+	cleanup, cancel := context.WithTimeout(diagnostics.CleanupContext(ctx), 5*time.Second)
+	defer cancel()
+	_ = tx.Rollback(cleanup)
 }

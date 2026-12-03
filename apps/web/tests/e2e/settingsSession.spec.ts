@@ -121,3 +121,68 @@ test("settings reset when leaving the page and save only changed values", async 
   await expect(appearance).toHaveValue(changed);
   await expect(save).toBeDisabled();
 });
+
+test("a settings save settles after leaving the editor and reopens clean", async ({
+  page,
+}) => {
+  await register(page);
+  const me = await (await page.request.get("/api/v1/auth/me")).json();
+  const appearance = page.getByLabel("Appearance");
+  const save = page.getByRole("button", { name: "Save changes", exact: true });
+  const changed = me.settings.appearance === "light" ? "dark" : "light";
+  await appearance.selectOption(changed);
+  await page.locator("summary").filter({ hasText: "Focus & sound" }).click();
+  await page.getByLabel("Focus minutes", { exact: true }).fill("35");
+  await page.locator("summary").filter({ hasText: "Notifications" }).click();
+  await page.getByLabel("Scheduled task reminders").check();
+
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/v1/settings/workspace",
+    async (route) => {
+      await gate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await Promise.all([
+      page.waitForRequest("**/api/v1/settings/workspace"),
+      save.click(),
+    ]);
+    await expect(save).toHaveAttribute("aria-busy", "true");
+    await page.getByRole("button", { name: "Calendar", exact: true }).click();
+    await expect(appearance).toHaveCount(0);
+    const completed = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/settings/workspace" &&
+        response.request().method() === "PATCH" &&
+        response.ok(),
+    );
+    release();
+    await completed;
+    await expect(page.locator("html")).toHaveAttribute("data-mode", changed);
+    const commandKey = `focus:command:${me.user.id}:workspace-settings`;
+    await expect
+      .poll(() =>
+        page.evaluate((key) => sessionStorage.getItem(key), commandKey),
+      )
+      .toBeNull();
+
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(appearance).toHaveValue(changed);
+    await page.locator("summary").filter({ hasText: "Focus & sound" }).click();
+    await expect(page.getByLabel("Focus minutes")).toHaveValue("35");
+    await page.locator("summary").filter({ hasText: "Notifications" }).click();
+    await expect(page.getByLabel("Scheduled task reminders")).toBeChecked();
+    await expect(save).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Retry save" })).toHaveCount(
+      0,
+    );
+  } finally {
+    release();
+  }
+});

@@ -596,7 +596,6 @@ function AccountWorkspace() {
               settings={account.settings}
               read={read}
               execute={execute}
-              refresh={refresh}
               disabled={!connected}
             />
           </>

@@ -1,10 +1,10 @@
 import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { Checkbox } from "../checkbox/checkbox";
-import { FormField, FormLabel } from "../formField/formField";
-import { Input } from "../input/input";
-import { Select } from "../select/select";
-import { ValidatedForm } from "./validatedForm";
+import { Checkbox } from "../Checkbox";
+import { FormField, FormLabel } from "../FormField";
+import { Input } from "../Input";
+import { Select } from "../Select";
+import { ValidatedForm } from "./index";
 it("shows an accessible custom error and prevents an invalid submission", () => {
   const submit = vi.fn((e) => e.preventDefault());
   render(

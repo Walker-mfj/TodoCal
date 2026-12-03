@@ -1,5 +1,5 @@
 "use client";
-import { Alert } from "../alert/alert";
+import { Alert } from "../Alert";
 import {
   useCallback,
   useEffect,

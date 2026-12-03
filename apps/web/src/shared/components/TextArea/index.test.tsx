@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
-import { TextArea } from "./textArea";
+import { TextArea } from "./index";
 
 it("preserves native textarea props, refs and form values", () => {
   const ref = createRef<HTMLTextAreaElement>();

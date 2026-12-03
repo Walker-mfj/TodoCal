@@ -1,5 +1,5 @@
 import type { ComponentPropsWithRef } from "react";
-import styles from "./textArea.module.css";
+import styles from "./index.module.css";
 
 type Props = ComponentPropsWithRef<"textarea">;
 

@@ -6,7 +6,7 @@ import {
   cleanup,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ToastProvider, ToastNotice } from "./toast";
+import { ToastProvider, ToastNotice } from "./index";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

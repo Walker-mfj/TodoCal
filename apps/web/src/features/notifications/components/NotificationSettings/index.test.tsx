@@ -1,13 +1,13 @@
-import { sessionStore } from "../../../shared/utils/sessionStorage";
+import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { NotificationSettings } from "./notificationSettings";
-import { ToastProvider } from "../../../shared/components/toast/toast";
+import { NotificationSettings } from "./index";
+import { ToastProvider } from "../../../../shared/components/Toast";
 import {
   currentBrowserPushHash,
   subscribeBrowserPush,
-} from "../utils/browserPush";
-vi.mock("../utils/browserPush", () => ({
+} from "../../utils/browserPush";
+vi.mock("../../utils/browserPush", () => ({
   currentBrowserPushHash: vi.fn(),
   subscribeBrowserPush: vi.fn(),
   supportsBrowserPush: () => true,
@@ -107,7 +107,7 @@ it("disables device actions while a revoke is pending", async () => {
   ).toBeDisabled();
 });
 it("shows refresh-device pending independently until reload resolves", async () => {
-  const { ApiError } = await import("../../../shared/api/apiClient");
+  const { ApiError } = await import("../../../../shared/api/apiClient");
   const { execute, reload } = setup();
   execute.mockRejectedValueOnce(new ApiError(409, "Changed elsewhere"));
   await screen.findByText("Notifications enabled on this device");

@@ -1,5 +1,5 @@
-export { NotificationSettings } from "./components/notificationSettings";
+export { NotificationSettings } from "./components/NotificationSettings";
 export type {
   NotificationState,
   NotificationPreferences,
-} from "./components/notificationSettings";
+} from "./components/NotificationSettings";

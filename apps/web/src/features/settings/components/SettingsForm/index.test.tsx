@@ -7,8 +7,8 @@ import {
   within,
 } from "@testing-library/react";
 import { canonicalTimezone } from "../../../../shared/utils/timezone";
-import { SettingsForm } from "./settingsForm";
-import { ToastProvider } from "../../../../shared/components/toast/toast";
+import { SettingsForm } from "./index";
+import { ToastProvider } from "../../../../shared/components/Toast";
 
 function render(ui: Parameters<typeof renderWithProvider>[0]) {
   return renderWithProvider(ui, { wrapper: ToastProvider });

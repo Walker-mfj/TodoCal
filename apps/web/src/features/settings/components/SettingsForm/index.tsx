@@ -1,22 +1,22 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { FormField } from "../../../../shared/components/formField/formField";
-import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
-import { Input } from "../../../../shared/components/input/input";
-import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
-import { Select } from "../../../../shared/components/select/select";
+import { Alert } from "../../../../shared/components/Alert";
+import { FormField } from "../../../../shared/components/FormField";
+import { Fieldset } from "../../../../shared/components/Fieldset";
+import { Input } from "../../../../shared/components/Input";
+import { Checkbox } from "../../../../shared/components/Checkbox";
+import { Select } from "../../../../shared/components/Select";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { Button } from "../../../../shared/components/button/button";
-import { useSuccessToast } from "../../../../shared/components/toast/toast";
+import { Button } from "../../../../shared/components/Button";
+import { useSuccessToast } from "../../../../shared/components/Toast";
 
-import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
+import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { playTimerSound, timerSounds } from "../../../focus";
-import { ContentCard } from "../../../../shared/components/contentCard/contentCard";
+import { ContentCard } from "../../../../shared/components/ContentCard";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./settingsForm.module.css";
+import styles from "./index.module.css";
 import { TimezonePicker } from "./timezonePicker";
 import {
   NotificationSettings,
@@ -26,7 +26,7 @@ import {
 import { errorMessage } from "../../../../shared/api/apiClient";
 const cx = bindStyles(styles);
 
-import { ValidatedForm } from "../../../../shared/components/validatedForm/validatedForm";
+import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useAccountDraft } from "../../../../shared/hooks/useAccountDraft";
 import type { Settings } from "../../../../shared/api/domainTypes";
 import type { Execute } from "../../../../shared/api/apiClient";

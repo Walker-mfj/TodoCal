@@ -1,29 +1,29 @@
 "use client";
-import { Collapsible } from "../../../shared/components/collapsible/collapsible";
-import { Alert } from "../../../shared/components/alert/alert";
-import { FormField } from "../../../shared/components/formField/formField";
-import { Fieldset } from "../../../shared/components/fieldset/fieldset";
-import { Input } from "../../../shared/components/input/input";
-import { Checkbox } from "../../../shared/components/checkbox/checkbox";
-import { usePendingAction } from "../../../shared/hooks/usePendingAction";
+import { Collapsible } from "../../../../shared/components/Collapsible";
+import { Alert } from "../../../../shared/components/Alert";
+import { FormField } from "../../../../shared/components/FormField";
+import { Fieldset } from "../../../../shared/components/Fieldset";
+import { Input } from "../../../../shared/components/Input";
+import { Checkbox } from "../../../../shared/components/Checkbox";
+import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
-import { Button } from "../../../shared/components/button/button";
-import { useSuccessToast } from "../../../shared/components/toast/toast";
+import { Button } from "../../../../shared/components/Button";
+import { useSuccessToast } from "../../../../shared/components/Toast";
 
-import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
+import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../shared/components/skeleton/skeleton";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { useEffect, useRef, useState } from "react";
-import { useCommand } from "../../../shared/hooks/useCommand";
-import { errorMessage, type Execute } from "../../../shared/api/apiClient";
+import { useCommand } from "../../../../shared/hooks/useCommand";
+import { errorMessage, type Execute } from "../../../../shared/api/apiClient";
 import {
   currentBrowserPushHash,
   subscribeBrowserPush,
   supportsBrowserPush,
-} from "../utils/browserPush";
-import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./notificationSettings.module.css";
-import type { components } from "../../../shared/api/apiTypes.generated";
+} from "../../utils/browserPush";
+import { bindStyles } from "../../../../shared/utils/classNames";
+import styles from "./index.module.css";
+import type { components } from "../../../../shared/api/apiTypes.generated";
 export type NotificationPreferences =
   components["schemas"]["NotificationPreferences"];
 export type NotificationState = components["schemas"]["NotificationState"];

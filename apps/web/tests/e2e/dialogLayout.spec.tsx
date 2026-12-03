@@ -6,9 +6,9 @@ test("recurrence dialog fits mobile/desktop in both themes", async ({
   page,
 }) => {
   const { ScheduleScopeDialog } = await layoutComponent<
-    typeof import("../../src/features/calendar/components/scheduleScopeDialog/scheduleScopeDialog")
+    typeof import("../../src/features/calendar/components/ScheduleScopeDialog")
   >(
-    "/src/features/calendar/components/scheduleScopeDialog/scheduleScopeDialog.tsx",
+    "/src/features/calendar/components/ScheduleScopeDialog/index.tsx",
   );
   for (const mode of ["light", "dark"]) {
     for (const width of [390, 1024]) {
@@ -24,7 +24,7 @@ test("recurrence dialog fits mobile/desktop in both themes", async ({
           />,
         );
         await page.setContent(
-          `<html data-mode="${mode}"><head><style>${layoutStyles("src/shared/components/dialog/dialog.module.css", "src/shared/components/dialogHeading/dialogHeading.module.css")}</style></head><body>${markup}</body></html>`,
+          `<html data-mode="${mode}"><head><style>${layoutStyles("src/shared/components/Dialog/index.module.css", "src/shared/components/DialogHeading/index.module.css")}</style></head><body>${markup}</body></html>`,
         );
         await page
           .locator("dialog")

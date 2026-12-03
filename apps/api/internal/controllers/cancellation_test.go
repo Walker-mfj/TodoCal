@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"focuscalendar/internal/services"
+	"github.com/jackc/pgx/v5"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
+	"syscall"
 	"testing"
 
 	"focuscalendar/internal/diagnostics"
@@ -84,6 +87,75 @@ func TestIncomingCancellationOutcome(t *testing.T) {
 				}
 			} else if w.Code != 500 || got["level"] != "ERROR" {
 				t.Fatalf("failure hidden: %v", got)
+			}
+		})
+	}
+}
+
+// Simulate the transport disappearing exactly when the domain response is written.
+type canceledPipeWriter struct {
+	*httptest.ResponseRecorder
+	cancel context.CancelFunc
+}
+
+func (w canceledPipeWriter) Write([]byte) (int, error) { w.cancel(); return 0, syscall.EPIPE }
+
+func TestHandledConstraintWithCanceledResponseWrite(t *testing.T) {
+	for _, scenario := range []string{"handled", "unhandled", "earlier database failure", "later database failure", "explicit server failure", "second constraint", "later constraint"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var logs bytes.Buffer
+			var reservations atomic.Int32
+			reporter, err := monitoring.New("https://public@s.test.betterstackdata.com/1", "test", func(context.Context) bool { reservations.Add(1); return false })
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer reporter.Close()
+			s := New(nil, "", false)
+			s.monitor = reporter
+			h := diagnostics.HTTP(s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				observeDB := func(code string) {
+					pg := diagnostics.PGTracer{}
+					q := pg.TraceQueryStart(r.Context(), nil, pgx.TraceQueryStartData{})
+					pg.TraceQueryEnd(q, nil, pgx.TraceQueryEndData{Err: &pgconn.PgError{Code: code}})
+				}
+				if scenario == "earlier database failure" {
+					observeDB("08006")
+				}
+				if scenario == "second constraint" {
+					observeDB("23505")
+				}
+				observeDB("23505")
+				if scenario != "unhandled" {
+					diagnostics.RecordHandledConstraint(r.Context())
+				}
+				if scenario == "later constraint" {
+					observeDB("23505")
+				}
+				if scenario == "later database failure" {
+					observeDB("08006")
+				}
+				if scenario == "explicit server failure" {
+					diagnostics.RecordError(r.Context(), errors.New("independent"))
+				}
+				domainError(w, &services.Fault{Code: "registration", Message: "Already registered"})
+			})), slog.New(slog.NewJSONHandler(&logs, nil)))
+			h.ServeHTTP(canceledPipeWriter{httptest.NewRecorder(), cancel}, httptest.NewRequest("POST", "/", nil).WithContext(ctx))
+			reporter.Close()
+			var got map[string]any
+			if err := json.Unmarshal(logs.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			if scenario == "handled" {
+				if got["outcome"] != "canceled" || got["level"] != "INFO" || got["error_category"] != "request_cancelled" || reservations.Load() != 0 {
+					t.Fatalf("handled constraint blocked cancellation: %v exceptions=%d", got, reservations.Load())
+				}
+			} else if got["outcome"] != "failed" || reservations.Load() == 0 {
+				t.Fatalf("independent failure hidden: %v exceptions=%d", got, reservations.Load())
+			}
+			if got["status_code"] != float64(409) || got["response_complete"] != false {
+				t.Fatal(got)
 			}
 		})
 	}

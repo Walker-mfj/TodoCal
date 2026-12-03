@@ -119,3 +119,31 @@ func TestDuplicateRegistrationIsCompletedDomainResponse(t *testing.T) {
 		t.Fatalf("domain fault became server failure: %d %s %v", w.Code, w.Body.String(), got)
 	}
 }
+
+func TestDuplicateRegistrationCanceledResponse(t *testing.T) {
+	s, p := testServer(t)
+	cfg := p.Config()
+	cfg.ConnConfig.Tracer = diagnostics.PGTracer{}
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	s.pool = pool
+	register(t, s, "canceled-duplicate@example.com")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var logs bytes.Buffer
+	handler := diagnostics.HTTP(s.Handler(), slog.New(slog.NewJSONHandler(&logs, nil)))
+	r := httptest.NewRequest("POST", "/api/v1/auth/register", bytes.NewBufferString(`{"email":"canceled-duplicate@example.com","password":"correct horse battery","timezone":"UTC"}`)).WithContext(ctx)
+	r.Header.Set("Origin", "http://localhost:3000")
+	r.Header.Set("Content-Type", "application/json")
+	handler.ServeHTTP(canceledPipeWriter{httptest.NewRecorder(), cancel}, r)
+	var got map[string]any
+	if err = json.Unmarshal(logs.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["outcome"] != "canceled" || got["level"] != "INFO" || got["error_category"] != "request_cancelled" || got["response_complete"] != false {
+		t.Fatalf("handled registration fault blocked cancellation: %v", got)
+	}
+}

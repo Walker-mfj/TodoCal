@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"focuscalendar/internal/database"
+	"focuscalendar/internal/diagnostics"
 	"net/mail"
 	"strings"
 	"time"
@@ -112,6 +113,7 @@ func (s *Auth) Register(ctx context.Context, in Credentials, ip string) (Session
 	if e != nil {
 		var pe *pgconn.PgError
 		if errors.As(e, &pe) && pe.Code == "23505" {
+			diagnostics.RecordHandledConstraint(ctx)
 			return SessionResult{}, &Fault{Code: "registration", Message: "Unable to create this account. Try signing in."}
 		}
 		return SessionResult{}, e

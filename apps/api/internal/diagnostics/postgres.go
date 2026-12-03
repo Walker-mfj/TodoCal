@@ -75,10 +75,16 @@ func endDB(ctx context.Context, key dbKey, err error) {
 	}
 	s.contextDone = s.contextDone || call.contextDone
 	// No rows is commonly an expected domain outcome, not a failed DB operation.
-	if category != "" && (s.category == "" || s.category == "request_cancelled") {
-		s.stage = string(key)
-		s.category = Category(err, s.stage)
-		if s.category != "request_cancelled" {
+	if category != "" {
+		if category != "request_cancelled" && s.category != "" && s.category != "request_cancelled" && !s.categoryHandled {
+			s.additionalDBFailure = true
+		}
+		if s.category == "" || s.category == "request_cancelled" || s.categoryHandled {
+			s.stage = string(key)
+			s.category = category
+		}
+		if category != "request_cancelled" {
+			s.categoryHandled = false
 			s.canceled = false
 		}
 	}

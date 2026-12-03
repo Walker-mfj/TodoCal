@@ -43,7 +43,9 @@ func TestClosedRollbackDoesNotMaskCanceledQuery(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(diagnostics.WithRequest(context.Background(), ""))
 			cancel()
-			diagnostics.RecordError(ctx, context.Canceled)
+			tr := diagnostics.PGTracer{}
+			query := tr.TraceQueryStart(ctx, nil, pgx.TraceQueryStartData{})
+			tr.TraceQueryEnd(query, nil, pgx.TraceQueryEndData{Err: context.Canceled})
 			Rollback(ctx, tracedRollbackTx{failure: tc.cleanup})
 			if got := diagnostics.CancelRequest(ctx, context.Canceled); got != tc.wantCanceled {
 				t.Fatalf("cancellation=%t, context=%v", got, diagnostics.SafeContext(ctx))

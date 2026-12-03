@@ -54,7 +54,7 @@ func CancelRequest(ctx context.Context, err error) bool {
 	if s := from(ctx); s != nil {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.category != "" && s.category != "request_cancelled" {
+		if s.serverFailed || (s.category != "" && s.category != "request_cancelled" && !s.categoryHandled) {
 			return false
 		}
 		s.category = "request_cancelled"

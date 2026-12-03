@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
-import { Checkbox } from "../checkbox/checkbox";
-import { Input } from "../input/input";
-import { Select } from "../select/select";
-import { FormField, FormLabel } from "./formField";
+import { Checkbox } from "../Checkbox";
+import { Input } from "../Input";
+import { Select } from "../Select";
+import { FormField, FormLabel } from "./index";
 
 it("associates a native control with a stable, unique caption", () => {
   const ref = createRef<HTMLInputElement>();

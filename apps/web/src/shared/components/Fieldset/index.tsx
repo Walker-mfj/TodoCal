@@ -1,5 +1,5 @@
 import type { ComponentPropsWithRef } from "react";
-import styles from "./fieldset.module.css";
+import styles from "./index.module.css";
 
 export function Fieldset({
   className,

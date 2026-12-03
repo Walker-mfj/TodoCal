@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { expect, it } from "vitest";
-import { Button } from "../button/button";
-import { Input } from "../input/input";
-import { Fieldset } from "./fieldset";
+import { Button } from "../Button";
+import { Input } from "../Input";
+import { Fieldset } from "./index";
 
 it("preserves legend, ref, disabled inheritance and form submission", () => {
   const ref = createRef<HTMLFieldSetElement>();

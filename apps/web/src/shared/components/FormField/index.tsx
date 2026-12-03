@@ -5,7 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import styles from "./formField.module.css";
+import styles from "./index.module.css";
 
 type LabelProps = ComponentPropsWithRef<"label">;
 

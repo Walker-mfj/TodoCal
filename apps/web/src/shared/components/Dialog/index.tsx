@@ -1,12 +1,12 @@
 "use client";
-import { Button } from "../../../shared/components/button/button";
+import { Button } from "../Button";
 import { bindStyles } from "../../utils/classNames";
-import styles from "./dialog.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { DialogHeading } from "../dialogHeading/dialogHeading";
+import { DialogHeading } from "../DialogHeading";
 
 /** Mount while open; the owner handles the decision and unmounts on dismissal. */
 export function Dialog({

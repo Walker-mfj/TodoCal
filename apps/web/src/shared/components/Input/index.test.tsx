@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
-import { Input } from "./input";
+import { Input } from "./index";
 
 it("preserves the native input contract", () => {
   const ref = createRef<HTMLInputElement>();

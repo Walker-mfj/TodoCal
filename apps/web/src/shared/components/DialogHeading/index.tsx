@@ -1,6 +1,6 @@
-import { Button } from "../../../shared/components/button/button";
+import { Button } from "../Button";
 import { bindStyles } from "../../utils/classNames";
-import styles from "./dialogHeading.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { X, type LucideIcon } from "lucide-react";
 

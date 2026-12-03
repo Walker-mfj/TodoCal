@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
-import { Checkbox } from "./checkbox";
+import { Checkbox } from "./index";
 
 it("preserves native checkbox keyboard and submission behavior", async () => {
   const user = userEvent.setup();

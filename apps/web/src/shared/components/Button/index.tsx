@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
-import { LoadingIndicator } from "../loadingIndicator/loadingIndicator";
-import styles from "./button.module.css";
+import { LoadingIndicator } from "../LoadingIndicator";
+import styles from "./index.module.css";
 
 type Props = Omit<ComponentPropsWithRef<"button">, "aria-busy" | "color"> & {
   color?: "default" | "primary" | "danger";

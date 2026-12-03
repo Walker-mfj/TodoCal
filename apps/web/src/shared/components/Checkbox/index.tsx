@@ -1,5 +1,5 @@
 import type { ComponentPropsWithRef } from "react";
-import styles from "./checkbox.module.css";
+import styles from "./index.module.css";
 
 type Props = Omit<ComponentPropsWithRef<"input">, "type">;
 

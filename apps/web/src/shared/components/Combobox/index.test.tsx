@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef, useState } from "react";
 import { expect, it, vi } from "vitest";
-import { Fieldset } from "../fieldset/fieldset";
-import { Combobox } from "./combobox";
+import { Fieldset } from "../Fieldset";
+import { Combobox } from "./index";
 
 const options = [
   { value: "one", label: "Same", searchText: "first" },

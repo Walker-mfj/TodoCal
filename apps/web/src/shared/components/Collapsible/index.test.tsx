@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef, useState } from "react";
 import { expect, it, vi } from "vitest";
-import { Collapsible } from "./collapsible";
+import { Collapsible } from "./index";
 
 it("preserves native details, summary, ref and default open", () => {
   const ref = createRef<HTMLDetailsElement>();

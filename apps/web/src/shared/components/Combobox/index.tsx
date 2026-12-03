@@ -9,8 +9,8 @@ import {
   useState,
 } from "react";
 import type { ComponentPropsWithRef } from "react";
-import { Input } from "../input/input";
-import styles from "./combobox.module.css";
+import { Input } from "../Input";
+import styles from "./index.module.css";
 
 export type ComboboxOption = {
   value: string;

@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ComponentPropsWithRef, type ReactNode } from "react";
-import styles from "./collapsible.module.css";
+import styles from "./index.module.css";
 
 type Props = Omit<ComponentPropsWithRef<"details">, "open"> & {
   summary: ReactNode;

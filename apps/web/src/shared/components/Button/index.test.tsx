@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Pause } from "lucide-react";
 import { createRef, type FormEvent } from "react";
 import { expect, it, vi } from "vitest";
-import { Button } from "./button";
+import { Button } from "./index";
 
 it("keeps the label and replaces the icon while loading", () => {
   const onClick = vi.fn();

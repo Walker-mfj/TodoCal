@@ -111,7 +111,8 @@
   white-space: nowrap;
 }
 :where(.calendar-wrap) :global(.calendar-progress-placeholder) {
-  display: inline-flex;
+  display: block;
+  width: fit-content;
 }
 @media (max-width: 1000px) {
   .calendar-wrap {

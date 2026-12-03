@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { expect, it, vi } from "vitest";
-import { Button } from "../button/button";
-import { Alert } from "./alert";
+import { Button } from "../Button";
+import { Alert } from "./index";
 
 it("keeps tones independent from announcement policy", () => {
   render(

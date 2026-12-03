@@ -1,6 +1,6 @@
 import { AlertCircle, AlertTriangle, CheckCircle, Info } from "lucide-react";
 import { createElement, type ComponentPropsWithRef } from "react";
-import styles from "./alert.module.css";
+import styles from "./index.module.css";
 
 type Tone = "info" | "warning" | "error" | "success";
 type NativeProps =

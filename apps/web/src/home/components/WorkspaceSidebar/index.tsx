@@ -1,8 +1,8 @@
 "use client";
-import { Switch } from "../../../shared/components/switch/switch";
-import { Button } from "../../../shared/components/button/button";
+import { Switch } from "../../../shared/components/Switch";
+import { Button } from "../../../shared/components/Button";
 import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./workspaceSidebar.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import Image from "next/image";
 import calendarCheckmark from "../../../../assets/brand/calendarCheckmark.png";

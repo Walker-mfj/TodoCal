@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "../button/button";
+import { Button } from "../Button";
 
 import {
   createContext,
@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Dialog } from "../dialog/dialog";
+import { Dialog } from "../Dialog";
 import { AlertCircle, Trash2 } from "lucide-react";
 type Options = {
   title?: string;

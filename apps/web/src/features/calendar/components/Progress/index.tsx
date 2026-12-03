@@ -2,11 +2,7 @@
 import { Button } from "../../../../shared/components/Button";
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import {
-  Skeleton,
-  SkeletonRow,
-  SkeletonStack,
-} from "../../../../shared/components/Skeleton";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
@@ -35,15 +31,21 @@ export function DailyProgress({
     return (
       <section className={cx("progress-hero")}>
         <LoadingRegion label="Loading today’s progress…" layout="block">
-          <SkeletonRow>
-            <Skeleton width={72} height={72} variant="circle" />
-            <SkeletonStack>
-              <Skeleton width="35%" height={10} />
-              <Skeleton width="80%" height={18} />
-              <Skeleton width="95%" height={12} />
-            </SkeletonStack>
-            <Skeleton width={64} height={24} />
-          </SkeletonRow>
+          <span className={styles["progress-skeleton"]}>
+            <Skeleton
+              width="var(--progress-hero-ring-size)"
+              height="var(--progress-hero-ring-size)"
+              variant="circle"
+            />
+            <span className={styles["progress-skeleton-copy"]}>
+              <Skeleton width="105px" height={9} />
+              <span className={styles["progress-skeleton-title"]}>
+                <Skeleton width="240px" height={17} />
+              </span>
+              <Skeleton width="260px" height={12} />
+            </span>
+            <Skeleton width={64} height={12} />
+          </span>
         </LoadingRegion>
       </section>
     );

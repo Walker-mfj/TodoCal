@@ -1,9 +1,7 @@
 "use client";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
-import {
-  LoadingIndicator,
-} from "../../../../shared/components/LoadingIndicator";
+import { LoadingIndicator } from "../../../../shared/components/LoadingIndicator";
 import { Button } from "../../../../shared/components/Button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";

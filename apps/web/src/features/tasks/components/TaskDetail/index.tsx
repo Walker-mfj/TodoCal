@@ -372,7 +372,10 @@ export function TaskDetail({
           </p>
           {deletionPreview.isFetching && (
             <p>
-              <LoadingRegion label="Checking affected occurrences…" layout="block">
+              <LoadingRegion
+                label="Checking affected occurrences…"
+                layout="block"
+              >
                 <SkeletonStack>
                   <Skeleton width="70%" height={20} />
                   <Skeleton width="95%" height={14} />

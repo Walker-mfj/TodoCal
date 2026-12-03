@@ -1,16 +1,16 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
-import { Button } from "../../../../shared/components/button/button";
+import { Alert } from "../../../../shared/components/Alert";
+import { Fieldset } from "../../../../shared/components/Fieldset";
+import { Button } from "../../../../shared/components/Button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./taskEditor.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
-import { SidebarPanel } from "../../../../shared/components/sidebarPanel/sidebarPanel";
-import { useConfirm } from "../../../../shared/components/appDialog/appDialog";
+import { SidebarPanel } from "../../../../shared/components/SidebarPanel";
+import { useConfirm } from "../../../../shared/components/AppDialog";
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
-import { ValidatedForm } from "../../../../shared/components/validatedForm/validatedForm";
+import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useEffect, useRef, useState } from "react";
 import { Repeat2 } from "lucide-react";
 import { apiFetch, errorMessage } from "../../../../shared/api/apiClient";

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { TaskRow } from "./taskRow";
+import { TaskRow } from "./index";
 it("preserves its completion name and compact control while exposing pending state", async () => {
   let finish!: () => void;
   const promise = new Promise<void>((r) => {

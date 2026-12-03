@@ -1,6 +1,6 @@
-import { Alert } from "../../../../shared/components/alert/alert";
-import { Button } from "../../../../shared/components/button/button";
-import { Dialog } from "../../../../shared/components/dialog/dialog";
+import { Alert } from "../../../../shared/components/Alert";
+import { Button } from "../../../../shared/components/Button";
+import { Dialog } from "../../../../shared/components/Dialog";
 import { Repeat2 } from "lucide-react";
 import type { Task } from "../../../../shared/api/domainTypes";
 import type { Draft } from "../../types/taskTypes";

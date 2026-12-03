@@ -1,8 +1,8 @@
-import { FormField } from "../../../../shared/components/formField/formField";
-import { Input } from "../../../../shared/components/input/input";
-import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
-import { Select } from "../../../../shared/components/select/select";
-import { TextArea } from "../../../../shared/components/textArea/textArea";
+import { FormField } from "../../../../shared/components/FormField";
+import { Input } from "../../../../shared/components/Input";
+import { Checkbox } from "../../../../shared/components/Checkbox";
+import { Select } from "../../../../shared/components/Select";
+import { TextArea } from "../../../../shared/components/TextArea";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./taskEditorFields.module.css";
 import { priorityLabels } from "../../../../shared/constants/priorityLabels";

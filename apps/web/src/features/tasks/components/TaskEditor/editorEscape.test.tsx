@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { AppDialogProvider } from "../../../../shared/components/appDialog/appDialog";
-import { TaskEditor } from "./taskEditor";
+import { AppDialogProvider } from "../../../../shared/components/AppDialog";
+import { TaskEditor } from "./index";
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {

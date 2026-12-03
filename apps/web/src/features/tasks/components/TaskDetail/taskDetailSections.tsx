@@ -1,6 +1,6 @@
-import { Alert } from "../../../../shared/components/alert/alert";
-import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
-import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
+import { Alert } from "../../../../shared/components/Alert";
+import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { bindStyles } from "../../../../shared/utils/classNames";

@@ -96,6 +96,50 @@ export function ProgressLegend() {
     </div>
   );
 }
+function MonthHeading({ firstDate }: { firstDate?: string }) {
+  return (
+    <>
+      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+        <span key={day} className={cx("weekday-heading")}>
+          {day}
+        </span>
+      ))}
+      {firstDate &&
+        Array.from(
+          { length: DateTime.fromISO(firstDate).weekday - 1 },
+          (_, index) => <span key={`blank-${index}`} aria-hidden="true" />,
+        )}
+    </>
+  );
+}
+
+export function DayStripSkeleton({
+  firstDate,
+  dayCount,
+  month,
+}: {
+  firstDate: string;
+  dayCount: number;
+  month: boolean;
+}) {
+  return (
+    <span className={cx("day-strip")} aria-hidden="true">
+      {month && <MonthHeading firstDate={firstDate} />}
+      {Array.from({ length: dayCount }, (_, index) => (
+        <span className={cx("day-progress day-progress-skeleton")} key={index}>
+          <Skeleton width="32px" height={11} />
+          <Skeleton
+            width="var(--day-progress-ring-size)"
+            height="var(--day-progress-ring-size)"
+            variant="circle"
+          />
+          <Skeleton width="30px" height={9} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function DayStrip({
   days,
   onOpen,
@@ -109,18 +153,7 @@ export function DayStrip({
 }) {
   return (
     <div className={cx("day-strip")}>
-      {month &&
-        ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-          <span key={d} className={cx("weekday-heading")}>
-            {d}
-          </span>
-        ))}
-      {month &&
-        days.length > 0 &&
-        Array.from(
-          { length: DateTime.fromISO(days[0].date).weekday - 1 },
-          (_, i) => <span key={`blank-${i}`} aria-hidden="true" />,
-        )}
+      {month && <MonthHeading firstDate={days[0]?.date} />}
       {days.map((d) => {
         const zone = d.finalized ? null : supportedBrowserTimezone(d.timezone);
         const currentDate = zone

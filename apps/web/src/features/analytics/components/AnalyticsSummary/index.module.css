@@ -139,3 +139,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.skeleton-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}

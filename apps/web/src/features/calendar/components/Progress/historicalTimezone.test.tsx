@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { DayStrip } from "./index";
+import { DayStrip, DayStripSkeleton } from "./index";
 import { calendarEvents } from "../../utils/calendarEvents";
 import type { Task, Day } from "../../../../shared/api/domainTypes";
 const unsupported = "America/Coyhaique";
@@ -79,4 +79,39 @@ it("keeps a live day accessible when its timezone comparison is unavailable", ()
     screen.getByText(/Update your browser to compare dates/),
   ).toBeVisible();
   expect(screen.queryByText("Upcoming")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["2026-12-01", 31, 1],
+  ["2026-08-01", 31, 5],
+  ["2027-02-01", 28, 0],
+])(
+  "aligns the monthly loading grid with the loaded first day (%s)",
+  (date, dayCount, offset) => {
+    const { container, rerender } = render(
+      <DayStripSkeleton firstDate={date} dayCount={dayCount} month />,
+    );
+    const grid = container.querySelector(".day-strip")!;
+    expect(grid.querySelectorAll(".weekday-heading")).toHaveLength(7);
+    expect(grid.querySelectorAll(".day-progress")).toHaveLength(dayCount);
+    const firstLoadingDay = grid.querySelector(".day-progress");
+    expect(Array.from(grid.children).indexOf(firstLoadingDay!)).toBe(
+      7 + offset,
+    );
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    rerender(<DayStrip days={[{ ...day, date }]} onOpen={vi.fn()} month />);
+    const loadedGrid = container.querySelector(".day-strip")!;
+    expect(
+      Array.from(loadedGrid.children).indexOf(screen.getByRole("button")),
+    ).toBe(7 + offset);
+  },
+);
+
+it("renders seven noninteractive weekly placeholders without weekday headings", () => {
+  const { container } = render(
+    <DayStripSkeleton firstDate="2026-11-23" dayCount={7} month={false} />,
+  );
+  expect(container.querySelectorAll(".weekday-heading")).toHaveLength(0);
+  expect(container.querySelectorAll(".day-progress")).toHaveLength(7);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

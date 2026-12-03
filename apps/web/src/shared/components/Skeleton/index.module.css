@@ -2,10 +2,12 @@
 .circle {
   display: inline-block;
   flex-shrink: 0;
-  max-width: 100%;
   vertical-align: middle;
   background: var(--color-skeleton);
   border-radius: var(--radius);
+}
+.rect {
+  max-width: 100%;
 }
 .circle {
   border-radius: 50%;

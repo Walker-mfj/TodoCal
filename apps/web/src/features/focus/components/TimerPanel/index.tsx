@@ -1,13 +1,13 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { FormLabel } from "../../../../shared/components/formField/formField";
-import { Input } from "../../../../shared/components/input/input";
-import { Button } from "../../../../shared/components/button/button";
+import { Alert } from "../../../../shared/components/Alert";
+import { FormLabel } from "../../../../shared/components/FormField";
+import { Input } from "../../../../shared/components/Input";
+import { Button } from "../../../../shared/components/Button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./timerPanel.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useRef, useState } from "react";

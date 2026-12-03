@@ -1,8 +1,8 @@
-import { FormLabel } from "../../../../shared/components/formField/formField";
-import { Select } from "../../../../shared/components/select/select";
-import { Button } from "../../../../shared/components/button/button";
-import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
-import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
+import { FormLabel } from "../../../../shared/components/FormField";
+import { Select } from "../../../../shared/components/Select";
+import { Button } from "../../../../shared/components/Button";
+import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./timerTaskPicker.module.css";
 import type { Task } from "../../../../shared/api/domainTypes";

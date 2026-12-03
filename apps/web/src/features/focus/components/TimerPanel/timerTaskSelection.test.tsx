@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { TimerPanel } from "./timerPanel";
+import { TimerPanel } from "./index";
 const mocks = vi.hoisted(() => ({ read: vi.fn(), query: null as any }));
 vi.mock("../../../auth", () => ({
   useSession: () => ({ session: { user: { id: "owner" } }, read: mocks.read }),

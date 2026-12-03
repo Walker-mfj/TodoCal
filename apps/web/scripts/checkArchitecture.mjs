@@ -45,13 +45,13 @@ export function checkArchitecture(project = web) {
       ) {
         const tag = node.tagName.getText(source);
         const owners = {
-          button: ["Button", "button"],
-          input: ["Input or Checkbox", "input", "checkbox"],
-          select: ["Select", "select"],
-          textarea: ["TextArea", "textArea"],
-          fieldset: ["Fieldset", "fieldset"],
-          details: ["Collapsible", "collapsible"],
-          summary: ["Collapsible", "collapsible"],
+          button: ["Button", "Button"],
+          input: ["Input or Checkbox", "Input", "Checkbox"],
+          select: ["Select", "Select"],
+          textarea: ["TextArea", "TextArea"],
+          fieldset: ["Fieldset", "Fieldset"],
+          details: ["Collapsible", "Collapsible"],
+          summary: ["Collapsible", "Collapsible"],
         };
         const role = node.attributes.properties.find(
           (attribute) =>
@@ -68,8 +68,8 @@ export function checkArchitecture(project = web) {
               ? role.expression.text
               : undefined;
         const interactiveOwners = {
-          combobox: ["Combobox", "combobox"],
-          switch: ["Switch", "switch"],
+          combobox: ["Combobox", "Combobox"],
+          switch: ["Switch", "Switch"],
         };
         const requiredOwners = [
           Object.hasOwn(owners, tag) ? owners[tag] : undefined,
@@ -81,7 +81,7 @@ export function checkArchitecture(project = web) {
           if (
             owner &&
             !owner.slice(1).some((dir) => {
-              return relative === `shared/components/${dir}/${dir}.tsx`;
+              return relative === `shared/components/${dir}/index.tsx`;
             })
           ) {
             const position = node.getStart(source);

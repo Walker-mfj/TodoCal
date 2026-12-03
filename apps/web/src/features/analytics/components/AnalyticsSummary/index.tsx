@@ -13,11 +13,45 @@ import {
 } from "../../../../shared/utils/progress";
 import { dateLabel } from "../../../../shared/utils/dateUtils";
 import { Ring } from "../../../../shared/components/ProgressRing";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 export type PeriodReport = components["schemas"]["PeriodReport"];
 export type AnalyticsDay = components["schemas"]["AnalyticsDay"];
 export function duration(seconds: number) {
   const mins = Math.floor(Math.abs(seconds) / 60);
   return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+}
+export function AnalyticsSummarySkeleton() {
+  return (
+    <>
+      <span className={cx("analytics-metrics")} aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <span
+            className={cx(index === 0 ? "metric plan-metric" : "metric")}
+            key={index}
+          >
+            <Skeleton width="70%" height={14} />
+            {index === 0 ? (
+              <Skeleton width={70} height={70} variant="circle" />
+            ) : (
+              <Skeleton width="60%" height={25} />
+            )}
+            <Skeleton width="90%" height={12} />
+          </span>
+        ))}
+      </span>
+      <span className={cx("period-comparison skeleton-section")}>
+        <Skeleton width="75%" height={14} />
+        <Skeleton width="95%" height={12} />
+        <Skeleton width="60%" height={12} />
+      </span>
+      {[0, 1].map((index) => (
+        <span className={cx("daily-chart skeleton-section")} key={index}>
+          <Skeleton width="180px" height={16} />
+          <Skeleton height={160} />
+        </span>
+      ))}
+    </>
+  );
 }
 export function AnalyticsSummary({
   report,

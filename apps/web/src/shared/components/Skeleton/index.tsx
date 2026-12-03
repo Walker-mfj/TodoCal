@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import styles from "./index.module.css";
 export function Skeleton({
   width = "100%",
@@ -16,4 +16,22 @@ export function Skeleton({
       style={{ width, height }}
     />
   );
+}
+
+export function SkeletonStack({
+  children,
+  gap = "sm",
+}: {
+  children: ReactNode;
+  gap?: "sm" | "md" | "lg";
+}) {
+  return (
+    <span className={styles.stack} style={{ gap: `var(--space-${gap})` }}>
+      {children}
+    </span>
+  );
+}
+
+export function SkeletonRow({ children }: { children: ReactNode }) {
+  return <span className={styles.row}>{children}</span>;
 }

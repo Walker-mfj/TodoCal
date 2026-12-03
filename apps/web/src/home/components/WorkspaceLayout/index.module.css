@@ -133,8 +133,9 @@
   }
 }
 .calendar-workspace :global(.progress-hero) {
+  --progress-hero-ring-size: 40px;
+  --progress-hero-gap: 12px;
   padding: 8px 12px;
-  gap: 12px;
   margin-bottom: 12px;
   flex-wrap: nowrap;
 }
@@ -145,8 +146,8 @@
   margin-bottom: 3px;
 }
 .calendar-workspace :global(.progress-hero) :global(.progress-ring) {
-  width: 40px;
-  height: 40px;
+  width: var(--progress-hero-ring-size);
+  height: var(--progress-hero-ring-size);
 }
 .calendar-workspace :global(.progress-hero) :global(.progress-ring) > span {
   width: 33px;

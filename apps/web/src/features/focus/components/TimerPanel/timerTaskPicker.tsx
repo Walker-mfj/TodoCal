@@ -2,7 +2,10 @@ import { FormLabel } from "../../../../shared/components/FormField";
 import { Select } from "../../../../shared/components/Select";
 import { Button } from "../../../../shared/components/Button";
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonStack,
+} from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./timerTaskPicker.module.css";
 import type { Task } from "../../../../shared/api/domainTypes";
@@ -52,9 +55,11 @@ export function TimerTaskPicker({
       </small>
       {choices.isPending && (
         <small>
-          <LoadingRegion label="Loading tasks…">
-            <Skeleton width="70%" height={20} />
-            <Skeleton width="95%" height={14} />
+          <LoadingRegion label="Loading tasks…" layout="block">
+            <SkeletonStack>
+              <Skeleton width="70%" height={20} />
+              <Skeleton width="95%" height={14} />
+            </SkeletonStack>
           </LoadingRegion>
         </small>
       )}

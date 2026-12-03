@@ -1,6 +1,10 @@
 import { Alert } from "../../../../shared/components/Alert";
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonRow,
+  SkeletonStack,
+} from "../../../../shared/components/Skeleton";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { bindStyles } from "../../../../shared/utils/classNames";
@@ -30,16 +34,17 @@ export function TaskRecurrenceDetails({
       <h3>Repeating task</h3>
       {series.isPending ? (
         <div>
-          <LoadingRegion label="Loading repeat details…">
-            {[0, 1, 2].map((row) => (
-              <span
-                key={row}
-                style={{ display: "flex", gap: 12, marginBlock: 12 }}
-              >
-                <Skeleton width={32} height={32} variant="circle" />
-                <Skeleton width="70%" height={28} />
-              </span>
-            ))}
+          <LoadingRegion label="Loading repeat details…" layout="block">
+            <SkeletonStack gap="md">
+              <Skeleton width="80%" />
+              {[0, 1, 2].map((row) => (
+                <SkeletonRow key={row}>
+                  <Skeleton width="30%" height={12} />
+                  <Skeleton width="55%" height={14} />
+                </SkeletonRow>
+              ))}
+              <Skeleton width="95%" height={12} />
+            </SkeletonStack>
           </LoadingRegion>
         </div>
       ) : series.error ? (
@@ -98,16 +103,15 @@ export function TaskFocusHistory({
       <h3>Focus sessions</h3>
       {focus.isPending ? (
         <div>
-          <LoadingRegion label="Loading sessions…">
-            {[0, 1, 2].map((row) => (
-              <span
-                key={row}
-                style={{ display: "flex", gap: 12, marginBlock: 12 }}
-              >
-                <Skeleton width={32} height={32} variant="circle" />
-                <Skeleton width="70%" height={28} />
-              </span>
-            ))}
+          <LoadingRegion label="Loading sessions…" layout="block">
+            <SkeletonStack gap="md">
+              {[0, 1, 2].map((row) => (
+                <SkeletonStack key={row}>
+                  <Skeleton width="75%" height={14} />
+                  <Skeleton width="90%" height={12} />
+                </SkeletonStack>
+              ))}
+            </SkeletonStack>
           </LoadingRegion>
         </div>
       ) : focus.error ? (

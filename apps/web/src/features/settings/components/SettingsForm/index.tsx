@@ -11,7 +11,10 @@ import { useSuccessToast } from "../../../../shared/components/Toast";
 
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonStack,
+} from "../../../../shared/components/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { playTimerSound, timerSounds } from "../../../focus";
 import { ContentCard } from "../../../../shared/components/ContentCard";
@@ -95,13 +98,15 @@ export function SettingsForm(props: Props) {
           </>
         ) : (
           <p>
-            <LoadingRegion label="Loading settings…">
-              {[0, 1, 2, 3].map((row) => (
-                <span key={row} style={{ display: "block", marginBlock: 16 }}>
-                  <Skeleton width="40%" />
-                  <Skeleton width="100%" height={40} />
-                </span>
-              ))}
+            <LoadingRegion label="Loading settings…" layout="block">
+              <SkeletonStack gap="md">
+                {[0, 1, 2, 3].map((row) => (
+                  <SkeletonStack key={row}>
+                    <Skeleton width="40%" />
+                    <Skeleton height={40} />
+                  </SkeletonStack>
+                ))}
+              </SkeletonStack>
             </LoadingRegion>
           </p>
         )}

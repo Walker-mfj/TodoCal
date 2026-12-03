@@ -2,7 +2,11 @@
 import { Alert } from "../../../shared/components/Alert";
 import { LoadingRegion } from "../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonRow,
+  SkeletonStack,
+} from "../../../shared/components/Skeleton";
 import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
@@ -41,16 +45,25 @@ export function DayDetailPanel({
     >
       {day.isPending ? (
         <div>
-          <LoadingRegion label="Loading day…">
-            {[0, 1, 2].map((row) => (
-              <span
-                key={row}
-                style={{ display: "flex", gap: 12, marginBlock: 12 }}
-              >
-                <Skeleton width={32} height={32} variant="circle" />
-                <Skeleton width="70%" height={28} />
+          <LoadingRegion label="Loading day…" layout="block">
+            <SkeletonStack gap="md">
+              <span style={{ alignSelf: "center" }}>
+                <Skeleton width={72} height={72} variant="circle" />
               </span>
-            ))}
+              <Skeleton width="100%" height={16} />
+              <Skeleton width="70%" height={12} />
+              <Skeleton width="90%" height={14} />
+              <Skeleton width="60%" height={20} />
+              {[0, 1, 2].map((row) => (
+                <SkeletonRow key={row}>
+                  <Skeleton width={18} height={18} variant="circle" />
+                  <SkeletonStack>
+                    <Skeleton width="80%" height={14} />
+                    <Skeleton width="55%" height={12} />
+                  </SkeletonStack>
+                </SkeletonRow>
+              ))}
+            </SkeletonStack>
           </LoadingRegion>
         </div>
       ) : day.error ? (

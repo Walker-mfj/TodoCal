@@ -152,9 +152,7 @@ export function NotificationSettings({
         aria-labelledby="notifications-heading"
       >
         <h3 id="notifications-heading">Reminders</h3>
-        <p className={cx("muted")}>
-          Choose which reminders you want to receive.
-        </p>
+        <p className={cx("muted")}>Choose which reminders to receive.</p>
         <div className={cx("device-status")}>
           {checking ? (
             <p style={{ flex: 1, minWidth: 0 }}>
@@ -196,9 +194,7 @@ export function NotificationSettings({
             )}
         </div>
         {!state.publicKey && (
-          <p className={cx("muted")}>
-            Notifications are not available yet.
-          </p>
+          <p className={cx("muted")}>Notifications are not available yet.</p>
         )}
         {!!state.publicKey && !supportsBrowserPush() && (
           <p>

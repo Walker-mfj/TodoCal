@@ -5,16 +5,20 @@ import { randomUUID } from "node:crypto";
 async function audit(page: Page, name: string) {
   // Audit the settled theme, not a mixed foreground/background halfway through
   // the controls' color transition. No accessibility rules are disabled.
-  await page.evaluate(async () => {
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.effect?.getComputedTiming().iterations !== Infinity,
-        )
-        .map((animation) => animation.finished.catch(() => {})),
-    );
+  await page.evaluate(() => {
+    // Finish finite, playing transitions instead of awaiting animations that
+    // can stay paused or pending on a hidden element indefinitely.
+    for (const animation of document.getAnimations()) {
+      const timing = animation.effect?.getComputedTiming();
+      if (
+        !timing ||
+        !Number.isFinite(timing.endTime) ||
+        animation.playbackRate === 0 ||
+        animation.playState !== "running"
+      )
+        continue;
+      animation.finish();
+    }
   });
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -72,6 +76,17 @@ test("WCAG A/AA audit of authentication, every workspace, editor errors and time
     ]) {
       await page.getByRole("button", { name: view, exact: true }).click();
       await audit(page, `${theme} ${view}`);
+      if (view === "Settings") {
+        await page
+          .locator("summary")
+          .filter({ hasText: "Focus & sound" })
+          .click();
+        await page
+          .locator("summary")
+          .filter({ hasText: "Notifications" })
+          .click();
+        await audit(page, `${theme} expanded settings`);
+      }
       if (view === "Calendar") {
         await page.locator(".fc-next-button").click();
         await expect(

@@ -13,17 +13,21 @@ import { ToastProvider } from "../../../../shared/components/Toast";
 function render(ui: Parameters<typeof renderWithProvider>[0]) {
   return renderWithProvider(ui, { wrapper: ToastProvider });
 }
+function sectionSummary(name: string) {
+  return screen
+    .getByText(name, { selector: "summary .group-title" })
+    .closest("summary")!;
+}
+
 async function openSections() {
   await screen.findByLabelText("Scheduled task reminders");
   await waitFor(() =>
     expect(screen.getByLabelText("Appearance")).toBeEnabled(),
   );
   for (const name of ["Focus & sound", "Notifications"]) {
-    const summary = screen.getByText(name, { selector: "summary" });
+    const summary = sectionSummary(name);
     if (!summary.parentElement?.hasAttribute("open")) fireEvent.click(summary);
-    await waitFor(() =>
-      expect(summary.parentElement).toHaveAttribute("open"),
-    );
+    await waitFor(() => expect(summary.parentElement).toHaveAttribute("open"));
   }
 }
 
@@ -267,7 +271,7 @@ it.each([
     fireEvent.change(screen.getByLabelText(label), {
       target: { value: String(value) },
     });
-    fireEvent.click(screen.getByText("Focus & sound", { selector: "summary" }));
+    fireEvent.click(sectionSummary("Focus & sound"));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByLabelText(label)).toHaveFocus();
@@ -575,8 +579,8 @@ it("disables unchanged saves, preserves disclosure edits, and resets on remount"
   const appearance = await screen.findByLabelText("Appearance");
   await waitFor(() => expect(appearance).toBeEnabled());
   const save = screen.getByRole("button", { name: "Save changes" });
-  const focus = screen.getByText("Focus & sound", { selector: "summary" });
-  const reminders = screen.getByText("Notifications", { selector: "summary" });
+  const focus = sectionSummary("Focus & sound");
+  const reminders = sectionSummary("Notifications");
   expect(focus.parentElement).not.toHaveAttribute("open");
   expect(reminders.parentElement).not.toHaveAttribute("open");
   expect(save).toBeDisabled();
@@ -594,7 +598,9 @@ it("disables unchanged saves, preserves disclosure edits, and resets on remount"
   expect(save).toBeDisabled();
   fireEvent.change(volume, { target: { value: "58" } });
   fireEvent.click(focus);
+  await waitFor(() => expect(focus.parentElement).not.toHaveAttribute("open"));
   fireEvent.click(focus);
+  await waitFor(() => expect(focus.parentElement).toHaveAttribute("open"));
   expect(volume).toHaveValue("58");
   fireEvent.click(screen.getByLabelText("Scheduled task reminders"));
   expect(save).toBeEnabled();
@@ -602,7 +608,9 @@ it("disables unchanged saves, preserves disclosure edits, and resets on remount"
   view.unmount();
   render(<SettingsForm {...props} />);
   await openSections();
-  expect(screen.getByRole("slider", { name: "Sound volume" })).toHaveValue("75");
+  expect(screen.getByRole("slider", { name: "Sound volume" })).toHaveValue(
+    "75",
+  );
   expect(screen.getByLabelText("Scheduled task reminders")).not.toBeChecked();
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   expect(execute).not.toHaveBeenCalled();

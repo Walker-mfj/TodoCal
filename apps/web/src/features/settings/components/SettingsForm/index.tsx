@@ -1,4 +1,5 @@
 "use client";
+import { Bell, ChevronDown, Settings2, Timer } from "lucide-react";
 import { Alert } from "../../../../shared/components/Alert";
 import { Collapsible } from "../../../../shared/components/Collapsible";
 import { FormField, FormLabel } from "../../../../shared/components/FormField";
@@ -41,6 +42,31 @@ import { useAccountDraft } from "../../../../shared/hooks/useAccountDraft";
 import type { Settings } from "../../../../shared/api/domainTypes";
 import type { Execute } from "../../../../shared/api/apiClient";
 import { useCommand } from "../../../../shared/hooks/useCommand";
+function SettingsGroupSummary({
+  title,
+  description,
+  icon: Icon,
+}: {
+  title: string;
+  description: string;
+  icon: typeof Settings2;
+}) {
+  return (
+    <>
+      <Icon className={cx("group-icon")} size={20} aria-hidden="true" />
+      <span className={cx("group-copy")}>
+        <span className={cx("group-title")}>{title}</span>
+        <span className={cx("group-description")}>{description}</span>
+      </span>
+      <ChevronDown
+        className={cx("group-chevron")}
+        size={18}
+        aria-hidden="true"
+      />
+    </>
+  );
+}
+
 type WorkspaceDraft = {
   settings: Settings;
   notifications: NotificationPreferences;
@@ -352,10 +378,9 @@ function SettingsEditor({
     (!isDirty && !command.uncertain);
   return (
     <ContentCard>
-      <p className={cx("eyebrow")}>MAKE IT YOURS</p>
       <h2>Settings</h2>
-      <p className={cx("muted")}>
-        Your workspace, focus routine, and reminders in one place.
+      <p className={cx("settings-description")}>
+        Manage your workspace, focus routine, and notifications.
       </p>
       <ValidatedForm
         onSubmit={(e) => {
@@ -392,7 +417,13 @@ function SettingsEditor({
           <Collapsible
             className={cx("group")}
             summaryClassName={cx("group-summary")}
-            summary="General"
+            summary={
+              <SettingsGroupSummary
+                title="General"
+                description="Appearance and timezone"
+                icon={Settings2}
+              />
+            }
             defaultOpen
           >
             <section className={cx("section")}>
@@ -413,15 +444,21 @@ function SettingsEditor({
               <p className={cx("muted")}>
                 Timed tasks and deadlines keep the same actual moments; their
                 displayed dates and times change. Date-only tasks and saved
-                history keep their dates. Changing timezone can finalize days that
-                have ended.
+                history keep their dates. Changing timezone can finalize days
+                that have ended.
               </p>
             </section>
           </Collapsible>
           <Collapsible
             className={cx("group")}
             summaryClassName={cx("group-summary")}
-            summary="Focus & sound"
+            summary={
+              <SettingsGroupSummary
+                title="Focus & sound"
+                description="Timer duration, breaks and completion sound"
+                icon={Timer}
+              />
+            }
           >
             <section className={cx("section")}>
               <h3>Focus & breaks</h3>
@@ -443,7 +480,9 @@ function SettingsEditor({
                     min={1}
                     max={60}
                     value={draft.shortBreakMinutes}
-                    onChange={(e) => field("shortBreakMinutes", +e.target.value)}
+                    onChange={(e) =>
+                      field("shortBreakMinutes", +e.target.value)
+                    }
                   />
                 </FormField>
                 <FormField label="Long break minutes">
@@ -530,16 +569,20 @@ function SettingsEditor({
                   {previewError}
                 </Alert>
               )}
-              <p>
-                Play a sound when the timer finishes.
-              </p>
+              <p>Play a sound when the timer finishes.</p>
             </section>
           </Collapsible>
         </Fieldset>
         <Collapsible
           className={cx("group")}
           summaryClassName={cx("group-summary")}
-          summary="Notifications"
+          summary={
+            <SettingsGroupSummary
+              title="Notifications"
+              description="Reminders, quiet hours and devices"
+              icon={Bell}
+            />
+          }
         >
           <NotificationSettings
             owner={owner}
@@ -603,14 +646,16 @@ function SettingsEditor({
             </div>
           </Alert>
         )}
-        <Button
-          color="primary"
-          variant="solid"
-          disabled={saveDisabled}
-          loading={Boolean(command.busy)}
-        >
-          {command.uncertain ? "Retry save" : "Save changes"}
-        </Button>
+        <div className={cx("save-row")}>
+          <Button
+            color={saveDisabled && !command.busy ? "default" : "primary"}
+            variant={saveDisabled && !command.busy ? "filled" : "solid"}
+            disabled={saveDisabled}
+            loading={Boolean(command.busy)}
+          >
+            {command.uncertain ? "Retry save" : "Save changes"}
+          </Button>
+        </div>
       </ValidatedForm>
     </ContentCard>
   );

@@ -4,6 +4,8 @@ import { FormField } from "../../../../shared/components/FormField";
 import { Fieldset } from "../../../../shared/components/Fieldset";
 import { Input } from "../../../../shared/components/Input";
 import { Button } from "../../../../shared/components/Button";
+import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -21,17 +23,21 @@ import { useConfirm } from "../../../../shared/components/AppDialog";
 import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useAccountDraft } from "../../../../shared/hooks/useAccountDraft";
 import { useCommand } from "../../../../shared/hooks/useCommand";
-import type { Execute } from "../../../../shared/api/apiClient";
+import { errorMessage, type Execute } from "../../../../shared/api/apiClient";
 import type { Group } from "../../../../shared/api/domainTypes";
 const palette = groupPalette;
 export function Groups({
   owner,
   groups,
+  loading = false,
+  error,
   execute,
   disabled,
 }: {
   owner: string;
-  groups: Group[];
+  groups: Group[] | undefined;
+  loading?: boolean;
+  error?: unknown;
   execute: Execute;
   disabled: boolean;
 }) {
@@ -68,46 +74,71 @@ export function Groups({
         Deleting a group keeps its tasks and their history.
       </p>
       <div className={cx("group-list")}>
-        {groups.map((g) => (
+        {error != null && <Alert tone="error">{errorMessage(error)}</Alert>}
+        {groups === undefined && loading && error == null ? (
+          <LoadingRegion label="Loading groups…">
+            {[0, 1, 2].map((row) => (
+              <span className={cx("group-row")} key={row}>
+                <span className={cx("group-name")}>
+                  <Skeleton width={8} height={8} variant="circle" />
+                  <Skeleton width="60%" height={16} />
+                </span>
+                <span className={cx("group-actions")}>
+                  <Skeleton width={46} height={36} />
+                  <Skeleton width={60} height={36} />
+                </span>
+              </span>
+            ))}
+          </LoadingRegion>
+        ) : groups === undefined && error == null ? (
+          <p className={cx("muted")}>Group list is unavailable.</p>
+        ) : groups?.length === 0 ? (
+          <p className={cx("muted")}>No groups yet.</p>
+        ) : null}
+        {groups?.map((g) => (
           <div className={cx("group-row")} key={g.id}>
-            <span className={cx("dot")} style={{ background: g.color }} />
-            <strong>{g.name}</strong>
-            <Button
-              disabled={command.busy || command.uncertain}
-              onClick={() => {
-                setEditing(g);
-                setName(g.name);
-                setColor(g.color);
-                setCustom(!palette.some(([, hex]) => hex === g.color));
-              }}
-            >
-              Edit
-            </Button>
-            <Button
-              color="danger"
-              disabled={disabled || command.busy || command.uncertain}
-              onClick={async () => {
-                if (
-                  await confirm(
-                    `Delete group “${g.name}”? Tasks will be kept.`,
-                    {
-                      title: "Delete group?",
-                      confirmLabel: "Delete group",
-                      destructive: true,
-                    },
+            <div className={cx("group-name")}>
+              <span className={cx("dot")} style={{ background: g.color }} />
+              <strong>{g.name}</strong>
+            </div>
+            <div className={cx("group-actions")}>
+              <Button
+                disabled={command.busy || command.uncertain}
+                onClick={() => {
+                  setEditing(g);
+                  setName(g.name);
+                  setColor(g.color);
+                  setCustom(!palette.some(([, hex]) => hex === g.color));
+                }}
+              >
+                Edit
+              </Button>
+              <Button
+                color="danger"
+                disabled={disabled || command.busy || command.uncertain}
+                onClick={async () => {
+                  if (
+                    await confirm(
+                      `Delete group “${g.name}”? Tasks will be kept.`,
+                      {
+                        title: "Delete group?",
+                        confirmLabel: "Delete group",
+                        destructive: true,
+                      },
+                    )
                   )
-                )
-                  void runCommand(
-                    `/groups/${g.id}`,
-                    "DELETE",
-                    { expectedRevision: g.revision },
-                    clear,
-                  );
-              }}
-              loading={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
-            >
-              Delete
-            </Button>
+                    void runCommand(
+                      `/groups/${g.id}`,
+                      "DELETE",
+                      { expectedRevision: g.revision },
+                      clear,
+                    );
+                }}
+                loading={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
+              >
+                Delete
+              </Button>
+            </div>
           </div>
         ))}
       </div>

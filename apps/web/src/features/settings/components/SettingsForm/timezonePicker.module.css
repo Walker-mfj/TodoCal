@@ -1,0 +1,12 @@
+.picker {
+  position: relative;
+  min-width: 0;
+}
+.device {
+  margin-top: 8px;
+}
+.hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-muted);
+}

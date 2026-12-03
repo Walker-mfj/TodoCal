@@ -28,6 +28,10 @@ export function checkArchitecture(project = web) {
   const edges = new Map();
   for (const file of files) {
     const from = path.relative(root, file).split(path.sep);
+    const relative = from.join("/");
+    const checkControls =
+      !/\.(test|spec)\.[cm]?[jt]sx?$/.test(relative) &&
+      !from.some((part) => ["__tests__", "test", "tests"].includes(part));
     const source = ts.createSourceFile(
       file,
       fs.readFileSync(file, "utf8"),
@@ -35,6 +39,59 @@ export function checkArchitecture(project = web) {
       false,
     );
     function visit(node) {
+      if (
+        checkControls &&
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
+      ) {
+        const tag = node.tagName.getText(source);
+        const owners = {
+          button: ["Button", "Button"],
+          input: ["Input or Checkbox", "Input", "Checkbox"],
+          select: ["Select", "Select"],
+          textarea: ["TextArea", "TextArea"],
+          fieldset: ["Fieldset", "Fieldset"],
+          details: ["Collapsible", "Collapsible"],
+          summary: ["Collapsible", "Collapsible"],
+        };
+        const role = node.attributes.properties.find(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(source) === "role",
+        )?.initializer;
+        const literalRole =
+          role && ts.isStringLiteral(role)
+            ? role.text
+            : role &&
+                ts.isJsxExpression(role) &&
+                role.expression &&
+                ts.isStringLiteralLike(role.expression)
+              ? role.expression.text
+              : undefined;
+        const interactiveOwners = {
+          combobox: ["Combobox", "Combobox"],
+          switch: ["Switch", "Switch"],
+        };
+        const requiredOwners = [
+          Object.hasOwn(owners, tag) ? owners[tag] : undefined,
+          literalRole && Object.hasOwn(interactiveOwners, literalRole)
+            ? interactiveOwners[literalRole]
+            : undefined,
+        ];
+        for (const owner of requiredOwners) {
+          if (
+            owner &&
+            !owner.slice(1).some((dir) => {
+              return relative === `shared/components/${dir}/index.tsx`;
+            })
+          ) {
+            const position = node.getStart(source);
+            const { line } = source.getLineAndCharacterOfPosition(position);
+            problems.add(
+              relative + ":" + (line + 1) + " must use shared " + owner[0],
+            );
+          }
+        }
+      }
       let specifier;
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
         specifier = node.moduleSpecifier;

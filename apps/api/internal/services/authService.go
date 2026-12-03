@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"focuscalendar/internal/database"
+	"focuscalendar/internal/diagnostics"
 	"net/mail"
 	"strings"
 	"time"
@@ -106,12 +107,13 @@ func (s *Auth) Register(ctx context.Context, in Credentials, ip string) (Session
 	if e != nil {
 		return SessionResult{}, e
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer database.Rollback(ctx, tx)
 	u := User{ID: uuid.NewString(), Email: email}
 	_, e = repository.InsertAccount(ctx, tx, u.ID, u.Email, hash)
 	if e != nil {
 		var pe *pgconn.PgError
 		if errors.As(e, &pe) && pe.Code == "23505" {
+			diagnostics.RecordHandledConstraint(ctx)
 			return SessionResult{}, &Fault{Code: "registration", Message: "Unable to create this account. Try signing in."}
 		}
 		return SessionResult{}, e
@@ -153,7 +155,7 @@ func (s *Auth) Login(ctx context.Context, in Credentials, ip string) (SessionRes
 	if e != nil {
 		return SessionResult{}, e
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer database.Rollback(ctx, tx)
 	// Recheck under the same row lock used by password changes.
 	var currentHash string
 	e = repository.LockPasswordHash(ctx, tx, u.ID, &currentHash)
@@ -185,7 +187,7 @@ func (s *Auth) Password(ctx context.Context, p Principal, in PasswordInput, ip s
 	if e != nil {
 		return e
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer database.Rollback(ctx, tx)
 	var hash string
 	e = repository.LockAccountPassword(ctx, tx, p.ID, &hash)
 	if e != nil {

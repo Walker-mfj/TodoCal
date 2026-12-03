@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/localdate"
 	"focuscalendar/internal/repository"
 
@@ -18,6 +19,8 @@ func Materialize(ctx context.Context, tx pgx.Tx, user, zone, from, to string, no
 // selected restricts the scheduler batch; explicitSeries retains the separate
 // user-command permission to materialize against a finalized snapshot.
 func materializeSelected(ctx context.Context, tx pgx.Tx, user, zone, from, to string, now time.Time, selected string, explicitSeries ...string) error {
+	ctx, finish := diagnostics.StartStage(ctx, diagnostics.PlanningMaterialize)
+	defer finish()
 	explicit := ""
 	if len(explicitSeries) > 0 {
 		explicit = explicitSeries[0]

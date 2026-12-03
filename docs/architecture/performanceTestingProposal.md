@@ -1,6 +1,6 @@
 # Performance testing infrastructure proposal
 
-Status: proposed (documentation only). [PR #63](https://github.com/Walker-mfj/TodoCal/pull/63) implements the initial Stage A–C code (request cancellation, observability and Calendar/DayReport batching). This document is the single follow-up plan for reusable performance testing, outstanding verification and measured Stage D/E work; the superseded calendarPerformanceObservabilityProposal.md is removed from #63. PR #65 does not implement D/E or claim measured speedups. Merge #63 before running its new benchmark and instrumentation; this documentation PR has no runtime branch dependency.
+Status: initial Phase 1 implementation in PR #65. PR #63 is merged into the base. See [the executable local runbook](../../tests/performance/README.md) for implemented commands, safety guards, fixtures and measurement limits. This document retains the broader acceptance plan and A–C rollout checklist. Richer fixtures, full request/transaction benchmarks, k6 and optional CI remain outstanding; Stage D/E still require separate measured implementation PRs. No production speedup or capacity is claimed.
 
 ## 1. Goals and technology choices
 
@@ -10,10 +10,10 @@ Use Go testing.B, benchstat (pinned development tool), PostgreSQL EXPLAIN (ANALY
 
 ## 2. Proposed layout and workflow
 
-Paths are tentative, not claims about existing files:
-- apps/api/cmd/perfseed: Go command for synthetic fixture generation; share helpers with integration benchmarks under an internal test-support package.
+Initial implemented layout (see the runbook for the narrower current scope):
+- apps/api/cmd/perfseed: Go command backed by apps/api/internal/perftest; guarded local seeding and read-only EXPLAIN.
 - Benchmarks in *_test.go beside relevant repository/service code, following existing integration build tags.
-- tests/performance/: profiles, k6 TypeScript scenarios, isolated Docker Compose configuration, README and result schema. Keep k6 tooling outside web production dependencies.
+- tests/performance/: isolated Docker Compose configuration, command runner, pinned benchstat and README. k6 scenarios are not implemented yet.
 
 Workflow: start isolated DB -> apply current migrations -> generate fixture -> validate invariants and ANALYZE -> capture fixture manifest -> run baseline -> restore identical fixture for candidate -> compare results -> archive report. Seed and setup time are excluded from request measurements. Offer repeatable commands for local users and a manual CI workflow later. Pin PostgreSQL major version to target deployment and record tool versions.
 
@@ -85,14 +85,14 @@ Apply as developer/AI review guidance first; integrate with existing repo guidel
 
 ## 12. Implementation sequence and acceptance
 
-- [ ] Phase 1a: audit existing fixtures, migrations, benchmark helpers and repo conventions; agree final layout and safety guards. Dedicated performance DB cannot point to production; seed/reset commands documented.
+- [x] Phase 1a: audit existing fixtures, migrations, benchmark helpers and repo conventions; agree final layout and safety guards. Dedicated performance DB cannot point to production; seed/reset commands documented.
 - [ ] Phase 1b: deterministic profiles generate valid data and reproduce logical fingerprint; verify settled/unsettled, DST, snapshot and tenant invariants; record seed time and storage.
 - [ ] Phase 1c: current-main CalendarCommand/DayReport baseline using agreed #63 scenarios, repeated Go benchmarks and query counts, representative EXPLAIN plans, parity tests. Record environment and limitations. Stage C code already exists in #63: capture the pre-C comparison with its frozen legacy benchmark and, for end-to-end measurements, the pinned pre-C revision using the same fixture. Reuse the post-C baseline for D/E; capture each before/after separately. Do not block #63 fixes on k6.
 - [ ] Phase 2: k6 smoke, read and mixed workloads in isolated environment; authentication, bounded load, response validation, repeatable reports and reliable cleanup. Document capacity limitations and resource metrics.
 - [ ] Phase 3: optional CI automation after local validation, query-count regressions and measured timing thresholds only on suitable runners.
 - [ ] Review and consolidate documentation after implementation; retain reusable runbook and guidelines rather than stale proposal.
 
-Non-goals for this documentation PR: runtime implementation, production schema changes, cloud deployment, production load, new monitoring stack, immediate optimization of every endpoint, guaranteed latency or user capacity. All numeric examples, file paths and tool choices are proposed defaults pending implementation review.
+Non-goals for this initial infrastructure implementation: production runtime changes, production schema changes, cloud deployment, production load, new monitoring stack, immediate optimization of every endpoint, guaranteed latency or user capacity. All numeric examples, file paths and tool choices are proposed defaults pending implementation review.
 
 ## 13. Carry-forward from PR #63
 
@@ -116,32 +116,13 @@ go test -race -count=1 ./...
 # With the dedicated test databases provisioned:
 make -C ../.. test-integration
 # Reuse the services test DB; fixture changes roll back, but do not run concurrently with its integration suite:
-NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^TestRangeReportsMatchLegacyAndBoundQueries
-
-- https://pkg.go.dev/testing
-- https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
-- https://www.postgresql.org/docs/current/using-explain.html
-- https://grafana.com/docs/k6/latest/
- -v -count=1
-NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^
-
-- https://pkg.go.dev/testing
-- https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
-- https://www.postgresql.org/docs/current/using-explain.html
-- https://grafana.com/docs/k6/latest/
- -bench '^BenchmarkDayReportRange
-
-- https://pkg.go.dev/testing
-- https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
-- https://www.postgresql.org/docs/current/using-explain.html
-- https://grafana.com/docs/k6/latest/
- -benchtime=10x -count=3 -benchmem
+NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^TestRangeReportsMatchLegacyAndBoundQueries$' -v -count=1
+NOTIFICATIONS_TEST_DATABASE_URL='<dedicated _test DB>' go test ./internal/services -run '^$' -bench '^BenchmarkDayReportRange$' -benchtime=10x -count=3 -benchmem
 ```
 
 The parity test compares the frozen pre-batching implementation with the shared loader on identical transaction state, with 150 tasks, shared/null groups, completed/deleted tasks, stored snapshot presentation, focus enrichment, reopened dates and tenant isolation. It covers 1/7/42/93-day ranges and three account zones and asserts the proposed <=12-query read budget. The paired benchmark adds 0/150/1000-task fixtures. These fixtures measure report reads, not full Calendar settlement/materialization, realistic network RTT or production p95/p99. Existing timezone/recurrence/history integration and browser suites remain required.
 
-Local validation: affected Go packages pass race tests, vet and architecture/format checks. Full unit execution is blocked by the sandbox at the existing monitoring TLS-listener test; Docker and local Postgres connections are also denied. DB parity, query-budget assertions, benchmark timings, full browser CI and end-to-end Better Stack correlation are not claimed as locally verified. Keep staging/production verification below unchecked until measured.
-Local validation reported by #63: affected Go packages passed race tests, vet and architecture/format checks. Full unit execution was blocked by sandbox socket permissions; Docker and local Postgres were inaccessible. Check the latest CI result independently. No DB parity result, benchmark speedup, staging correlation or production rollout is assumed.
+Historical #63 local validation limitations are not current evidence. PR #65 validation is recorded in [the local measurement report](../../tests/performance/validation.md). Staging/production correlation and rollout checks below remain unchecked; local code and DB tests do not establish production rollout acceptance.
 
 ### Better Stack runbook and aggregate rollout measurements
 

@@ -46,7 +46,7 @@ func TestPGTracerCanceledAcquireAndPrivacy(t *testing.T) {
 		w.WriteHeader(500)
 	}), slog.New(slog.NewJSONHandler(&b, nil)))
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
-	for _, want := range []string{`"db_stage":"pool_acquire"`, `"error_category":"request_cancelled"`, `"db_context_already_done":true`} {
+	for _, want := range []string{`"db_stage":"query"`, `"error_category":"internal"`, `"db_context_already_done":true`} {
 		if !strings.Contains(b.String(), want) {
 			t.Fatal(b.String())
 		}

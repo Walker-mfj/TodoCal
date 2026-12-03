@@ -1,0 +1,48 @@
+"use client";
+import { Button } from "../../../shared/components/Button";
+import { ToastNotice } from "../../../shared/components/Toast";
+import type { useCommand } from "../../../shared/hooks/useCommand";
+import { usePendingAction } from "../../../shared/hooks/usePendingAction";
+export function WorkspaceCommandNotice({
+  message,
+  command,
+  connected,
+  onRetry,
+  onDismiss,
+}: {
+  message: string;
+  command: ReturnType<typeof useCommand>;
+  connected: boolean;
+  onRetry: () => Promise<void>;
+  onDismiss: () => void;
+}) {
+  const actions = usePendingAction();
+  const retrying = actions.isPending("retry");
+  if (!retrying && !message && !command.error) return null;
+  return (
+    <ToastNotice
+      key={retrying ? "pending" : "result"}
+      tone={
+        retrying
+          ? "info"
+          : !command.error && message.startsWith("Confirm the pending save")
+            ? "warning"
+            : "error"
+      }
+      duration={retrying || command.uncertain ? 0 : undefined}
+      resetKey={retrying ? undefined : message || command.error}
+      onDismiss={onDismiss}
+    >
+      {retrying ? "Confirming the previous request…" : message || command.error}
+      {(retrying || command.uncertain) && (
+        <Button
+          disabled={!connected || command.busy}
+          onClick={() => void actions.run("retry", onRetry)}
+          loading={retrying}
+        >
+          Retry request
+        </Button>
+      )}
+    </ToastNotice>
+  );
+}

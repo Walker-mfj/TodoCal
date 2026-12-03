@@ -23,8 +23,10 @@ export function layoutStyles(...modules: string[]) {
     "src/shared/styles/tokens.css",
     "src/shared/styles/reset.css",
     "src/shared/styles/globals.css",
-    "src/shared/styles/formControls.module.css",
+    "src/shared/components/FormField/index.module.css",
+    "src/shared/components/Fieldset/index.module.css",
     "src/shared/styles/uiPrimitives.module.css",
+    "src/shared/components/Alert/index.module.css",
     ...modules,
   ]
     .map((file) =>

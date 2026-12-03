@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { useSession } from "../components/sessionProvider/sessionProvider";
+import { useSession } from "../components/SessionProvider";
 export function useOwnedQuery<T>(name: string, path: string, enabled = true) {
   const { session, read } = useSession();
   return useQuery({

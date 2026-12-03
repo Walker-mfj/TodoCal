@@ -14,7 +14,7 @@ func Category(err error, stage string) string {
 	if err == nil {
 		return ""
 	}
-	if errors.Is(err, context.Canceled) {
+	if cancellationOnly(err) {
 		return "request_cancelled"
 	}
 	var timeout net.Error

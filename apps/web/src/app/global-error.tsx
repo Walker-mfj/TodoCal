@@ -1,6 +1,5 @@
 "use client";
-import { bindStyles } from "../shared/utils/classNames";
-const cx = bindStyles();
+import { Button } from "../shared/components/Button";
 
 import { useEffect } from "react";
 import { captureException } from "@sentry/browser";
@@ -18,9 +17,7 @@ export default function GlobalError({
     <html lang="en">
       <body>
         <h1>Unable to open TodoCal</h1>
-        <button onClick={reset} className={cx("", true)}>
-          Try again
-        </button>
+        <Button onClick={reset}>Try again</Button>
       </body>
     </html>
   );

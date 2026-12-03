@@ -171,7 +171,8 @@
   }
 }
 @media (max-width: 600px) {
-  .calendar-wrap :global(.fc) {
+  .calendar-wrap :global(.fc),
+  .calendar-skeleton-content {
     min-width: 440px;
   }
 }
@@ -243,12 +244,10 @@
   display: none;
 }
 
-
 .calendar-skeleton {
   box-sizing: border-box;
   flex: 1;
   min-height: 0;
-  overflow: hidden auto;
 }
 .calendar-skeleton > span,
 .calendar-skeleton > span > [aria-busy="true"],
@@ -308,9 +307,4 @@
     var(--color-border) 0 1px,
     transparent 1px var(--calendar-slot-height)
   );
-}
-@media (max-width: 600px) {
-  .calendar-skeleton-content {
-    min-width: 440px;
-  }
 }

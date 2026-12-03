@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ApiError } from "../../../shared/api/apiClient";
-import { ToastProvider } from "../../../shared/components/toast/toast";
+import { ToastProvider } from "../../../shared/components/Toast";
 import { useCommand } from "../../../shared/hooks/useCommand";
 import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
 

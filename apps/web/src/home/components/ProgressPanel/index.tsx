@@ -1,13 +1,13 @@
 "use client";
-import { Alert } from "../../../shared/components/alert/alert";
-import { Input } from "../../../shared/components/input/input";
-import { Select } from "../../../shared/components/select/select";
-import { Button } from "../../../shared/components/button/button";
-import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
+import { Alert } from "../../../shared/components/Alert";
+import { Input } from "../../../shared/components/Input";
+import { Select } from "../../../shared/components/Select";
+import { Button } from "../../../shared/components/Button";
+import { LoadingRegion } from "../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../shared/components/skeleton/skeleton";
+import { Skeleton } from "../../../shared/components/Skeleton";
 import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./progressPanel.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { DateTime } from "luxon";
 import {

@@ -1,9 +1,9 @@
 "use client";
-import { FormLabel } from "../../../shared/components/formField/formField";
-import { Input } from "../../../shared/components/input/input";
-import { Select } from "../../../shared/components/select/select";
+import { FormLabel } from "../../../shared/components/FormField";
+import { Input } from "../../../shared/components/Input";
+import { Select } from "../../../shared/components/Select";
 import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./taskFilters.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { Search } from "lucide-react";
 import type { Group } from "../../../shared/api/domainTypes";

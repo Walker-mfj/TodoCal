@@ -1,6 +1,6 @@
 "use client";
 import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./workspaceLayout.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import type { ReactNode } from "react";
 export function WorkspaceLayout({

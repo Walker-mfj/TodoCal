@@ -1,6 +1,6 @@
 "use client";
-import { Button } from "../../../shared/components/button/button";
-import { ToastNotice } from "../../../shared/components/toast/toast";
+import { Button } from "../../../shared/components/Button";
+import { ToastNotice } from "../../../shared/components/Toast";
 import type { useCommand } from "../../../shared/hooks/useCommand";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 export function WorkspaceCommandNotice({

@@ -1,6 +1,6 @@
 "use client";
 import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./workspaceHeading.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { dateLabel } from "../../../shared/utils/dateUtils";
 export function WorkspaceHeading({

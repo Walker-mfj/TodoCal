@@ -1,8 +1,8 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { FormField } from "../../../../shared/components/formField/formField";
-import { Input } from "../../../../shared/components/input/input";
-import { Button } from "../../../../shared/components/button/button";
+import { Alert } from "../../../../shared/components/Alert";
+import { FormField } from "../../../../shared/components/FormField";
+import { Input } from "../../../../shared/components/Input";
+import { Button } from "../../../../shared/components/Button";
 
 import { useEffect, useState } from "react";
 import { DateTime } from "luxon";

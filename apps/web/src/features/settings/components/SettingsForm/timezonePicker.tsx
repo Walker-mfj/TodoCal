@@ -1,6 +1,6 @@
-import { FormLabel } from "../../../../shared/components/formField/formField";
-import { Combobox } from "../../../../shared/components/combobox/combobox";
-import { Button } from "../../../../shared/components/button/button";
+import { FormLabel } from "../../../../shared/components/FormField";
+import { Combobox } from "../../../../shared/components/Combobox";
+import { Button } from "../../../../shared/components/Button";
 import { useEffect, useId, useState } from "react";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import {

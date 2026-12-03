@@ -1,9 +1,9 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { FormField } from "../../../../shared/components/formField/formField";
-import { Fieldset } from "../../../../shared/components/fieldset/fieldset";
-import { Input } from "../../../../shared/components/input/input";
-import { Button } from "../../../../shared/components/button/button";
+import { Alert } from "../../../../shared/components/Alert";
+import { FormField } from "../../../../shared/components/FormField";
+import { Fieldset } from "../../../../shared/components/Fieldset";
+import { Input } from "../../../../shared/components/Input";
+import { Button } from "../../../../shared/components/Button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
@@ -11,14 +11,14 @@ import {
   groupPalette,
   defaultGroupColor,
 } from "../../../../shared/constants/colorValues";
-import { ContentCard } from "../../../../shared/components/contentCard/contentCard";
+import { ContentCard } from "../../../../shared/components/ContentCard";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./groups.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useState } from "react";
-import { useConfirm } from "../../../../shared/components/appDialog/appDialog";
-import { ValidatedForm } from "../../../../shared/components/validatedForm/validatedForm";
+import { useConfirm } from "../../../../shared/components/AppDialog";
+import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useAccountDraft } from "../../../../shared/hooks/useAccountDraft";
 import { useCommand } from "../../../../shared/hooks/useCommand";
 import type { Execute } from "../../../../shared/api/apiClient";

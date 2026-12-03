@@ -1,19 +1,19 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { Checkbox } from "../../../../shared/components/checkbox/checkbox";
-import { Button } from "../../../../shared/components/button/button";
+import { Alert } from "../../../../shared/components/Alert";
+import { Checkbox } from "../../../../shared/components/Checkbox";
+import { Button } from "../../../../shared/components/Button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
-import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
+import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./taskDetail.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
-import { PriorityBadge } from "../../../../shared/components/priorityBadge/priorityBadge";
-import { Dialog } from "../../../../shared/components/dialog/dialog";
+import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
+import { Dialog } from "../../../../shared/components/Dialog";
 import { Repeat2 } from "lucide-react";
 import { DateTime } from "luxon";
 import {
@@ -21,7 +21,7 @@ import {
   supportedBrowserTimezone,
 } from "../../../../shared/utils/timezone";
 import { useState } from "react";
-import { SidebarPanel } from "../../../../shared/components/sidebarPanel/sidebarPanel";
+import { SidebarPanel } from "../../../../shared/components/SidebarPanel";
 import { useOwnedQuery } from "../../../auth";
 import { type Execute } from "../../../../shared/api/apiClient";
 import { useCommand } from "../../../../shared/hooks/useCommand";

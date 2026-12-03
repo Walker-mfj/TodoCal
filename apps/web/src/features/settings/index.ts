@@ -1,1 +1,1 @@
-export { SettingsForm } from "./components/settingsForm/settingsForm";
+export { SettingsForm } from "./components/SettingsForm";

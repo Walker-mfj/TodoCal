@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { TaskDetail } from "./taskDetail";
-import { TaskRow } from "../taskRow/taskRow";
+import { TaskDetail } from "./index";
+import { TaskRow } from "../TaskRow";
 import type { Task, Day } from "../../../../shared/api/domainTypes";
 const unsupported = "America/Coyhaique";
 const task: Task = {

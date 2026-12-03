@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { TaskDetail } from "./taskDetail";
+import { TaskDetail } from "./index";
 vi.mock("../../../auth", () => ({
   useOwnedQuery: (name: string) => ({
     data:

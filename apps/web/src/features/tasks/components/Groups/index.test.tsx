@@ -6,7 +6,7 @@ import {
   fireEvent,
   waitFor,
 } from "@testing-library/react";
-import { Groups } from "./groups";
+import { Groups } from "./index";
 import { ApiError } from "../../../../shared/api/apiClient";
 it("preserves group draft and retry key only for its owner after expiration", async () => {
   const execute = vi

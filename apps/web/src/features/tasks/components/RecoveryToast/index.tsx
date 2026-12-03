@@ -1,8 +1,8 @@
 "use client";
-import { Button } from "../../../../shared/components/button/button";
+import { Button } from "../../../../shared/components/Button";
 
 import type { Execute } from "../../../../shared/api/apiClient";
-import { ToastNotice } from "../../../../shared/components/toast/toast";
+import { ToastNotice } from "../../../../shared/components/Toast";
 import { useCommand } from "../../../../shared/hooks/useCommand";
 
 export type RecoveryItem = {

@@ -1,6 +1,6 @@
 import { beforeEach, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { TaskDetail } from "./taskDetail";
+import { TaskDetail } from "./index";
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true,

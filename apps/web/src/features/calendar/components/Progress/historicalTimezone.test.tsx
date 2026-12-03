@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { DayStrip } from "./progress";
+import { DayStrip } from "./index";
 import { calendarEvents } from "../../utils/calendarEvents";
 import type { Task, Day } from "../../../../shared/api/domainTypes";
 const unsupported = "America/Coyhaique";

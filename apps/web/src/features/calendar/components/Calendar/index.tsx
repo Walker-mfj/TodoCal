@@ -1,12 +1,12 @@
 "use client";
-import { Button } from "../../../../shared/components/button/button";
-import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
+import { Button } from "../../../../shared/components/Button";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./calendar.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import type { FocusView } from "../../../focus";
-import { CalendarEventContent } from "../eventContent/eventContent";
+import { CalendarEventContent } from "../EventContent";
 import { priorityLabels } from "../../../../shared/constants/priorityLabels";
 import { draftEvent, type CalendarDraft } from "../../utils/draftPreview";
 import { DateTime } from "luxon";

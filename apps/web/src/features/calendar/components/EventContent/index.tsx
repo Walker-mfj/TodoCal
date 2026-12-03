@@ -1,13 +1,13 @@
 "use client";
-import { Button } from "../../../../shared/components/button/button";
+import { Button } from "../../../../shared/components/Button";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./eventContent.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Pause, Play, Repeat2 } from "lucide-react";
-import { PriorityBadge } from "../../../../shared/components/priorityBadge/priorityBadge";
+import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import type { Task } from "../../../../shared/api/domainTypes";
 import type { FocusView } from "../../../focus";
 import { useRemaining } from "../../../focus";

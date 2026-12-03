@@ -1,9 +1,9 @@
 "use client";
-import { LoadingRegion } from "../../../../shared/components/loadingRegion/loadingRegion";
+import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/skeleton/skeleton";
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import dynamic from "next/dynamic";
-export const Calendar = dynamic(() => import("./calendar"), {
+export const Calendar = dynamic(() => import("./index"), {
   ssr: false,
   loading: () => (
     <div style={{ width: "100%", minHeight: 480, padding: 16 }}>

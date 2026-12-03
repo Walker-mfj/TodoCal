@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { ScheduleScopeDialog } from "./scheduleScopeDialog";
+import { ScheduleScopeDialog } from "./index";
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {

@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import Calendar from "./calendar";
+import Calendar from "./index";
 import type { CalendarOptions } from "@fullcalendar/core";
 const capture = vi.hoisted(() => ({ props: {} as CalendarOptions }));
 vi.mock("@fullcalendar/react", () => ({

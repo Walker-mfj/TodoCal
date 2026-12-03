@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ComponentProps } from "react";
-import Calendar from "./calendar";
+import Calendar from "./index";
 vi.mock("@fullcalendar/react", () => ({
   default: (props: { dayHeaderContent: (arg: unknown) => unknown }) => (
     <div>

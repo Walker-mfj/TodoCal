@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import Calendar from "./calendar";
+import Calendar from "./index";
 import { useToday } from "../../../../shared/hooks/useToday";
 
 afterEach(() => {

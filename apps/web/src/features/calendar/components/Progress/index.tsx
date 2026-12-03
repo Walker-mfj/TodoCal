@@ -2,7 +2,11 @@
 import { Button } from "../../../../shared/components/Button";
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonRow,
+  SkeletonStack,
+} from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
@@ -30,9 +34,16 @@ export function DailyProgress({
   if (!day)
     return (
       <section className={cx("progress-hero")}>
-        <LoadingRegion label="Loading today’s progress…">
-          <Skeleton width={80} height={80} variant="circle" />
-          <Skeleton width="70%" height={24} />
+        <LoadingRegion label="Loading today’s progress…" layout="block">
+          <SkeletonRow>
+            <Skeleton width={72} height={72} variant="circle" />
+            <SkeletonStack>
+              <Skeleton width="35%" height={10} />
+              <Skeleton width="80%" height={18} />
+              <Skeleton width="95%" height={12} />
+            </SkeletonStack>
+            <Skeleton width={64} height={24} />
+          </SkeletonRow>
         </LoadingRegion>
       </section>
     );

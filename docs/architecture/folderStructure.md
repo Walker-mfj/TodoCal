@@ -11,7 +11,7 @@
 | Component styling | A styled component owns a colocated `.module.css` file; no shared dumping ground for component-specific CSS |
 | Main screen | `home` composes the workspace; browser route remains `/` |
 | Backend | **Layer-first** directly under `internal`: `controllers` → `services` → `repository` |
-| File/folder names | React component folders and identifiers use **PascalCase**; primary files use index names; other custom names use camelCase |
+| File/folder names | React component folders and identifiers use **PascalCase**; primary files use `index.tsx`, `index.module.css`, and `index.test.tsx`; other custom names use camelCase |
 | CSS selectors | Custom CSS classes use **kebab-case** |
 | Change policy | Document boundaries before structural refactors; retain user behavior, API/URL contracts and data |
 
@@ -188,9 +188,9 @@ For testability, define small interfaces **at the consumer only when needed**; d
 
 | Item | Preferred convention | Example |
 |---|---|---|
-| Custom non-component folder/file | `camelCase` | `TaskEditor/`, `taskPayload.ts`, `taskCommands.go` |
-| React component folder | PascalCase | TaskEditor/, LoadingIndicator/ |
-| Primary component entry | index.tsx | TaskEditor/index.tsx |
+| Custom non-component folder/file | `camelCase` | `tasks/`, `taskPayload.ts`, `taskCommands.go` |
+| React component folder | `PascalCase` | `TaskEditor/`, `LoadingIndicator/` |
+| Primary component entry | `index.tsx` | `TaskEditor/index.tsx` |
 | React component / TS type | `PascalCase` identifier | `TaskEditor`, `FocusState` |
 | React hook | `useXxx` | `useFocus.ts` |
 | CSS Module | Primary component: `index.module.css` | `TimerPanel/index.module.css` |

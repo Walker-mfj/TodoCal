@@ -1,7 +1,10 @@
 "use client";
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton, SkeletonStack } from "../../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonStack,
+} from "../../../../shared/components/Skeleton";
 import dynamic from "next/dynamic";
 import styles from "./index.module.css";
 export const Calendar = dynamic(() => import("./index"), {

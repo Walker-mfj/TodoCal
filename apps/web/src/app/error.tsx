@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "../shared/components/button/button";
+import { Button } from "../shared/components/Button";
 
 import { useEffect } from "react";
 import { captureException } from "@sentry/browser";

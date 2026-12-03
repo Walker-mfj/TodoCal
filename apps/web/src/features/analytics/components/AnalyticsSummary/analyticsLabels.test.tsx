@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { it, expect } from "vitest";
-import { AnalyticsSummary } from "./analyticsSummary";
+import { AnalyticsSummary } from "./index";
 it.each(["Asia/Tokyo", "Missing/Zone"])(
   "keeps report metrics accessible in %s",
   (zone) => {

@@ -1,21 +1,22 @@
 "use client";
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import { Skeleton, SkeletonStack } from "../../../../shared/components/Skeleton";
 import dynamic from "next/dynamic";
+import styles from "./index.module.css";
 export const Calendar = dynamic(() => import("./index"), {
   ssr: false,
   loading: () => (
-    <div style={{ width: "100%", minHeight: 480, padding: 16 }}>
-      <LoadingRegion label="Loading calendar…">
-        <Skeleton width="100%" height={40} />
-        {[0, 1, 2, 3, 4, 5].map((row) => (
-          <span key={row} style={{ display: "flex", gap: 8, marginBlock: 12 }}>
-            {[0, 1, 2, 3, 4, 5, 6].map((day) => (
-              <Skeleton key={day} width="calc((100% - 48px) / 7)" height={60} />
+    <div className={styles["calendar-skeleton"]}>
+      <LoadingRegion label="Loading calendar…" layout="block">
+        <SkeletonStack>
+          <Skeleton height={40} />
+          <span className={styles["calendar-skeleton-grid"]}>
+            {Array.from({ length: 42 }, (_, index) => (
+              <Skeleton key={index} height={60} />
             ))}
           </span>
-        ))}
+        </SkeletonStack>
       </LoadingRegion>
     </div>
   ),

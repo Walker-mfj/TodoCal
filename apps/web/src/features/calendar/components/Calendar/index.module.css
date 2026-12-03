@@ -240,3 +240,15 @@
 :where(.calendar-wrap) :global(.fc) :global(.fc-timegrid-now-indicator-arrow) {
   display: none;
 }
+
+.calendar-skeleton {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 480px;
+  padding: var(--space-md);
+}
+.calendar-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-sm);
+}

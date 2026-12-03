@@ -27,7 +27,9 @@ test("expired access recovers during a combined settings save without losing edi
   const identity = (await (await page.request.get("/api/v1/auth/me")).json())
     .user.id;
   await page.getByLabel("Appearance").selectOption("dark");
+  await page.locator("summary").filter({ hasText: "Focus & sound" }).click();
   await page.getByLabel("Focus minutes", { exact: true }).fill("35");
+  await page.locator("summary").filter({ hasText: "Notifications" }).click();
   await page.getByLabel("Scheduled task reminders").check();
   let refreshes = 0;
   page.on("request", (r) => {
@@ -91,4 +93,32 @@ test("two tabs share one renewal after the access cookie expires", async ({
     other.getByRole("button", { name: "Settings", exact: true }),
   ).toBeVisible();
   expect(refreshes).toBe(1);
+});
+
+test("settings reset when leaving the page and save only changed values", async ({
+  page,
+}) => {
+  await register(page);
+  const appearance = page.getByLabel("Appearance");
+  const save = page.getByRole("button", { name: "Save changes", exact: true });
+  const initial = await appearance.inputValue();
+  const changed = initial === "light" ? "dark" : "light";
+  await expect(save).toBeDisabled();
+  await appearance.selectOption(changed);
+  await expect(save).toBeEnabled();
+  await appearance.selectOption(initial);
+  await expect(save).toBeDisabled();
+  await appearance.selectOption(changed);
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(appearance).toHaveValue(initial);
+  await expect(save).toBeDisabled();
+  await appearance.selectOption(changed);
+  await save.click();
+  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(appearance).toHaveValue(changed);
+  await expect(save).toBeDisabled();
 });

@@ -120,6 +120,15 @@ export function ValidatedForm({
           : parent,
       );
       setError(text);
+      // A collapsed section can contain an invalid input. Reveal all
+      // enclosing disclosures before focusing the field.
+      for (
+        let parent = field.parentElement;
+        parent;
+        parent = parent.parentElement
+      ) {
+        if (parent instanceof HTMLDetailsElement) parent.open = true;
+      }
       field.focus();
     },
     [id],

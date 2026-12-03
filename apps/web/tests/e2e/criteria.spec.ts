@@ -136,7 +136,7 @@ test("criteria 35–36: every completion band and exact 100% checkmark across th
   await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Save changes", exact: true }),
-  ).toBeEnabled();
+  ).toBeDisabled();
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   await expect(page.locator(".progress-hero.complete")).toContainText("100%");
   await expect(page.locator(".progress-hero .ring-check")).toBeVisible();

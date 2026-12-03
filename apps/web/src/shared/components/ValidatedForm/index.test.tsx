@@ -320,3 +320,28 @@ it("cleans temporary labels when a server error moves to another field", () => {
   expect(second).not.toHaveAttribute("aria-label");
   expect(second).toHaveAccessibleName("Second");
 });
+
+it("opens enclosing disclosures before focusing an invalid field", () => {
+  const submit = vi.fn();
+  render(
+    <ValidatedForm onSubmit={submit}>
+      <details>
+        <summary>Outer</summary>
+        <details>
+          <summary>Inner</summary>
+          <FormField label="Minutes">
+            <Input type="number" required />
+          </FormField>
+        </details>
+      </details>
+      <button>Save</button>
+    </ValidatedForm>,
+  );
+  const field = screen.getByLabelText("Minutes");
+  fireEvent.click(screen.getByText("Save"));
+  expect(screen.getByText("Outer").parentElement).toHaveAttribute("open");
+  expect(screen.getByText("Inner").parentElement).toHaveAttribute("open");
+  expect(field).toHaveFocus();
+  expect(screen.getByRole("alert")).toBeVisible();
+  expect(submit).not.toHaveBeenCalled();
+});

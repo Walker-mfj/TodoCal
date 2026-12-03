@@ -1,5 +1,8 @@
 .section {
-  padding: 24px 0;
+  padding: 0 0 20px;
+}
+.section + .section {
+  padding-top: 16px;
   border-top: 1px solid var(--color-border);
 }
 .section h3 {
@@ -62,13 +65,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.details {
-  font-size: 13px;
-  line-height: 1.6;
-}
-.details summary {
-  padding: 12px 0;
-}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -91,6 +87,6 @@
     flex-direction: column;
   }
   .section {
-    padding: 20px 0;
+    padding-bottom: 16px;
   }
 }

@@ -1,5 +1,4 @@
 "use client";
-import { Collapsible } from "../../../../shared/components/Collapsible";
 import { Alert } from "../../../../shared/components/Alert";
 import { FormField } from "../../../../shared/components/FormField";
 import { Fieldset } from "../../../../shared/components/Fieldset";
@@ -152,10 +151,9 @@ export function NotificationSettings({
         className={cx("section")}
         aria-labelledby="notifications-heading"
       >
-        <h3 id="notifications-heading">Notifications</h3>
+        <h3 id="notifications-heading">Reminders</h3>
         <p className={cx("muted")}>
-          Choose your reminders. Enable each device separately to receive them
-          when TodoCal is closed.
+          Choose which reminders you want to receive.
         </p>
         <div className={cx("device-status")}>
           {checking ? (
@@ -199,13 +197,13 @@ export function NotificationSettings({
         </div>
         {!state.publicKey && (
           <p className={cx("muted")}>
-            Background notifications are not configured yet.
+            Notifications are not available yet.
           </p>
         )}
         {!!state.publicKey && !supportsBrowserPush() && (
           <p>
-            This browser does not support background notifications. On iOS,
-            install TodoCal on your Home Screen first.
+            Notifications are not supported in this browser. On iOS, install
+            TodoCal on your Home Screen first.
           </p>
         )}
         {typeof Notification !== "undefined" &&
@@ -289,16 +287,6 @@ export function NotificationSettings({
             are skipped. Leave both fields empty to turn them off.
           </p>
         </Fieldset>
-        <Collapsible className={cx("details")} summary="About delivery">
-          <p>
-            Delivery can be delayed by your browser or network. Reminders never
-            start a timer. When TodoCal is open, the timer can also show a
-            browser notification if permission is granted, independently of
-            these reminder preferences. Both may appear. Block site
-            notifications in your browser to stop both. Timer sound is
-            controlled separately above.
-          </p>
-        </Collapsible>
       </section>
       <section className={cx("section")} aria-labelledby="devices-heading">
         <h3 id="devices-heading">Devices</h3>

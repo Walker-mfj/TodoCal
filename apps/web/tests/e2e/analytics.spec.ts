@@ -94,12 +94,12 @@ test("weekly/monthly analytics reconcile with daily details and preserve selecti
     for (const theme of ["light", "dark"]) {
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByLabel("Appearance").selectOption(theme);
-      await page
-        .getByRole("button", { name: "Save changes", exact: true })
-        .click();
-      await expect(
-        page.getByRole("button", { name: "Save changes", exact: true }),
-      ).toBeEnabled();
+      const save = page.getByRole("button", {
+        name: "Save changes",
+        exact: true,
+      });
+      if (await save.isEnabled()) await save.click();
+      await expect(save).toBeDisabled();
       await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
       await page.getByRole("button", { name: "Progress", exact: true }).click();
       await expect(page.locator(".progress-legend")).toContainText("100%");

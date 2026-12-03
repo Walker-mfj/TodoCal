@@ -74,7 +74,7 @@ for (const failure of ["denied", "quota"]) {
       .click();
     await expect(
       page.getByRole("button", { name: "Save changes", exact: true }),
-    ).toBeEnabled();
+    ).toBeDisabled();
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
     await page.getByRole("button", { name: /^Focus timer/ }).click();
     await page

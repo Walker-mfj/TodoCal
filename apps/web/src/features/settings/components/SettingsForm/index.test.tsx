@@ -13,6 +13,20 @@ import { ToastProvider } from "../../../../shared/components/Toast";
 function render(ui: Parameters<typeof renderWithProvider>[0]) {
   return renderWithProvider(ui, { wrapper: ToastProvider });
 }
+async function openSections() {
+  await screen.findByLabelText("Scheduled task reminders");
+  await waitFor(() =>
+    expect(screen.getByLabelText("Appearance")).toBeEnabled(),
+  );
+  for (const name of ["Focus & sound", "Notifications"]) {
+    const summary = screen.getByText(name, { selector: "summary" });
+    if (!summary.parentElement?.hasAttribute("open")) fireEvent.click(summary);
+    await waitFor(() =>
+      expect(summary.parentElement).toHaveAttribute("open"),
+    );
+  }
+}
+
 const notifications = {
   publicKey: "",
   subscriptions: [],
@@ -45,7 +59,12 @@ const settings = {
 };
 it("replaces the persisted draft with the server response", async () => {
   const saved = {
-    settings: { ...settings, timezone: "Asia/Ho_Chi_Minh", revision: 9 },
+    settings: {
+      ...settings,
+      appearance: "dark" as const,
+      timezone: "Asia/Ho_Chi_Minh",
+      revision: 9,
+    },
     notifications: { ...notifications.preferences, revision: 7 },
   };
   const execute = vi.fn().mockResolvedValue(saved);
@@ -60,11 +79,14 @@ it("replaces the persisted draft with the server response", async () => {
     />,
   );
   const input = await screen.findByRole("combobox", { name: "Timezone" });
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled(),
-  );
+  await waitFor(() => expect(input).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Appearance"), {
+    target: { value: "dark" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(input).toHaveValue("Asia/Ho_Chi_Minh"));
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   expect(execute.mock.calls[0][1].body.settings.timezone).toBe("Asia/Saigon");
   await waitFor(() =>
     expect(
@@ -94,9 +116,7 @@ it("persists Light/Dark with the account revision", async () => {
   );
   await screen.findByLabelText("Scheduled task reminders");
   await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Save changes|Retry save/ }),
-    ).toBeEnabled(),
+    expect(screen.getByLabelText("Appearance")).toBeEnabled(),
   );
   fireEvent.change(screen.getByLabelText("Appearance"), {
     target: { value: "dark" },
@@ -113,8 +133,9 @@ it("persists Light/Dark with the account revision", async () => {
   expect(toast.closest('section[aria-label="Notifications"]')).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
   expect(screen.queryByText("Changes saved.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-  expect(await screen.findByText("Changes saved.")).toBeVisible();
+  expect(save).toHaveBeenCalledTimes(1);
 });
 it("recovers a conflict without silently replacing the draft", async () => {
   const { ApiError } = await import("../../../../shared/api/apiClient");
@@ -137,9 +158,7 @@ it("recovers a conflict without silently replacing the draft", async () => {
   );
   await screen.findByLabelText("Scheduled task reminders");
   await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Save changes|Retry save/ }),
-    ).toBeEnabled(),
+    expect(screen.getByLabelText("Appearance")).toBeEnabled(),
   );
   fireEvent.change(screen.getByLabelText("Appearance"), {
     target: { value: "dark" },
@@ -190,9 +209,7 @@ it("restores settings draft and exact uncertain command for the original account
   );
   await screen.findByLabelText("Scheduled task reminders");
   await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Save changes|Retry save/ }),
-    ).toBeEnabled(),
+    expect(screen.getByLabelText("Appearance")).toBeEnabled(),
   );
   fireEvent.change(screen.getByLabelText("Appearance"), {
     target: { value: "dark" },
@@ -212,9 +229,7 @@ it("restores settings draft and exact uncertain command for the original account
   );
   await screen.findByLabelText("Scheduled task reminders");
   await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Save changes|Retry save/ }),
-    ).toBeEnabled(),
+    expect(screen.getByRole("button", { name: "Retry save" })).toBeEnabled(),
   );
   await waitFor(() =>
     expect(screen.getByLabelText("Appearance")).toHaveValue("dark"),
@@ -248,15 +263,11 @@ it.each([
         disabled={false}
       />,
     );
-    await screen.findByLabelText("Scheduled task reminders");
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: /Save changes|Retry save/ }),
-      ).toBeEnabled(),
-    );
+    await openSections();
     fireEvent.change(screen.getByLabelText(label), {
       target: { value: String(value) },
     });
+    fireEvent.click(screen.getByText("Focus & sound", { selector: "summary" }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByLabelText(label)).toHaveFocus();
@@ -280,12 +291,7 @@ it("saves the selected completion sound and disables selection when muted", asyn
       disabled={false}
     />,
   );
-  await screen.findByLabelText("Scheduled task reminders");
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Save changes|Retry save/ }),
-    ).toBeEnabled(),
-  );
+  await openSections();
   fireEvent.change(screen.getByLabelText("Completion sound"), {
     target: { value: "bell" },
   });
@@ -312,12 +318,7 @@ it("offers all eight cues and reports unavailable preview without saving", async
       disabled={false}
     />,
   );
-  await screen.findByLabelText("Scheduled task reminders");
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Save changes|Retry save/ }),
-    ).toBeEnabled(),
-  );
+  await openSections();
   const selector = screen.getByLabelText("Completion sound");
   expect(selector.querySelectorAll("option")).toHaveLength(8);
   for (const value of [
@@ -355,7 +356,8 @@ it("saves settings and notification drafts together in one command", async () =>
       disabled={false}
     />,
   );
-  const reminders = await screen.findByLabelText("Scheduled task reminders");
+  await openSections();
+  const reminders = screen.getByLabelText("Scheduled task reminders");
   await waitFor(() => expect(reminders).toBeEnabled());
   fireEvent.click(reminders);
   fireEvent.change(screen.getByLabelText("Sound volume"), {
@@ -417,6 +419,7 @@ it("previews without saving and stops playback explicitly", async () => {
         disabled={false}
       />,
     );
+    await openSections();
     const previewButton = await screen.findByRole("button", {
       name: "Preview sound",
     });
@@ -456,6 +459,7 @@ it("reloads revoked devices on return without replacing unsaved preferences", as
       disabled={false}
     />,
   );
+  await openSections();
   await screen.findByText("Firefox · Linux");
   await waitFor(() =>
     expect(screen.getByLabelText("Appearance")).toBeEnabled(),
@@ -533,7 +537,12 @@ it.each([
     />,
   );
   const save = await screen.findByRole("button", { name: "Save changes" });
-  await waitFor(() => expect(save).toBeEnabled());
+  await waitFor(() =>
+    expect(screen.getByLabelText("Appearance")).toBeEnabled(),
+  );
+  fireEvent.change(screen.getByLabelText("Appearance"), {
+    target: { value: "dark" },
+  });
   fireEvent.click(save);
   const selected = await screen.findByRole("button", { name: label });
   const other = screen.getByRole("button", {
@@ -550,4 +559,51 @@ it.each([
       screen.queryByRole("button", { name: label }),
     ).not.toBeInTheDocument(),
   );
+});
+
+it("disables unchanged saves, preserves disclosure edits, and resets on remount", async () => {
+  const execute = vi.fn();
+  const props = {
+    owner: "settings-navigation",
+    settings,
+    read,
+    execute,
+    refresh: vi.fn(),
+    disabled: false,
+  };
+  const view = render(<SettingsForm {...props} />);
+  const appearance = await screen.findByLabelText("Appearance");
+  await waitFor(() => expect(appearance).toBeEnabled());
+  const save = screen.getByRole("button", { name: "Save changes" });
+  const focus = screen.getByText("Focus & sound", { selector: "summary" });
+  const reminders = screen.getByText("Notifications", { selector: "summary" });
+  expect(focus.parentElement).not.toHaveAttribute("open");
+  expect(reminders.parentElement).not.toHaveAttribute("open");
+  expect(save).toBeDisabled();
+  fireEvent.change(appearance, { target: { value: "dark" } });
+  expect(save).toBeEnabled();
+  fireEvent.change(appearance, { target: { value: "light" } });
+  expect(save).toBeDisabled();
+  await openSections();
+  const volume = screen.getByRole("slider", { name: "Sound volume" });
+  for (const value of [0, 100, 75]) {
+    fireEvent.change(volume, { target: { value: String(value) } });
+    expect(volume).toHaveAttribute("aria-valuetext", `${value}%`);
+    expect(screen.getByText(`${value}%`)).toBeVisible();
+  }
+  expect(save).toBeDisabled();
+  fireEvent.change(volume, { target: { value: "58" } });
+  fireEvent.click(focus);
+  fireEvent.click(focus);
+  expect(volume).toHaveValue("58");
+  fireEvent.click(screen.getByLabelText("Scheduled task reminders"));
+  expect(save).toBeEnabled();
+  expect(screen.queryByText("About delivery")).not.toBeInTheDocument();
+  view.unmount();
+  render(<SettingsForm {...props} />);
+  await openSections();
+  expect(screen.getByRole("slider", { name: "Sound volume" })).toHaveValue("75");
+  expect(screen.getByLabelText("Scheduled task reminders")).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  expect(execute).not.toHaveBeenCalled();
 });

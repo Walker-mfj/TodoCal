@@ -25,8 +25,9 @@ async function account(page: Page) {
     .getByRole("button", { name: "Create account", exact: true })
     .click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator("summary").filter({ hasText: "Notifications" }).click();
   await expect(
-    page.getByRole("heading", { name: "Notifications", exact: true }),
+    page.getByRole("heading", { name: "Reminders", exact: true }),
   ).toBeVisible();
 }
 
@@ -83,6 +84,7 @@ test("Web Push device opt-in persists preferences and supports revocation", asyn
   await expect(page.getByText("Changes saved.")).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.locator("summary").filter({ hasText: "Notifications" }).click();
   await expect(page.getByLabel("Focus session completed")).toBeChecked();
   await expect(page.getByLabel("Quiet hours start")).toHaveValue("22:00");
   await page.getByRole("button", { name: /Revoke notifications for/ }).click();

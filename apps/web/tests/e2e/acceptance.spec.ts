@@ -111,14 +111,10 @@ test("acceptance: keyboard-only task workflow, custom errors, long names and emp
     );
     // Theme/layout coverage is separate from the keyboard-only create/complete journey.
     await page.getByLabel("Appearance").selectOption(theme);
-    await activate(
-      page,
-      page.getByRole("button", { name: "Save changes", exact: true }),
-    );
+    const save = page.getByRole("button", { name: "Save changes", exact: true });
+    if (await save.isEnabled()) await activate(page, save);
     await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
-    await expect(
-      page.getByRole("button", { name: "Save changes", exact: true }),
-    ).toBeEnabled();
+    await expect(save).toBeDisabled();
     await activate(
       page,
       page.getByRole("button", { name: "Tasks", exact: true }),

@@ -12,7 +12,10 @@ import { useSuccessToast } from "../../../../shared/components/Toast";
 
 import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonStack,
+} from "../../../../shared/components/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useCommand } from "../../../../shared/hooks/useCommand";
 import { errorMessage, type Execute } from "../../../../shared/api/apiClient";
@@ -157,9 +160,11 @@ export function NotificationSettings({
         <div className={cx("device-status")}>
           {checking ? (
             <p style={{ flex: 1, minWidth: 0 }}>
-              <LoadingRegion label="Checking this device…">
-                <Skeleton width="70%" height={20} />
-                <Skeleton width="95%" height={14} />
+              <LoadingRegion label="Checking this device…" layout="block">
+                <SkeletonStack>
+                  <Skeleton width="70%" height={20} />
+                  <Skeleton width="95%" height={14} />
+                </SkeletonStack>
               </LoadingRegion>
             </p>
           ) : currentDevice ? (

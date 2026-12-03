@@ -25,7 +25,10 @@ export function AnalyticsSummarySkeleton() {
     <>
       <span className={cx("analytics-metrics")} aria-hidden="true">
         {Array.from({ length: 5 }, (_, index) => (
-          <span className={cx("metric")} key={index}>
+          <span
+            className={cx(index === 0 ? "metric plan-metric" : "metric")}
+            key={index}
+          >
             <Skeleton width="70%" height={14} />
             {index === 0 ? (
               <Skeleton width={70} height={70} variant="circle" />

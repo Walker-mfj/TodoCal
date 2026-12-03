@@ -94,10 +94,9 @@ it.each([
     const grid = container.querySelector(".day-strip")!;
     expect(grid.querySelectorAll(".weekday-heading")).toHaveLength(7);
     expect(grid.querySelectorAll(".day-progress")).toHaveLength(dayCount);
-    const firstLoadingDay = grid.querySelector(".day-progress");
-    expect(Array.from(grid.children).indexOf(firstLoadingDay!)).toBe(
-      7 + offset,
-    );
+    const firstLoadingDay = grid.querySelector(".day-progress")!;
+    const firstIndex = Array.from(grid.children).indexOf(firstLoadingDay);
+    expect(firstIndex).toBe(7 + offset);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     rerender(<DayStrip days={[{ ...day, date }]} onOpen={vi.fn()} month />);
     const loadedGrid = container.querySelector(".day-strip")!;
@@ -107,7 +106,7 @@ it.each([
   },
 );
 
-it("renders seven noninteractive weekly placeholders without weekday headings", () => {
+it("renders seven noninteractive weekly placeholders", () => {
   const { container } = render(
     <DayStripSkeleton firstDate="2026-11-23" dayCount={7} month={false} />,
   );

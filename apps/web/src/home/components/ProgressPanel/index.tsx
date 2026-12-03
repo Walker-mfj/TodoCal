@@ -124,27 +124,6 @@ export function ProgressPanel({
                 month={period === "month"}
               />
             </span>
-                ))}
-              </span>
-              <Skeleton width="100%" height={76} />
-              <Skeleton width="100%" height={160} />
-              <Skeleton width="100%" height={160} />
-              <span className={styles["report-days-skeleton"]}>
-                {Array.from(
-                  {
-                    length:
-                      period === "week" ? 7 : (periodStart.daysInMonth ?? 31),
-                  },
-                  (_, index) => (
-                    <SkeletonStack key={index}>
-                      <Skeleton width="80%" height={12} />
-                      <Skeleton width={48} height={48} variant="circle" />
-                      <Skeleton width="70%" height={12} />
-                    </SkeletonStack>
-                  ),
-                )}
-              </span>
-            </SkeletonStack>
           </LoadingRegion>
         </div>
       ) : (

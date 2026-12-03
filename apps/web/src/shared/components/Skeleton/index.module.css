@@ -2,10 +2,28 @@
 .circle {
   display: inline-block;
   flex-shrink: 0;
+  max-width: 100%;
   vertical-align: middle;
   background: var(--color-skeleton);
   border-radius: var(--radius);
 }
 .circle {
   border-radius: 50%;
+}
+
+.stack,
+.row {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+}
+.stack {
+  flex-direction: column;
+}
+.row {
+  align-items: center;
+  gap: var(--space-sm);
+}
+.row > .stack {
+  flex: 1;
 }

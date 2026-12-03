@@ -1,7 +1,7 @@
 "use client";
-import { Button } from "../../../../shared/components/button/button";
+import { Button } from "../../../../shared/components/Button";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./analyticsSummary.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { DateTime } from "luxon";
@@ -12,7 +12,7 @@ import {
   progressLevel,
 } from "../../../../shared/utils/progress";
 import { dateLabel } from "../../../../shared/utils/dateUtils";
-import { Ring } from "../../../../shared/components/progressRing/progressRing";
+import { Ring } from "../../../../shared/components/ProgressRing";
 export type PeriodReport = components["schemas"]["PeriodReport"];
 export type AnalyticsDay = components["schemas"]["AnalyticsDay"];
 export function duration(seconds: number) {

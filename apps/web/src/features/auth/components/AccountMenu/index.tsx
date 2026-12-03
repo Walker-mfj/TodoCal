@@ -1,7 +1,7 @@
 "use client";
-import { Button } from "../../../../shared/components/button/button";
+import { Button } from "../../../../shared/components/Button";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./accountMenu.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";

@@ -1,5 +1,5 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
+import { Alert } from "../../../../shared/components/Alert";
 
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import {

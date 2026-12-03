@@ -1,21 +1,21 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { FormField } from "../../../../shared/components/formField/formField";
-import { Input } from "../../../../shared/components/input/input";
-import { Button } from "../../../../shared/components/button/button";
+import { Alert } from "../../../../shared/components/Alert";
+import { FormField } from "../../../../shared/components/FormField";
+import { Input } from "../../../../shared/components/Input";
+import { Button } from "../../../../shared/components/Button";
 
-import { LoadingPage } from "../../../../shared/components/loadingPage/loadingPage";
+import { LoadingPage } from "../../../../shared/components/LoadingPage";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./authScreen.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
-import { ValidatedForm } from "../../../../shared/components/validatedForm/validatedForm";
+import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useState } from "react";
 import Image from "next/image";
 import todoCalLogo from "../../../../../assets/brand/todocalLogo.png";
 import calendarCheckmark from "../../../../../assets/brand/calendarCheckmark.png";
-import { useSession } from "../sessionProvider/sessionProvider";
+import { useSession } from "../SessionProvider";
 import { ApiError, errorMessage } from "../../../../shared/api/apiClient";
 export function AuthScreen() {
   const { authenticate, loading, expired, connected } = useSession();

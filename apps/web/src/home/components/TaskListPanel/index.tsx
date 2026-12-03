@@ -4,7 +4,11 @@ import { Select } from "../../../shared/components/Select";
 import { Button } from "../../../shared/components/Button";
 import { LoadingRegion } from "../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../shared/components/Skeleton";
+import {
+  Skeleton,
+  SkeletonRow,
+  SkeletonStack,
+} from "../../../shared/components/Skeleton";
 import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
@@ -66,16 +70,19 @@ export function TaskListPanel({
       </div>
       {tasks.isPending ? (
         <div>
-          <LoadingRegion label="Loading tasks…">
-            {[0, 1, 2].map((row) => (
-              <span
-                key={row}
-                style={{ display: "flex", gap: 12, marginBlock: 12 }}
-              >
-                <Skeleton width={32} height={32} variant="circle" />
-                <Skeleton width="70%" height={28} />
-              </span>
-            ))}
+          <LoadingRegion label="Loading tasks…" layout="block">
+            <SkeletonStack gap="md">
+              {[0, 1, 2].map((row) => (
+                <SkeletonRow key={row}>
+                  <Skeleton width={18} height={18} />
+                  <SkeletonStack>
+                    <Skeleton width="75%" height={14} />
+                    <Skeleton width="50%" height={12} />
+                  </SkeletonStack>
+                  <Skeleton width={40} height={16} />
+                </SkeletonRow>
+              ))}
+            </SkeletonStack>
           </LoadingRegion>
         </div>
       ) : tasks.error ? (

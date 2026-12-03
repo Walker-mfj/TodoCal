@@ -111,6 +111,8 @@ export function SettingsForm(props: Props) {
   const { read, owner } = props;
   const [state, setState] = useState<NotificationState | null>(null);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState<WorkspaceDraft | null>(null);
+  const notifySuccess = useSuccessToast();
   const alive = useRef(false);
   const loadVersion = useRef(0);
   const load = useCallback(async () => {
@@ -120,7 +122,12 @@ export function SettingsForm(props: Props) {
         owner,
       });
       if (alive.current && version === loadVersion.current) {
-        setState(latest);
+        setState((previous) =>
+          previous &&
+          previous.preferences.revision > latest.preferences.revision
+            ? { ...latest, preferences: previous.preferences }
+            : latest,
+        );
         setError("");
       }
       return latest;
@@ -130,6 +137,22 @@ export function SettingsForm(props: Props) {
       return null;
     }
   }, [read, owner]);
+  const acceptSaved = (response: WorkspaceDraft) => {
+    setSaved(response);
+    setState((previous) =>
+      previous &&
+      previous.preferences.revision <= response.notifications.revision
+        ? { ...previous, preferences: response.notifications }
+        : previous,
+    );
+    notifySuccess("Changes saved.");
+    void load();
+  };
+  const command = useCommand<WorkspaceDraft>(
+    props.execute,
+    `focus:command:${owner}:workspace-settings`,
+    acceptSaved,
+  );
   useEffect(() => {
     alive.current = true;
     void load();
@@ -178,7 +201,15 @@ export function SettingsForm(props: Props) {
       </ContentCard>
     );
   return (
-    <SettingsEditor {...props} state={state} reload={load} loadError={error} />
+    <SettingsEditor
+      {...props}
+      state={state}
+      reload={load}
+      loadError={error}
+      command={command}
+      saved={saved}
+      acceptSaved={acceptSaved}
+    />
   );
 }
 function SettingsEditor({
@@ -190,10 +221,16 @@ function SettingsEditor({
   state,
   reload,
   loadError,
+  command,
+  saved,
+  acceptSaved,
 }: Props & {
   state: NotificationState;
   reload: () => Promise<NotificationState | null>;
   loadError: string;
+  command: ReturnType<typeof useCommand<WorkspaceDraft>>;
+  saved: WorkspaceDraft | null;
+  acceptSaved: (response: WorkspaceDraft) => void;
 }) {
   const commandKey = `focus:command:${owner}:workspace-settings`;
   const [baseline, setBaseline] = useState<WorkspaceDraft>({
@@ -234,7 +271,6 @@ function SettingsEditor({
         : notifications,
     }));
   const [devicePending, setDevicePending] = useState(false);
-  const notifySuccess = useSuccessToast();
   const actions = usePendingAction();
   const [recovering, setRecovering] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
@@ -282,7 +318,6 @@ function SettingsEditor({
       );
     }
   };
-  const command = useCommand<WorkspaceDraft>(execute, commandKey);
   // Ignore stale refetches after a successful save. Refresh clean fields
   // without overwriting a local edit or advancing its expected revision.
   useEffect(() => {
@@ -333,6 +368,14 @@ function SettingsEditor({
     command.conflict,
     setCombined,
   ]);
+  // A successful command may have settled during notification loading.
+  // Apply its canonical response after draft restoration, once per response.
+  useEffect(() => {
+    if (!ready || !saved) return;
+    setBaseline(saved);
+    setCombined(saved);
+  }, [ready, saved, setCombined]);
+
   async function recoverDraft(keep: boolean) {
     setRecovering(true);
     setRecoveryError("");
@@ -414,12 +457,7 @@ function SettingsEditor({
                 expectedRevision: notificationRevision,
               },
             },
-            (saved) => {
-              setBaseline(saved);
-              setCombined(saved);
-              notifySuccess("Changes saved.");
-              void reload();
-            },
+            acceptSaved,
           );
         }}
       >

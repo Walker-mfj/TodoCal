@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { progressLevel } from "../../utils/progress";
 import { bindStyles } from "../../utils/classNames";
-import styles from "./progressRing.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 export function Ring({
   value,

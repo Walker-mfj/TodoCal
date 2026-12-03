@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { LoadingPage } from "./loadingPage";
+import { LoadingPage } from "./index";
 it("exposes one status and busy content without interactive controls", () => {
   const { container } = render(<LoadingPage label="Opening your workspace…" />);
   expect(screen.getAllByRole("status")).toHaveLength(1);

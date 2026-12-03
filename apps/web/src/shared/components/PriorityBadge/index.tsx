@@ -1,5 +1,5 @@
 import { bindStyles } from "../../utils/classNames";
-import styles from "./priorityBadge.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { ArrowUp, ArrowDown, Minus } from "lucide-react";
 import type { Task } from "../../api/domainTypes";

@@ -1,5 +1,5 @@
 import { LoaderCircle } from "lucide-react";
-import styles from "./loadingIndicator.module.css";
+import styles from "./index.module.css";
 import a11y from "../../styles/uiPrimitives.module.css";
 export function LoadingIndicator({
   size = 16,

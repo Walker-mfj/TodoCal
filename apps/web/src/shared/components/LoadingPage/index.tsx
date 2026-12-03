@@ -1,5 +1,5 @@
-import { LoadingIndicator } from "../loadingIndicator/loadingIndicator";
-import styles from "./loadingPage.module.css";
+import { LoadingIndicator } from "../LoadingIndicator";
+import styles from "./index.module.css";
 export function LoadingPage({
   label = "Opening your workspace…",
 }: {

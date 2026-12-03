@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { LoadingIndicator } from "./loadingIndicator";
+import { LoadingIndicator } from "./index";
 it("is decorative beside existing labels and accessible when standalone", () => {
   const { container, rerender } = render(<LoadingIndicator size={24} />);
   expect(container.querySelector('[aria-hidden="true"]')).not.toBeNull();

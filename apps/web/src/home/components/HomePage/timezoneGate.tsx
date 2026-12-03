@@ -1,13 +1,13 @@
 "use client";
-import { Alert } from "../../../shared/components/alert/alert";
-import { Button } from "../../../shared/components/button/button";
+import { Alert } from "../../../shared/components/Alert";
+import { Button } from "../../../shared/components/Button";
 import { type ReactNode, useState } from "react";
 import { useSession } from "../../../features/auth";
 import { SettingsForm } from "../../../features/settings";
-import { ContentCard } from "../../../shared/components/contentCard/contentCard";
+import { ContentCard } from "../../../shared/components/ContentCard";
 import { errorMessage } from "../../../shared/api/apiClient";
 import { browserCompatibleTimezone } from "../../../shared/utils/timezone";
-import { WorkspaceMain } from "../workspaceLayout/workspaceLayout";
+import { WorkspaceMain } from "../WorkspaceLayout";
 
 // Keep date-dependent hooks unmounted until the browser can use the account zone.
 export function TimezoneGate({ children }: { children: ReactNode }) {

@@ -1,12 +1,12 @@
 "use client";
-import { Collapsible } from "../../../shared/components/collapsible/collapsible";
-import { Alert } from "../../../shared/components/alert/alert";
-import { Button } from "../../../shared/components/button/button";
+import { Collapsible } from "../../../shared/components/Collapsible";
+import { Alert } from "../../../shared/components/Alert";
+import { Button } from "../../../shared/components/Button";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
 import { TaskRow } from "../../../features/tasks";
-import { ToastNotice } from "../../../shared/components/toast/toast";
+import { ToastNotice } from "../../../shared/components/Toast";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type {
   CalendarRange,
@@ -14,7 +14,7 @@ import type {
   Task,
 } from "../../../shared/api/domainTypes";
 import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./calendarWorkspace.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 export function CalendarWorkspace({

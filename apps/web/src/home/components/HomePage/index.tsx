@@ -1,14 +1,11 @@
 "use client";
 import { usePendingAction } from "../../../shared/hooks/usePendingAction";
-import { LoadingIndicator } from "../../../shared/components/loadingIndicator/loadingIndicator";
-import { Button } from "../../../shared/components/button/button";
+import { LoadingIndicator } from "../../../shared/components/LoadingIndicator";
+import { Button } from "../../../shared/components/Button";
 
-import {
-  ToastProvider,
-  ToastNotice,
-} from "../../../shared/components/toast/toast";
+import { ToastProvider, ToastNotice } from "../../../shared/components/Toast";
 import type { CalendarDraft } from "../../../features/calendar";
-import { useConfirm } from "../../../shared/components/appDialog/appDialog";
+import { useConfirm } from "../../../shared/components/AppDialog";
 import { sessionStore } from "../../../shared/utils/sessionStorage";
 import { useCallback, useEffect, useState } from "react";
 import { DateTime } from "luxon";
@@ -39,18 +36,15 @@ import { useSchedule } from "../../../features/calendar";
 import { ScheduleScopeDialog } from "../../../features/calendar";
 import { UndoToast } from "../../../features/calendar";
 import { useCommand } from "../../../shared/hooks/useCommand";
-import { WorkspaceSidebar } from "../workspaceSidebar/workspaceSidebar";
+import { WorkspaceSidebar } from "../WorkspaceSidebar";
 import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
-import {
-  WorkspaceLayout,
-  WorkspaceMain,
-} from "../workspaceLayout/workspaceLayout";
-import { WorkspaceHeading } from "../workspaceHeading/workspaceHeading";
-import { TaskFilters } from "../taskFilters/taskFilters";
-import { TaskListPanel } from "../taskListPanel/taskListPanel";
-import { ProgressPanel } from "../progressPanel/progressPanel";
-import { DayDetailPanel } from "../dayDetailPanel/dayDetailPanel";
-import { CalendarWorkspace } from "../calendarWorkspace/calendarWorkspace";
+import { WorkspaceLayout, WorkspaceMain } from "../WorkspaceLayout";
+import { WorkspaceHeading } from "../WorkspaceHeading";
+import { TaskFilters } from "../TaskFilters";
+import { TaskListPanel } from "../TaskListPanel";
+import { ProgressPanel } from "../ProgressPanel";
+import { DayDetailPanel } from "../DayDetailPanel";
+import { CalendarWorkspace } from "../CalendarWorkspace";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { useTaskFilters } from "../../hooks/useTaskFilters";
 import { TimezoneGate } from "./timezoneGate";

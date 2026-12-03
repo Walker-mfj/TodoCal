@@ -1,13 +1,13 @@
 "use client";
-import { Alert } from "../../../shared/components/alert/alert";
-import { LoadingRegion } from "../../../shared/components/loadingRegion/loadingRegion";
+import { Alert } from "../../../shared/components/Alert";
+import { LoadingRegion } from "../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../shared/components/skeleton/skeleton";
+import { Skeleton } from "../../../shared/components/Skeleton";
 import { bindStyles } from "../../../shared/utils/classNames";
-import styles from "./dayDetailPanel.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
-import { SidebarPanel } from "../../../shared/components/sidebarPanel/sidebarPanel";
-import { Ring } from "../../../shared/components/progressRing/progressRing";
+import { SidebarPanel } from "../../../shared/components/SidebarPanel";
+import { Ring } from "../../../shared/components/ProgressRing";
 import {
   DayFocusDetails,
   type AnalyticsDay,

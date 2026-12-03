@@ -1,10 +1,10 @@
 "use client";
-import { Button } from "../../../../shared/components/button/button";
+import { Button } from "../../../../shared/components/Button";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./undoToast.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
-import { ToastNotice } from "../../../../shared/components/toast/toast";
+import { ToastNotice } from "../../../../shared/components/Toast";
 import { useEffect, useState } from "react";
 export function UndoToast({
   label,

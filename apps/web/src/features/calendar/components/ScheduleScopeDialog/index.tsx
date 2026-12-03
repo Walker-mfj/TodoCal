@@ -1,10 +1,10 @@
 "use client";
-import { Alert } from "../../../../shared/components/alert/alert";
-import { Button } from "../../../../shared/components/button/button";
+import { Alert } from "../../../../shared/components/Alert";
+import { Button } from "../../../../shared/components/Button";
 
 import { useState } from "react";
 import { Repeat2 } from "lucide-react";
-import { Dialog } from "../../../../shared/components/dialog/dialog";
+import { Dialog } from "../../../../shared/components/Dialog";
 export function ScheduleScopeDialog({
   busy,
   error,

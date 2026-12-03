@@ -1,7 +1,7 @@
 "use client";
-import { Button } from "../../../../shared/components/button/button";
+import { Button } from "../../../../shared/components/Button";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./floatingFocus.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useRef, useState } from "react";

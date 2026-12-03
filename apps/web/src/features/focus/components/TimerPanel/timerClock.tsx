@@ -1,4 +1,6 @@
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
+import {
+  LoadingIndicator,
+} from "../../../../shared/components/LoadingIndicator";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./timerClock.module.css";
 import { timerLabel } from "../../utils/clock";

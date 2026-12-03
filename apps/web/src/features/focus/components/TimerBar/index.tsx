@@ -1,11 +1,13 @@
 "use client";
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
-import { LoadingIndicator } from "../../../../shared/components/loadingIndicator/loadingIndicator";
-import { Button } from "../../../../shared/components/button/button";
+import {
+  LoadingIndicator,
+} from "../../../../shared/components/LoadingIndicator";
+import { Button } from "../../../../shared/components/Button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./timerBar.module.css";
+import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { Timer, Pause, Play } from "lucide-react";

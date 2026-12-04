@@ -46,6 +46,7 @@ func newCommittedPerformanceFixture(t testing.TB, size int, state string) *commi
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("performance environment: family=TransactionalPerformance fixture=transaction-v1 pool_max_conns=%d", pool.Config().MaxConns)
 	t.Cleanup(pool.Close)
 	f := &committedPerformanceFixture{pool: pool, size: size, state: state}
 	t.Cleanup(func() {
@@ -278,11 +279,14 @@ func TestPerformanceTransactionReportsIncludeFocus(t *testing.T) {
 			if stages[string(diagnostics.PlanningSettle)].Calls != 1 {
 				t.Fatalf("settled fixture still catching up: %+v", stages)
 			}
+			if analytics := stages[string(diagnostics.AnalyticsPeriod)]; analytics.Calls != 1 || analytics.Queries == 0 || analytics.DurationMS <= 0 {
+				t.Fatalf("analytics operation missing: %+v", stages)
+			}
 			stageQueries := 0
 			for _, stage := range stages {
 				stageQueries += stage.Queries
 			}
-			if queries.Load() <= int64(stageQueries+2) {
+			if queries.Load() < int64(stageQueries+2) {
 				t.Fatalf("analytics/control queries not counted: total=%d stages=%d", queries.Load(), stageQueries)
 			}
 		})

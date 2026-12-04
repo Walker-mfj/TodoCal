@@ -40,6 +40,7 @@ func rangeFixture(t testing.TB, size int) (pgx.Tx, string, time.Time) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("performance environment: family=DayReportRange fixture=frozen-63 pool_max_conns=%d", pool.Config().MaxConns)
 	t.Cleanup(pool.Close)
 	if err = database.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)

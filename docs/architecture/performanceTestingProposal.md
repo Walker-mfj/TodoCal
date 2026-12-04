@@ -90,10 +90,10 @@ Apply as developer/AI review guidance first; integrate with existing repo guidel
 - [x] Phase 1c implementation slice: full `WithTx` Calendar/settlement and weekly/monthly analytics benchmarks, per-iteration committed fixture restoration, total SQL/transaction/pool/lock metrics, and isolation/content checks. See the runbook for scope and measurement limits.
 - [ ] Phase 1c acceptance: current-main CalendarCommand/DayReport baseline using agreed #63 scenarios, repeated Go benchmarks and query counts, representative EXPLAIN plans, parity tests. Record environment and limitations. Stage C code already exists in #63: capture the pre-C comparison with its frozen legacy benchmark and, for end-to-end measurements, the pinned pre-C revision using the same fixture. Reuse the post-C baseline for D/E; capture each before/after separately. Do not block #63 fixes on k6.
 - [ ] Phase 2: k6 smoke, read and mixed workloads in isolated environment; authentication, bounded load, response validation, repeatable reports and reliable cleanup. Document capacity limitations and resource metrics.
-- [ ] Phase 3: optional CI automation after local validation, query-count regressions and measured timing thresholds only on suitable runners.
+- [ ] Phase 3: heavier optional CI automation, query-count regressions and measured timing thresholds only on suitable runners. Lightweight isolated performance-fixture correctness checks now run in normal CI without benchmarks.
 - [ ] Review and consolidate documentation after implementation; retain reusable runbook and guidelines rather than stale proposal.
 
-Non-goals for this initial infrastructure implementation: production runtime changes, production schema changes, cloud deployment, production load, new monitoring stack, immediate optimization of every endpoint, guaranteed latency or user capacity. All numeric examples, file paths and tool choices are proposed defaults pending implementation review.
+Non-goals for this initial infrastructure implementation: production behavior changes beyond bounded diagnostic stage instrumentation, production schema changes, cloud deployment, production load, new monitoring stack, immediate optimization of every endpoint, guaranteed latency or user capacity. All numeric examples, file paths and tool choices are proposed defaults pending implementation review.
 
 ## 13. Carry-forward from PR #63
 

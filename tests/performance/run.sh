@@ -11,6 +11,27 @@ export NOTIFICATIONS_TEST_DATABASE_URL="$PERF_DATABASE_URL"
 unset TEST_DATABASE_URL SCHEDULER_TEST_DATABASE_URL
 out=.local/performance
 mkdir -p "$out"
+# One database/Compose project per OS user, shared across all worktrees.
+# mkdir is atomic and works on both Linux and macOS (no flock dependency).
+case "${1:-help}" in
+  up|down|reset|test|seed|explain|bench|bench-transaction)
+    lock="/tmp/todocal-performance-${UID}.lock"
+    if ! mkdir -m 700 "$lock" 2>/dev/null; then
+      echo "Performance database is locked: $lock. Stop the owner before retrying; see README for stale locks." >&2
+      exit 2
+    fi
+    pending=''
+    performance_cleanup() {
+      if [[ -n "$pending" ]]; then rm -rf "$pending"; fi
+      rm -f "$lock/pid"
+      rmdir "$lock"
+    }
+    trap performance_cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    echo "$$" > "$lock/pid"
+    ;;
+esac
 case "${1:-help}" in
   up) compose up -d --wait ;;
   down) compose down ;; # Keep the owned fixture volume.
@@ -23,7 +44,7 @@ case "${1:-help}" in
     ;;
   test)
     (cd apps/api && go test -race -count=1 ./internal/perftest)
-    (cd apps/api && go test ./internal/services -run '^Test(RangeReports|PerformanceTransaction)' -v -count=1)
+    (cd apps/api && go test ./internal/services -run '^Test(RangeReports|Performance)' -v -count=1)
     ;;
   seed)
     profile=${2:-small}; state=${3:-settled}
@@ -38,14 +59,15 @@ case "${1:-help}" in
   bench|bench-transaction)
     label=${2:-candidate}
     benchmark='Benchmark(DayReportRange|CalendarPerformance)$'
+    families=(DayReportRange CalendarPerformance)
     if [[ $1 == bench-transaction ]]; then
       benchmark='^BenchmarkTransactionalPerformance$'
+      families=(TransactionalPerformance)
     fi
     [[ "$label" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo 'Invalid result label' >&2; exit 2; }
     result="$out/$label"
     [[ ! -e "$result" && ! -e "$out/$label.txt" ]] || { echo 'Result label already exists; choose a new label.' >&2; exit 2; }
     pending=$(mktemp -d "$out/.$label.XXXXXX")
-    trap 'rm -rf "$pending"' EXIT
     # The safety/fixture test checks the marker and emptiness before the legacy
     # benchmark (which predates these stronger guards) opens its connection.
     (cd apps/api && go test -count=1 ./internal/perftest)
@@ -59,16 +81,24 @@ case "${1:-help}" in
       uname -a
       compose exec -T postgres psql -U todocal_perf -d todocal_perf_test -Atc 'SELECT version(); SHOW shared_buffers; SHOW max_connections;'
       echo "benchmark=$benchmark"
-      echo 'fixed fixture v1; as-of 2030-03-20T12:00:00Z; seed 65; pool max 4; telemetry tracer on, exporters off; warm DB cache; 6 repetitions, 3 iterations each; sequential workload'
+      echo 'as-of 2030-03-20T12:00:00Z; telemetry tracer on, exporters off; 6 repetitions, 3 iterations each; sequential workload; cache_policy=no flush; cache_state=unmeasured'
       if [[ $1 == bench-transaction ]]; then
         echo 'transaction fixture v1; 150/1000 base tasks + bounded daily series + 3 completed focus sessions; UTC; fixture recreated and ANALYZE outside timing; full WithTx commits; query/control SQL tracer included; scheduler hooks/workers off; no HTTP'
+      else
+        echo 'family=DayReportRange; frozen legacy/current #63 report fixture; no seed parameter; rollback transaction'
+        echo 'family=CalendarPerformance; calendar-service-v1; seed 65; savepoint restore outside timing'
       fi
+      echo 'Effective runtime pool capacities follow below (reported by each benchmark family).'
     } > "$pending/environment.txt"
-    (cd apps/api && go test ./internal/services -run '^$' -bench "$benchmark" -benchtime=3x -count=6 -benchmem -timeout=30m) | tee "$pending/benchmarks.txt"
+    (cd apps/api && go test ./internal/services -run '^$' -v -bench "$benchmark" -benchtime=3x -count=6 -benchmem -timeout=30m) | tee "$pending/benchmarks.txt"
     grep -Eq '^Benchmark.*[[:space:]][0-9]+[[:space:]]' "$pending/benchmarks.txt" || { echo 'No benchmarks executed' >&2; exit 1; }
+    for family in "${families[@]}"; do
+      grep -q "performance environment: family=$family " "$pending/benchmarks.txt" || { echo "Missing runtime metadata for $family" >&2; exit 1; }
+    done
+    grep 'performance environment:' "$pending/benchmarks.txt" >> "$pending/environment.txt" || { echo 'Missing runtime benchmark metadata' >&2; exit 1; }
     # Publish raw samples and their matching environment together, only on success.
     mv "$pending" "$result"
-    trap - EXIT
+    pending=''
     ;;
   compare)
     baseline=${2:?baseline result file required}; candidate=${3:?candidate result file required}

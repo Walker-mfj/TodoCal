@@ -86,3 +86,28 @@ func TestUnsampledStagesAndSafeCorrelation(t *testing.T) {
 		t.Fatal(invalid)
 	}
 }
+
+func TestAnalyticsStageKeepsNestedQueryAttribution(t *testing.T) {
+	ctx := WithRequest(context.Background(), "")
+	analytics, finish := StartStage(ctx, Stage("analytics.period"))
+	tr := PGTracer{}
+	q := tr.TraceQueryStart(analytics, nil, pgx.TraceQueryStartData{})
+	tr.TraceQueryEnd(q, nil, pgx.TraceQueryEndData{})
+	child, end := StartStage(analytics, CalendarLoadDays)
+	q = tr.TraceQueryStart(child, nil, pgx.TraceQueryStartData{})
+	tr.TraceQueryEnd(q, nil, pgx.TraceQueryEndData{})
+	end()
+	finish()
+	summary := StageSummary(ctx)
+	if summary["analytics.period"].Queries != 1 || summary["calendar.load_days"].Queries != 1 {
+		t.Fatalf("nested queries must belong to their innermost stage: %+v", summary)
+	}
+	if summary["analytics.period"].DurationMS < summary["calendar.load_days"].DurationMS {
+		t.Fatal("outer duration must include nested work")
+	}
+	safe := safeLog(map[string]any{"event": "http_request_completed", "operations": map[string]any{"analytics.period": map[string]any{"queries": float64(1)}}})
+	ops, ok := safe["operations"].(map[string]any)
+	if !ok || len(ops) != 1 {
+		t.Fatal("analytics summary removed from safe log")
+	}
+}

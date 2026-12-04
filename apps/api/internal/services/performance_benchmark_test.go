@@ -28,6 +28,7 @@ func BenchmarkCalendarPerformance(b *testing.B) {
 		b.Fatal(err)
 	}
 	defer pool.Close()
+	b.Logf("performance environment: family=CalendarPerformance fixture=calendar-service-v1 pool_max_conns=%d", pool.Config().MaxConns)
 	now := time.Date(2030, 3, 20, 12, 0, 0, 0, time.UTC)
 	for _, size := range []int{150, 1000} {
 		for _, state := range []string{"settled", "unsettled"} {

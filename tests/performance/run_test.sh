@@ -10,13 +10,23 @@ cat > "$root/bin/go" <<'STUB'
 if [[ $1 == version ]]; then echo 'go test tool'; exit 0; fi
 if [[ " $* " == *' -bench '* ]]; then
   if [[ ${BENCH_EMPTY:-0} == 1 ]]; then exit 0; fi
+  if [[ " $* " == *TransactionalPerformance* ]]; then
+    echo 'performance environment: family=TransactionalPerformance fixture=transaction-v1 pool_max_conns=4'
+  else
+    if [[ ${BENCH_MISSING_FAMILY:-} != DayReportRange && " $* " == *' -v '* ]]; then echo 'performance environment: family=DayReportRange fixture=frozen-63 pool_max_conns=17'; fi
+    if [[ ${BENCH_MISSING_FAMILY:-} != CalendarPerformance && " $* " == *' -v '* ]]; then echo 'performance environment: family=CalendarPerformance fixture=calendar-service-v1 pool_max_conns=4'; fi
+  fi
   printf 'BenchmarkTransactionalPerformance/test-1\t3\t100 ns/op\n'
   exit "${BENCH_EXIT:-0}"
 fi
 STUB
 cat > "$root/bin/docker" <<'STUB'
 #!/usr/bin/env bash
-echo 'PostgreSQL test tool'
+if [[ -n ${LOCK_TEST_READY:-} ]]; then
+  echo ready > "$LOCK_TEST_READY"
+  read -r _ < "$LOCK_TEST_RELEASE"
+fi
+exit "${DOCKER_EXIT:-0}"
 STUB
 cat > "$root/bin/git" <<'STUB'
 #!/usr/bin/env bash
@@ -45,7 +55,35 @@ if bash "$runner" bench-transaction baseline >/dev/null 2>&1; then
   echo 'existing baseline was overwritten' >&2; exit 1
 fi
 [[ $(cksum "$result") == "$before" ]]
+# Every selected family's runtime metadata is required before publication.
+if BENCH_MISSING_FAMILY=CalendarPerformance bash "$runner" bench missing-family >/dev/null 2>&1; then
+ echo 'published a benchmark with missing family metadata' >&2; exit 1
+fi
+test ! -e "$root/.local/performance/missing-family"
 # The old service command uses the same publication contract.
 bash "$runner" bench service >/dev/null
 test -s "$root/.local/performance/service/benchmarks.txt"
-echo 'performance runner artifact tests passed'
+grep -q 'family=DayReportRange.*pool_max_conns=17' "$root/.local/performance/service/environment.txt"
+if grep -q 'warm DB cache\|pool max 4\|fixed fixture v1' "$root/.local/performance/service/environment.txt"; then
+ echo 'service metadata claims unmeasured/common runtime values' >&2; exit 1
+fi
+echo 'performance runner artifact and metadata tests passed'
+
+# A second worktree must not reset the shared database while a command owns it.
+mkdir -p "$root/other/tests/performance"
+cp "$runner" "$root/other/tests/performance/run.sh"
+mkfifo "$root/ready" "$root/release"
+LOCK_TEST_READY="$root/ready" LOCK_TEST_RELEASE="$root/release" bash "$runner" up >/dev/null 2>&1 &
+holder=$!
+read -r _ < "$root/ready"
+if bash "$root/other/tests/performance/run.sh" reset --discard-fixture >/dev/null 2>&1; then
+ echo release > "$root/release"
+ wait "$holder"
+ echo 'another worktree reset an active database' >&2; exit 1
+fi
+echo release > "$root/release"
+wait "$holder"
+# Success and failure must both release the lock.
+if DOCKER_EXIT=7 bash "$runner" up >/dev/null 2>&1; then exit 1; fi
+bash "$root/other/tests/performance/run.sh" down >/dev/null
+echo 'performance cross-worktree lock tests passed'

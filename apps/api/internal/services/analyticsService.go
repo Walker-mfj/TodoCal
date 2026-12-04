@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/localdate"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/repository"
@@ -166,6 +167,8 @@ func aggregate(ctx context.Context, tx pgx.Tx, user, zone, from, to string, now,
 	return metrics, days, nil
 }
 func Period(ctx context.Context, tx pgx.Tx, user, zone, period, date string, now time.Time) (Report, error) {
+	ctx, finish := diagnostics.StartStage(ctx, diagnostics.AnalyticsPeriod)
+	defer finish()
 	out := Report{Period: period, Timezone: zone}
 	loc, e := time.LoadLocation(zone)
 	if e != nil {

@@ -86,6 +86,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  performance-correctness:
+    name: Performance infrastructure correctness (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+      - name: Verify runner failure and lock behavior
+        run: bash tests/performance/run_test.sh
+      - name: Start isolated performance database
+        run: tests/performance/run.sh up
+      - name: Verify fixtures and transaction correctness (no benchmarks)
+        run: tests/performance/run.sh test
+      - name: Stop isolated performance database
+        if: always()
+        run: tests/performance/run.sh down
+
   api-lint:
     name: API lint (golangci-lint)
     runs-on: ubuntu-latest

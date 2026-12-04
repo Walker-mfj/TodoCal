@@ -11,6 +11,7 @@ import (
 type Stage string
 
 const (
+	AnalyticsPeriod                Stage = "analytics.period"
 	PlanningSettle                 Stage = "planning.settle"
 	PlanningMaterialize            Stage = "planning.materialize"
 	CalendarLoadDays               Stage = "calendar.load_days"
@@ -21,7 +22,7 @@ const (
 	AccountLockHold                Stage = "account.lock_hold"
 )
 
-var stages = map[Stage]bool{PlanningSettle: true, PlanningMaterialize: true, CalendarLoadDays: true, CalendarLoadLiveTasks: true, CalendarLoadOverlappingHistory: true, CalendarLoadWarnings: true, AccountLockAcquire: true, AccountLockHold: true}
+var stages = map[Stage]bool{AnalyticsPeriod: true, PlanningSettle: true, PlanningMaterialize: true, CalendarLoadDays: true, CalendarLoadLiveTasks: true, CalendarLoadOverlappingHistory: true, CalendarLoadWarnings: true, AccountLockAcquire: true, AccountLockHold: true}
 
 // Duration includes nested stages. DB counts/timings belong exclusively to the
 // innermost stage; they are client elapsed times, not PostgreSQL execution time.

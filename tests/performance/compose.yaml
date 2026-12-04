@@ -1,0 +1,20 @@
+name: todocal-performance
+services:
+  postgres:
+    image: postgres:18.3-alpine
+    environment:
+      POSTGRES_USER: todocal_perf
+      POSTGRES_PASSWORD: perf_local_only
+      POSTGRES_DB: todocal_perf_test
+    ports:
+      - "127.0.0.1:55439:5432"
+    volumes:
+      - perf_pg:/var/lib/postgresql
+      - ./init.sql:/docker-entrypoint-initdb.d/01-marker.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todocal_perf -d todocal_perf_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+volumes:
+  perf_pg:

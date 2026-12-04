@@ -120,7 +120,7 @@ export default function Calendar({
           )}
           aria-hidden="true"
         >
-          <Skeleton width={90} height={16} />
+          <Skeleton width={48} height={10} />
         </span>
       );
     }

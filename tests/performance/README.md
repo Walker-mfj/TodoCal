@@ -1,6 +1,6 @@
 # Local performance measurements
 
-This is the first implementation slice of [the performance plan](../../docs/architecture/performanceTestingProposal.md): isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service benchmarks and representative SQL plans. It does not change production behavior. HTTP/k6, capacity claims, a manual CI workflow and Stage D/E optimizations remain follow-ups.
+This is the first implementation slice of [the performance plan](../../docs/architecture/performanceTestingProposal.md): isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements and representative SQL plans. It does not change production behavior. HTTP/k6, capacity claims, a manual CI workflow and Stage D/E optimizations remain follow-ups.
 
 ## Requirements and safety
 
@@ -8,7 +8,7 @@ Use Docker Compose v2, Go from `apps/api/go.mod`, Bash and an unused local port 
 
 The runner ignores application database URLs and Compose overrides. Its dedicated `todocal-performance` project owns its volume, local-only credentials and loopback port. The Go entrypoint checks the exact target, `PERF_ENV=performance`, and a database comment installed by `init.sql` **before migration**. This guards accidental targeting; it is not a defense against a privileged operator deliberately impersonating that database. Never port-forward production onto the performance port. No general-purpose SQL reset command exists. Seed refuses nonempty account data. All seed changes are committed together; on failure they roll back. A failed post-commit ANALYZE/output operation requires explicit reset before retry.
 
-Do not run two performance commands concurrently, or the existing services integration suite against this DB: that suite resets schemas. The fixed project/port intentionally allows one local run at a time. Stop the runner before reset. `down` preserves data; only `reset --discard-fixture` removes the dedicated volume. Large/heavy setup can be slow because it uses domain mutations; the seeder has a 30-minute cap. Start with small and record setup cost first.
+Use `run.sh test` to run performance packages sequentially; do not export `PERF_TEST_DATABASE_URL` into `go test ./...`, which can run fixture-owning packages in parallel. Do not run two performance commands concurrently, or the existing services integration suite against this DB: that suite resets schemas. The fixed project/port intentionally allows one local run at a time. Stop the runner before reset. `down` preserves data; only `reset --discard-fixture` removes the dedicated volume. Large/heavy setup can be slow because it uses domain mutations; the seeder has a 30-minute cap. Start with small and record setup cost first.
 
 ## Benchmark path: empty database, rollback fixtures
 
@@ -18,16 +18,42 @@ tests/performance/run.sh test
 tests/performance/run.sh bench baseline
 # Check out/build the candidate with the same harness and conditions, then:
 tests/performance/run.sh bench candidate
-tests/performance/run.sh compare .local/performance/baseline.txt .local/performance/candidate.txt
+tests/performance/run.sh compare .local/performance/baseline/benchmarks.txt .local/performance/candidate/benchmarks.txt
 ```
 
-The runner executes six independent samples of three measured iterations, fails if tests/benchmarks fail or none run, and keeps raw output and environment metadata under `.local/performance/`. These small samples are a reproducibility starting point, not a timing gate. Increase iterations/duration on controlled hardware before drawing optimization conclusions. Keep the exact command with each report. The benchmark path requires no persistent users; if previously seeded, explicitly reset first.
+The runner executes six independent samples of three measured iterations, fails if tests/benchmarks fail or none run, and publishes raw output and matching environment metadata together under `.local/performance/<label>/` only after success. Existing labels are rejected; choose a new one for each run. Failed runs do not publish a completed result. `bash tests/performance/run_test.sh` checks this artifact behavior without Docker. These small samples are a reproducibility starting point, not a timing gate. Increase iterations/duration on controlled hardware before drawing optimization conclusions. Keep the exact command with each report. The benchmark path requires no persistent users; if previously seeded, explicitly reset first.
 
 - `BenchmarkDayReportRange`: reuse the unchanged #63 frozen legacy/current pair: 0/150/1000 tasks and 1/7/42/93 days, stored snapshots, reopened dates, deletion, focus enrichment and foreign-account IDs. Its parity tests also check UTC/Tokyo/Los Angeles and a bounded read-query budget. `queries/op` counts SQL executions attributed to the report stage, not network round trips.
 - `BenchmarkCalendarPerformance`: 150/1000 base tasks plus one bounded daily series, 1/7/42/93 days. `settled` measures CalendarCommand on pre-settled history; `unsettled` includes all bounded Settle batches followed by CalendarCommand. Every iteration restores a savepoint outside the timer, so cold work does not silently become a warm settled read. SQL result decoding and domain assembly are timed. `stage-queries/op` sums disjoint innermost operation counts; transaction/control SQL and uninstrumented work are excluded.
 - The new Calendar workload has a warm DB/cache/connection and an existing transaction. It excludes pool acquisition, account lock acquisition, per-batch commits, HTTP serialization and proxy RTT. It does **not** measure the full `WithTx` request lifecycle. It has fixed UTC request semantics; the seed/parity tests cover other zones. ANALYZE runs outside the timer. Tracer overhead is included, exporters are off.
 
 Compare matching benchmark names between revisions. Legacy/current appear as separate rows in the same file. For a statistical paired comparison, split those samples into two files and normalize the `legacy_true`/`legacy_false` name segment to the same label; keep every other dimension fixed. Do not compare the new Calendar fixture with the different frozen report fixture. Do not extrapolate nanoseconds/op to HTTP p95/p99 or concurrent user capacity.
+
+## Full transaction benchmarks
+
+```sh
+tests/performance/run.sh bench-transaction transaction-baseline
+# Same fixture, machine and settings on the candidate:
+tests/performance/run.sh bench-transaction transaction-candidate
+tests/performance/run.sh compare .local/performance/transaction-baseline/benchmarks.txt .local/performance/transaction-candidate/benchmarks.txt
+```
+
+`BenchmarkTransactionalPerformance` adds 24 scenarios: 150/1000 base tasks × settled/unsettled × Calendar 1/7/42/93 days or weekly/monthly Reports. It calls the production `services.WithTx` wrapper, including pool acquisition, account lock SQL, all settlement batches and actual commits. It uses the fixed UTC clock `2030-03-20T12:00:00Z`. These are sequential uncontended transactions, without authentication, HTTP encoding, proxy RTT, scheduler hooks/workers or exporters; they are not HTTP latency or capacity tests.
+
+The **transaction fixture v1** adds one daily series from January 17 through April 15 and three completed 25-minute focus sessions (February 12, March 12 and March 19) linked to a base task. The series is created at an earlier clock, leaving historical occurrences for settlement to materialize. Settled setup finishes catch-up first; unsettled setup leaves the 62-day history unfinalized. The requested Calendar range can still materialize future occurrences in either state. Report fixtures exercise current and previous-period focus totals. They do not yet cover every recurrence exception, reopened date or timezone transition in the proposal.
+
+Each measured iteration recreates and commits the same logical fixture, then runs ANALYZE, **outside timing and allocation accounting**. This includes calibration iterations. Account/task IDs and physical DB layout are not a byte-identical snapshot; task IDs are random, and delete/reseed churn can affect cache/bloat/autovacuum. The DB and connections are warm. Setup is deliberately expensive; use bounded `-benchtime=3x` samples as the runner does before longer experiments. Existing service benchmarks retain their original fixtures/names and must not be compared directly with these new rows.
+
+| Metric | Meaning |
+| --- | --- |
+| `ns/op`, `B/op`, `allocs/op` | Full service transaction lifecycle; excludes fixture reset, request diagnostic initialization and metric extraction |
+| `queries/op` | Executed pgx query calls plus individual batch statements, including BEGIN/COMMIT; excludes setup/cleanup. Not network round trips or internal SQL trigger statements |
+| `tx/op` | Account-lock acquisitions across committed settlement/request transactions |
+| `acquire-ns/op` | Pool acquisition duration delta; not solely contention wait |
+| `lock-roundtrip-ns/op` | Settings-lock SQL round trip, including DB execution and transfer; not exact PostgreSQL lock wait |
+| `lock-hold-ns/op` | Sum of account-lock hold durations through commit/rollback across batches |
+
+Scheduler wake/broadcast callbacks are absent, so commit dirty-check/NOTIFY SQL is excluded as well as worker activity. The test-only tracer retains existing diagnostics and adds context-local query accounting; its overhead is included. Metrics are averaged across **all** iterations. Query counts are baseline observations, not a newly invented budget. Before these benchmarks the runner verifies cold-state restoration, committed cursor progress, connection release, populated analytics results and cleanup isolation. Cleanup uses FK-ordered deletes scoped to the account created by this invocation; it never truncates tables. An occupied DB is rejected. A killed process can leave committed data: use the explicit `reset --discard-fixture` command before retrying. Do not run commands concurrently against this database.
 
 ## Persistent fixture and EXPLAIN path
 
@@ -58,4 +84,4 @@ The manifest records profile/version/seed/clock, account IDs/zones, table counts
 
 Archive manifest, raw benchmark samples, environment text, EXPLAIN JSON and a short Markdown assessment. Also record CPU/RAM/disk/container limits, PostgreSQL settings/indexes, commit and dirty status, topology/RTT, cache policy, telemetry mode, concurrency, exact command and parity result. The runner records available software metadata; hardware/RTT and controlled cache evidence remain operator inputs. Keep no real credentials or production data in artifacts. Do not commit large dumps/raw plans.
 
-Remaining Phase 1 work: richer reusable fixtures for focus, reopened history, recurrence exceptions, timezone switches and DST folds/gaps; full transactional Calendar/settlement and analytics measurements; controlled pre-C/post-C reporting. Existing #63 fixtures remain the source of report correctness coverage and are not replaced. Larger profiles are available but unvalidated until measured. Phase 2 adds isolated authenticated k6 workloads; Phase 3 may automate stable query regressions and manual runs after local validation. No normal PR timing threshold or production load is introduced.
+Remaining Phase 1 work: richer reusable fixtures for focus, reopened history, recurrence exceptions, timezone switches and DST folds/gaps; additional transaction fixtures for those edge cases and controlled pre-C/post-C reporting. Calendar/settlement and weekly/monthly transaction baselines now have an executable runner; they do not establish rollout acceptance or a controlled pre-C comparison. Existing #63 fixtures remain the source of report correctness coverage and are not replaced. Larger profiles are available but unvalidated until measured. Phase 2 adds isolated authenticated k6 workloads; Phase 3 may automate stable query regressions and manual runs after local validation. No normal PR timing threshold or production load is introduced.

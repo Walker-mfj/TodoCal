@@ -5,16 +5,20 @@ import { Select } from "../../../shared/components/Select";
 import { Button } from "../../../shared/components/Button";
 import { LoadingRegion } from "../../../shared/components/LoadingRegion";
 
-import { Skeleton } from "../../../shared/components/Skeleton";
 import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { DateTime } from "luxon";
 import {
   AnalyticsSummary,
+  AnalyticsSummarySkeleton,
   type PeriodReport,
 } from "../../../features/analytics";
-import { DayStrip, ProgressLegend } from "../../../features/calendar";
+import {
+  DayStrip,
+  DayStripSkeleton,
+  ProgressLegend,
+} from "../../../features/calendar";
 import { dateLabel } from "../../../shared/utils/dateUtils";
 import { errorMessage } from "../../../shared/api/apiClient";
 export function ProgressPanel({
@@ -104,11 +108,22 @@ export function ProgressPanel({
       )}
       {report.error ? (
         <Alert tone="error">{errorMessage(report.error)}</Alert>
-      ) : report.isPending ? (
+      ) : report.isPending && !report.data ? (
         <div>
-          <LoadingRegion label="Loading progress…">
-            <Skeleton width={80} height={80} variant="circle" />
-            <Skeleton width="70%" height={24} />
+          <LoadingRegion label="Loading progress…" layout="block">
+            <AnalyticsSummarySkeleton />
+            <span className={cx(`report-days ${period}`)}>
+              <DayStripSkeleton
+                firstDate={reportFrom}
+                dayCount={
+                  DateTime.fromISO(reportTo).diff(
+                    DateTime.fromISO(reportFrom),
+                    "days",
+                  ).days
+                }
+                month={period === "month"}
+              />
+            </span>
           </LoadingRegion>
         </div>
       ) : (

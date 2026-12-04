@@ -1,4 +1,5 @@
 .calendar-wrap {
+  --calendar-slot-height: 27px;
   padding: 18px 14px 0;
 }
 :where(.calendar-wrap) :global(.fc) {
@@ -35,7 +36,7 @@
   box-shadow: none !important;
 }
 :where(.calendar-wrap) :global(.fc) :global(.fc-timegrid-slot) {
-  height: 27px;
+  height: var(--calendar-slot-height);
 }
 :where(.calendar-wrap) :global(.fc) :global(.fc-col-header-cell) {
   font-weight: 500;
@@ -111,7 +112,8 @@
   white-space: nowrap;
 }
 :where(.calendar-wrap) :global(.calendar-progress-placeholder) {
-  display: inline-flex;
+  display: block;
+  width: fit-content;
 }
 @media (max-width: 1000px) {
   .calendar-wrap {
@@ -169,7 +171,8 @@
   }
 }
 @media (max-width: 600px) {
-  .calendar-wrap :global(.fc) {
+  .calendar-wrap :global(.fc),
+  .calendar-skeleton-content {
     min-width: 440px;
   }
 }
@@ -239,4 +242,69 @@
 }
 :where(.calendar-wrap) :global(.fc) :global(.fc-timegrid-now-indicator-arrow) {
   display: none;
+}
+
+.calendar-skeleton {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+}
+.calendar-skeleton > span,
+.calendar-skeleton > span > [aria-busy="true"],
+.calendar-skeleton-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.calendar-skeleton-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: 18px;
+}
+:global(.calendar-workspace) .calendar-skeleton-toolbar {
+  margin-bottom: 12px;
+}
+.calendar-skeleton-grid {
+  display: grid;
+  grid-template-columns: 36px repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto 26px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+.calendar-skeleton-day-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 0;
+  border-left: 1px solid var(--color-border);
+}
+.calendar-skeleton-all-day {
+  display: grid;
+  place-items: center;
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+}
+.calendar-skeleton-axis {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  align-content: start;
+  grid-auto-rows: calc(2 * var(--calendar-slot-height));
+  overflow: hidden;
+  border-top: 1px solid var(--color-border);
+}
+.calendar-skeleton-time-column {
+  border-left: 1px solid var(--color-border);
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--color-border) 0 1px,
+    transparent 1px var(--calendar-slot-height)
+  );
 }

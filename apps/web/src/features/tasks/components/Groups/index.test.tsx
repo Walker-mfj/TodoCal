@@ -84,3 +84,58 @@ it.each([true, false])(
     }
   },
 );
+
+it("distinguishes initial group loading, empty data and cached data", () => {
+  const props = {
+    owner: "group-loading",
+    execute: vi.fn(),
+    disabled: false,
+  };
+  const { rerender } = render(<Groups {...props} groups={undefined} loading />);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading groups");
+  expect(screen.queryByText("No groups yet.")).toBeNull();
+  expect(screen.getByLabelText("Group name")).toBeInTheDocument();
+
+  rerender(<Groups {...props} groups={[]} />);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText("No groups yet.")).toBeInTheDocument();
+
+  const groups = [
+    {
+      id: "long-group",
+      name: "a".repeat(100),
+      color: "#4169b1",
+      revision: 1,
+    },
+  ];
+  rerender(<Groups {...props} groups={groups} loading />);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByText(groups[0].name)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.getByLabelText("Group name")).toHaveValue(groups[0].name);
+  expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+
+  rerender(
+    <Groups {...props} groups={groups} error={new Error("Refresh failed")} />,
+  );
+  expect(screen.getByText(groups[0].name)).toBeInTheDocument();
+  expect(screen.getByText("Refresh failed")).toBeInTheDocument();
+});
+
+it("does not show an empty state or skeleton when initial loading fails", () => {
+  const props = {
+    owner: "group-load-error",
+    execute: vi.fn(),
+    disabled: false,
+  };
+  const { rerender } = render(
+    <Groups {...props} groups={undefined} error={new Error("Load failed")} />,
+  );
+  expect(screen.getByText("Load failed")).toBeInTheDocument();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText("No groups yet.")).toBeNull();
+
+  rerender(<Groups {...props} groups={undefined} disabled />);
+  expect(screen.getByText("Group list is unavailable.")).toBeInTheDocument();
+  expect(screen.queryByRole("status")).toBeNull();
+});

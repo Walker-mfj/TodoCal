@@ -1,7 +1,9 @@
 .progress-hero {
+  --progress-hero-ring-size: 72px;
+  --progress-hero-gap: 20px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: var(--progress-hero-gap);
   padding: 22px;
   background: var(--color-panel);
   border: 1px solid var(--color-border);
@@ -33,6 +35,7 @@
   background: var(--color-success-soft);
 }
 .day-strip {
+  --day-progress-ring-size: 40px;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
@@ -45,6 +48,11 @@
   border-color: transparent;
   font-size: 10px;
   padding: 6px;
+}
+.day-progress-skeleton {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
 }
 .day-progress:hover {
   border-color: var(--color-border);
@@ -80,7 +88,7 @@
 }
 @media (max-width: 1200px) {
   .progress-hero {
-    gap: 12px;
+    --progress-hero-gap: 12px;
     padding: 16px;
   }
 }
@@ -124,4 +132,28 @@
   .progress-hero > div {
     min-width: 0;
   }
+}
+
+.progress-skeleton {
+  display: flex;
+  align-items: center;
+  gap: var(--progress-hero-gap);
+  min-width: 0;
+}
+.progress-skeleton-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 6px;
+}
+.progress-skeleton-title {
+  display: flex;
+  min-width: 0;
+}
+:global(.calendar-workspace) .progress-skeleton-copy {
+  gap: 3px;
+}
+:global(.calendar-workspace) .progress-skeleton-title {
+  display: none;
 }

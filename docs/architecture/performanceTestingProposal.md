@@ -1,6 +1,6 @@
 # Performance testing infrastructure proposal
 
-Status: initial Phase 1 implementation in PR #65. PR #63 is merged into the base. See [the executable local runbook](../../tests/performance/README.md) for implemented commands, safety guards, fixtures and measurement limits. This document retains the broader acceptance plan and A–C rollout checklist. Richer fixtures, full request/transaction benchmarks, k6 and optional CI remain outstanding; Stage D/E still require separate measured implementation PRs. No production speedup or capacity is claimed.
+Status: initial Phase 1 implementation in PR #65. PR #63 is merged into the base. See [the executable local runbook](../../tests/performance/README.md) for implemented commands, safety guards, fixtures and measurement limits. This document retains the broader acceptance plan and A–C rollout checklist. Full transaction Calendar/settlement and weekly/monthly analytics benchmarks are now executable, with recurring and focus fixtures restored per iteration. Richer edge-case fixtures, HTTP/k6 and optional CI remain outstanding; Stage D/E still require separate measured implementation PRs. No production speedup or capacity is claimed.
 
 ## 1. Goals and technology choices
 
@@ -87,7 +87,8 @@ Apply as developer/AI review guidance first; integrate with existing repo guidel
 
 - [x] Phase 1a: audit existing fixtures, migrations, benchmark helpers and repo conventions; agree final layout and safety guards. Dedicated performance DB cannot point to production; seed/reset commands documented.
 - [ ] Phase 1b: deterministic profiles generate valid data and reproduce logical fingerprint; verify settled/unsettled, DST, snapshot and tenant invariants; record seed time and storage.
-- [ ] Phase 1c: current-main CalendarCommand/DayReport baseline using agreed #63 scenarios, repeated Go benchmarks and query counts, representative EXPLAIN plans, parity tests. Record environment and limitations. Stage C code already exists in #63: capture the pre-C comparison with its frozen legacy benchmark and, for end-to-end measurements, the pinned pre-C revision using the same fixture. Reuse the post-C baseline for D/E; capture each before/after separately. Do not block #63 fixes on k6.
+- [x] Phase 1c implementation slice: full `WithTx` Calendar/settlement and weekly/monthly analytics benchmarks, per-iteration committed fixture restoration, total SQL/transaction/pool/lock metrics, and isolation/content checks. See the runbook for scope and measurement limits.
+- [ ] Phase 1c acceptance: current-main CalendarCommand/DayReport baseline using agreed #63 scenarios, repeated Go benchmarks and query counts, representative EXPLAIN plans, parity tests. Record environment and limitations. Stage C code already exists in #63: capture the pre-C comparison with its frozen legacy benchmark and, for end-to-end measurements, the pinned pre-C revision using the same fixture. Reuse the post-C baseline for D/E; capture each before/after separately. Do not block #63 fixes on k6.
 - [ ] Phase 2: k6 smoke, read and mixed workloads in isolated environment; authentication, bounded load, response validation, repeatable reports and reliable cleanup. Document capacity limitations and resource metrics.
 - [ ] Phase 3: optional CI automation after local validation, query-count regressions and measured timing thresholds only on suitable runners.
 - [ ] Review and consolidate documentation after implementation; retain reusable runbook and guidelines rather than stale proposal.

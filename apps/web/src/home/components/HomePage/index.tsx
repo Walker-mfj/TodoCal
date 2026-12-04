@@ -579,7 +579,11 @@ function AccountWorkspace() {
         {page === "groups" && (
           <Groups
             owner={account.user.id}
-            groups={allGroups}
+            groups={groups.data?.items}
+            loading={
+              groups.isPending && connected && groups.fetchStatus !== "paused"
+            }
+            error={groups.error}
             execute={execute}
             disabled={!connected}
           />

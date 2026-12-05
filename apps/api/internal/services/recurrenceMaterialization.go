@@ -6,6 +6,7 @@ import (
 
 	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/localdate"
+	"focuscalendar/internal/models"
 	"focuscalendar/internal/repository"
 
 	"github.com/google/uuid"
@@ -62,6 +63,12 @@ func materializeSelected(ctx context.Context, tx pgx.Tx, user, zone, from, to st
 		if remainder := localdate.Days(anchor, seriesFrom) % sr.IntervalDays; remainder != 0 {
 			seriesFrom = localdate.Add(seriesFrom, sr.IntervalDays-remainder)
 		}
+		pending := make([]materializationSlot, 0, min(500, max(0, localdate.Days(seriesFrom, seriesTo)/sr.IntervalDays+1)))
+		flush := func() error {
+			err := materializeSlots(ctx, tx, user, zone, sr, pending, explicit, loc, now)
+			pending = pending[:0]
+			return err
+		}
 		for date := seriesFrom; date < seriesTo; date = localdate.Add(date, sr.IntervalDays) {
 			original := localdate.Add(date, -sr.ScheduleOffset)
 			if original < *sr.Task.ScheduledDate || (sr.EndDate != nil && original > *sr.EndDate) || (sr.StoppedAfter != nil && date > *sr.StoppedAfter) || localdate.Days(*sr.Task.ScheduledDate, original)%sr.IntervalDays != 0 {
@@ -88,37 +95,61 @@ func materializeSelected(ctx context.Context, tx pgx.Tx, user, zone, from, to st
 			if startAt != nil {
 				reportDate = startAt.In(loc).Format("2006-01-02")
 			}
-			// Cutoffs and durable exceptions suppress slots before recording any
-			// invalid-time prediction, including slots transferred to a split series.
-			var exists bool
-			e = repository.OccurrenceIsMaterialized(ctx, tx, user, sr.ID, original, reportDate, explicit, startAt, zone, &exists)
-			if e != nil {
-				return e
-			}
-			if exists {
-				continue
-			}
-			if invalid {
-				_, e = repository.InsertInvalidTimeException(ctx, tx, user, sr.ID, original, now)
-				if e != nil {
-					return e
+			pending = append(pending, materializationSlot{OccurrenceSlot: repository.OccurrenceSlot{Original: original, Date: reportDate, StartAt: startAt}, input: in, endAt: endAt, invalid: invalid})
+			if len(pending) == 500 {
+				if err := flush(); err != nil {
+					return err
 				}
-				continue
 			}
-			effective := now
-			if start := localdate.Boundary(reportDate, loc).UTC(); effective.After(start) {
-				effective = start
-			}
-			if effective.Before(sr.CreatedAt) {
-				effective = sr.CreatedAt
-			}
-			t, err := repository.InsertOccurrence(ctx, tx, user, uuid.NewString(), in.Title, in.Description, in.GroupID, in.Priority, date, in.StartTime, in.EndTime, in.Deadline, in.EstimatedPomodoros, effective, sr.ID, original, in.FocusMinutes, in.ScheduledEndDate, startAt, endAt)
-			if err != nil {
+		}
+		if err := flush(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type materializationSlot struct {
+	repository.OccurrenceSlot
+	input   models.TaskInput
+	endAt   *time.Time
+	invalid bool
+}
+
+func materializeSlots(ctx context.Context, tx pgx.Tx, user, zone string, sr Series, pending []materializationSlot, explicit string, loc *time.Location, now time.Time) error {
+	slots := make([]repository.OccurrenceSlot, len(pending))
+	for i, slot := range pending {
+		slots[i] = slot.OccurrenceSlot
+	}
+	exists, err := repository.OccurrencesMaterialized(ctx, tx, user, sr.ID, slots, explicit, zone)
+	if err != nil {
+		return err
+	}
+	for i, slot := range pending {
+		// Suppression precedes invalid-time recording, including transferred slots.
+		if exists[i] {
+			continue
+		}
+		if slot.invalid {
+			if _, err := repository.InsertInvalidTimeException(ctx, tx, user, sr.ID, slot.Original, now); err != nil {
 				return err
 			}
-			if e = recordTaskEvent(ctx, tx, user, zone, "created", effective, nil, t, explicit == sr.ID); e != nil {
-				return e
-			}
+			continue
+		}
+		effective := now
+		if start := localdate.Boundary(slot.Date, loc).UTC(); effective.After(start) {
+			effective = start
+		}
+		if effective.Before(sr.CreatedAt) {
+			effective = sr.CreatedAt
+		}
+		in := slot.input
+		t, err := repository.InsertOccurrence(ctx, tx, user, uuid.NewString(), in.Title, in.Description, in.GroupID, in.Priority, *in.ScheduledDate, in.StartTime, in.EndTime, in.Deadline, in.EstimatedPomodoros, effective, sr.ID, slot.Original, in.FocusMinutes, in.ScheduledEndDate, slot.StartAt, slot.endAt)
+		if err != nil {
+			return err
+		}
+		if err = recordTaskEvent(ctx, tx, user, zone, "created", effective, nil, t, explicit == sr.ID); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"focuscalendar/internal/models"
@@ -28,6 +29,42 @@ func ListMaterializableSeries(ctx context.Context, db DBTX, userID string, from 
 
 func OccurrenceIsMaterialized(ctx context.Context, db DBTX, userID string, seriesID string, original string, date string, explicit string, startAt *time.Time, zone string, resultExists *bool) error {
 	return db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM recurrence_series WHERE user_id=$1 AND id=$2 AND original_cutoff <= $3::date) OR EXISTS(SELECT 1 FROM tasks WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=$3) OR EXISTS(SELECT 1 FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=$3) OR ($2::text<>$5 AND EXISTS(SELECT 1 FROM daily_snapshots WHERE user_id=$1 AND date=$4 AND NOT ($6::timestamptz IS NOT NULL AND $6 >= (($4::date+1)::timestamp AT TIME ZONE timezone) AND $6 < (($4::date+1)::timestamp AT TIME ZONE $7))))`, userID, seriesID, original, date, explicit, startAt, zone).Scan(resultExists)
+}
+
+// OccurrenceSlot carries both the immutable series slot and its resolved report date.
+type OccurrenceSlot struct {
+	Original string
+	Date     string
+	StartAt  *time.Time
+}
+
+// OccurrencesMaterialized preserves the scalar guard, but executes bounded sets
+// in one round trip. Callers hold the account lock and must finish one series'
+// writes before checking another: explicit creation can introduce snapshots.
+func OccurrencesMaterialized(ctx context.Context, db DBTX, user, series string, slots []OccurrenceSlot, explicit, zone string) ([]bool, error) {
+	out := make([]bool, 0, len(slots))
+	for chunk := range slices.Chunk(slots, 500) {
+		originals, dates := make([]string, len(chunk)), make([]string, len(chunk))
+		starts := make([]*time.Time, len(chunk))
+		for i, slot := range chunk {
+			originals[i], dates[i], starts[i] = slot.Original, slot.Date, slot.StartAt
+		}
+		rows, err := db.Query(ctx, `SELECT
+   EXISTS(SELECT 1 FROM recurrence_series WHERE user_id=$1 AND id=$2 AND original_cutoff <= c.original::date)
+   OR EXISTS(SELECT 1 FROM tasks WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=c.original::date)
+   OR EXISTS(SELECT 1 FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=c.original::date)
+   OR ($2::text<>$6 AND EXISTS(SELECT 1 FROM daily_snapshots WHERE user_id=$1 AND date=c.date::date AND NOT (c.start_at IS NOT NULL AND c.start_at >= ((c.date::date+1)::timestamp AT TIME ZONE timezone) AND c.start_at < ((c.date::date+1)::timestamp AT TIME ZONE $7))))
+   FROM unnest($3::text[], $4::text[], $5::timestamptz[]) WITH ORDINALITY AS c(original,date,start_at,ordinal) ORDER BY c.ordinal`, user, series, originals, dates, starts, explicit, zone)
+		if err != nil {
+			return nil, err
+		}
+		found, err := collect(rows, func(row pgx.Row) (bool, error) { var v bool; err := row.Scan(&v); return v, err })
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
 }
 
 func InsertInvalidTimeException(ctx context.Context, db DBTX, userID string, seriesID string, date string, now time.Time) (pgconn.CommandTag, error) {

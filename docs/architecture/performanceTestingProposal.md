@@ -1,6 +1,6 @@
 # Performance testing infrastructure proposal
 
-Status: initial Phase 1 implementation in PR #65. PR #63 is merged into the base. See [the executable local runbook](../../tests/performance/README.md) for implemented commands, safety guards, fixtures and measurement limits. This document retains the broader acceptance plan and A–C rollout checklist. Full transaction Calendar/settlement and weekly/monthly analytics benchmarks are now executable, with recurring and focus fixtures restored per iteration. Richer edge-case fixtures, HTTP/k6 and optional CI remain outstanding; Stage D/E still require separate measured implementation PRs. No production speedup or capacity is claimed.
+Status: initial Phase 1 implementation in PR #65. PR #63 is merged into the base. See [the executable local runbook](../../tests/performance/README.md) for implemented commands, safety guards, fixtures and measurement limits. This document retains the broader acceptance plan and A–C rollout checklist. Full transaction Calendar/settlement and weekly/monthly analytics benchmarks are now executable, with recurring and focus fixtures restored per iteration. Richer edge-case fixtures, HTTP/k6 and optional CI remain outstanding; Stage D/E read batching is implemented on top of #65; see [measurement and scope](../../tests/performance/stageDE.md). Settlement write batching remains deferred. No production speedup or capacity is claimed.
 
 ## 1. Goals and technology choices
 
@@ -158,7 +158,7 @@ For verification, check proxy cancellation propagation (Browser/PWA -> Worker ->
 
 ### Stage D — Recurrence materialization and settlement
 
-Measure first, separate PR. Current materializeSelected loops over eligible series and aligned occurrence dates, querying OccurrenceIsMaterialized and inserting exceptions/occurrences/events. Settle loops over bounded 31-day batches, materializes and finalizes dates, advances the cursor and settles reopened days. These are write paths, not merely reads.
+The first read optimization checks up to 500 resolved occurrence slots in one SQL statement per series, then preserves sequential exception/occurrence/event writes. Each series finishes before the next is checked, because explicit historical creation can introduce snapshots. The existing per-slot predicate is retained for integration parity tests. Settle loops over bounded 31-day batches, materializes and finalizes dates, advances the cursor and settles reopened days. These are write paths, not merely reads.
 
 - Profile existing cost of occurrence checks, event/snapshot writes and reopened-day queries. Batch existence lookups by series/original date and relevant report date/cutoff/exception state if equivalence proven. Keep DST gap handling, series zones, offsets, end-date/stopped-after inclusivity, explicit-series finalized-date permission, split/skip/delete/undo rules, deterministic effective times and unique constraints. Prefer set-based reads first. Batch writes only with proven event ordering, attribution and idempotency equivalence.
 - Preserve bounded catch-up batches, cursor monotonicity, snapshot immutability, historical attribution, supplemental entries and scheduler transactional wake/broadcast after commit. Keep cancellation and partial committed batches safe; do not materialize unbounded future occurrences.
@@ -167,7 +167,7 @@ Measure first, separate PR. Current materializeSelected loops over eligible seri
 
 ### Stage E — Analytics weekly/monthly
 
-After Calendar parity, inspect analyticsService.go aggregate/day/DayAt. Reuse the range loader only where semantics match. Batch completed-task and focus interval reads with correct per-day boundaries, DST, focus session start-day attribution, as-of cutoffs and previous-period comparison. Preserve report counts and unique completed IDs; historical comparison must not silently use current task state. Evaluate separately.
+The first read optimization reuses LoadDayReports for the entire period, groups completed IDs in one range query and fetches focus intervals once before applying the original per-day predicate. Partial historical comparisons still use DayAt. Further optimization requires new measurements. Batch completed-task and focus interval reads with correct per-day boundaries, DST, focus session start-day attribution, as-of cutoffs and previous-period comparison. Preserve report counts and unique completed IDs; historical comparison must not silently use current task state. Evaluate separately.
 
 
 ### Remaining validation and rollout checklist
@@ -177,7 +177,8 @@ After Calendar parity, inspect analyticsService.go aggregate/day/DayAt. Reuse th
 - [ ] Performance infrastructure Phase 1: reuse existing fixtures/diagnostics, establish realistic post-C Calendar and full settlement/materialization baselines, run EXPLAIN plans and add recurrence/settlement and analytics benchmark scenarios. Reproduce pre-C measurements on identical data, not the historical incident.
 - [ ] Preserve parity for historical snapshots, reopened dates, historical overlaps, cross-midnight, timezone switches, DST folds/gaps, missing/deleted tasks/groups, recurrence split/stop/undo, focus/revision enrichment and account isolation. Concurrent mutation/cancellation tests must protect event ordering, lock/connection cleanup, idempotency and scheduler wake behavior.
 - [ ] Phase 2: isolated HTTP load test (k6); use measured resource/latency limits. Phase 3: optional CI automation.
-- [ ] Stage D and E: separate implementation PRs only if measurements justify optimization; retain before/after results, correctness tests and independently revertible changes. Do not weaken transaction boundaries or introduce speculative indexes.
+- [x] Stage D/E initial read batching: independently revertible commits, scalar/frozen parity tests and measured query reductions. See the Stage D/E report for limits.
+- [ ] Stage D follow-up: consider settlement write batching only if remaining measurements justify it; prove event/snapshot ordering and idempotency before changing writes. No transaction-boundary changes or speculative indexes.
 - [ ] Verify production by release with aggregate failure/cancellation rates, latency, query counts, pool/lock pressure and scheduler behavior; rollback on correctness or stability regression. No synthetic production load. Consolidate proposal into maintained runbook after implementation.
 
 ## References

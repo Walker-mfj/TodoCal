@@ -42,37 +42,80 @@ func analyticsMaxTime(a, b time.Time) time.Time {
 	return b
 }
 func day(ctx context.Context, tx pgx.Tx, user, zone, date string, now, cutoff time.Time, asOf bool) (AnalyticsDay, error) {
-	out := AnalyticsDay{FocusTimezone: zone, CompletedIDs: []string{}, FocusSessions: []FocusEntry{}}
-	plan, e := DayReport(ctx, tx, user, zone, date, now)
-	if e != nil {
-		return out, e
+	days, err := loadAnalyticsDays(ctx, tx, user, zone, date, localdate.Add(date, 1), now, cutoff, asOf)
+	if err != nil {
+		return AnalyticsDay{}, err
 	}
-	loc, e := time.LoadLocation(zone)
-	if e != nil {
-		return out, e
+	return days[date], nil
+}
+
+// Read each collection once, then preserve each day's boundaries and ordering.
+// DayAt is still needed only for the partial historical comparison day.
+func loadAnalyticsDays(ctx context.Context, tx pgx.Tx, user, zone, from, to string, now, cutoff time.Time, asOf bool) (map[string]AnalyticsDay, error) {
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, err
 	}
-	start, end := localdate.Boundary(date, loc), localdate.Boundary(localdate.Add(date, 1), loc)
-	if asOf && !cutoff.Before(start) && cutoff.Before(end) {
-		plan, e = DayAt(ctx, tx, user, plan.Timezone, date, cutoff)
-		if e != nil {
-			return out, e
+	dates := []string{}
+	for date := from; date < to; date = localdate.Add(date, 1) {
+		dates = append(dates, date)
+	}
+	plans, err := LoadDayReports(ctx, tx, user, zone, dates, now)
+	if err != nil {
+		return nil, err
+	}
+	limit := minTime(now, cutoff)
+	completed, err := repository.ListCompletedTaskIDsRange(ctx, tx, user, from, to, limit, zone)
+	if err != nil {
+		return nil, err
+	}
+	rangeStart, rangeEnd := localdate.Boundary(from, loc), minTime(localdate.Boundary(to, loc), limit)
+	var intervals []repository.FocusInterval
+	if !rangeEnd.Before(rangeStart) {
+		intervals, err = repository.ListFocusIntervals(ctx, tx, user, rangeStart, rangeEnd)
+		if err != nil {
+			return nil, err
 		}
 	}
-	out.Day = plan
-	end = minTime(end, minTime(now, cutoff))
-	if end.Before(start) {
-		out.Percentage = nil
-		return out, nil
+	out := make(map[string]AnalyticsDay, len(dates))
+	for _, date := range dates {
+		start, fullEnd := localdate.Boundary(date, loc), localdate.Boundary(localdate.Add(date, 1), loc)
+		plan := plans[date]
+		if asOf && !cutoff.Before(start) && cutoff.Before(fullEnd) {
+			plan, err = DayAt(ctx, tx, user, plan.Timezone, date, cutoff)
+			if err != nil {
+				return nil, err
+			}
+		}
+		d := AnalyticsDay{Day: plan, FocusTimezone: zone, CompletedIDs: []string{}, FocusSessions: []FocusEntry{}}
+		end := minTime(fullEnd, limit)
+		if !end.Before(start) {
+			if ids := completed[date]; ids != nil {
+				d.CompletedIDs = ids
+			}
+			d.CompletedTasks = len(d.CompletedIDs)
+			// Exact old ListFocusIntervals predicate, not just geometric overlap:
+			// a completed session may credit its start day after a pause or midnight.
+			selected := []repository.FocusInterval{}
+			for _, interval := range intervals {
+				intervalEnd := end
+				if interval.End != nil {
+					intervalEnd = *interval.End
+				}
+				if !interval.Start.After(end) && (!intervalEnd.Before(start) || (interval.Ended != nil && !interval.Ended.Before(start))) {
+					selected = append(selected, interval)
+				}
+			}
+			d = assembleAnalyticsFocus(d, selected, date, loc, start, end, now, cutoff, asOf)
+		} else {
+			d.Percentage = nil
+		}
+		out[date] = d
 	}
-	out.CompletedIDs, e = repository.ListCompletedTaskIDs(ctx, tx, user, date, minTime(now, cutoff), zone)
-	if e != nil {
-		return out, e
-	}
-	out.CompletedTasks = len(out.CompletedIDs)
-	intervals, e := repository.ListFocusIntervals(ctx, tx, user, start, end)
-	if e != nil {
-		return out, e
-	}
+	return out, nil
+}
+
+func assembleAnalyticsFocus(out AnalyticsDay, intervals []repository.FocusInterval, date string, loc *time.Location, start, end, now, cutoff time.Time, asOf bool) AnalyticsDay {
 	// Ordinary reports credit completed sessions back to their start day even
 	// when completion falls beyond the period boundary. Historical comparisons
 	// must only count completions known at their as-of cutoff.
@@ -117,7 +160,7 @@ func day(ctx context.Context, tx pgx.Tx, user, zone, date string, now, cutoff ti
 		out.FocusSeconds += entry.FocusSeconds
 		out.Pomodoros += entry.Pomodoros
 	}
-	return out, nil
+	return out
 }
 func AnalyticsDayReport(ctx context.Context, tx pgx.Tx, user, zone, date string, now time.Time) (AnalyticsDay, error) {
 	if _, e := Active(ctx, tx, user, now); e != nil {
@@ -139,11 +182,12 @@ func aggregate(ctx context.Context, tx pgx.Tx, user, zone, from, to string, now,
 	if e = Materialize(ctx, tx, user, zone, from, to, now); e != nil {
 		return metrics, days, e
 	}
+	loaded, err := loadAnalyticsDays(ctx, tx, user, zone, from, to, now, cutoff, comparison)
+	if err != nil {
+		return metrics, days, err
+	}
 	for date := from; date < to; date = localdate.Add(date, 1) {
-		d, err := day(ctx, tx, user, zone, date, now, cutoff, comparison)
-		if err != nil {
-			return metrics, days, err
-		}
+		d := loaded[date]
 		days = append(days, d)
 		if boundary := localdate.Boundary(date, loc); boundary.After(cutoff) || boundary.After(now) {
 			continue

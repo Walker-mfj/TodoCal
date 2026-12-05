@@ -22,3 +22,22 @@ func ListFocusIntervals(ctx context.Context, db DBTX, userID string, start time.
 	}
 	return collect(rows, func(row pgx.Row) (FocusInterval, error) { return scanFocusInterval(row) })
 }
+
+// ListCompletedTaskIDsRange retains current completion/reopen semantics and
+// groups in the account's zone, independently of historical plan timezones.
+func ListCompletedTaskIDsRange(ctx context.Context, db DBTX, user, from, to string, cutoff time.Time, zone string) (map[string][]string, error) {
+	rows, err := db.Query(ctx, `SELECT (completed_at AT TIME ZONE $5)::date::text,id::text FROM tasks WHERE user_id=$1 AND status='complete' AND deleted_at IS NULL AND (completed_at AT TIME ZONE $5)::date >= $2::date AND (completed_at AT TIME ZONE $5)::date < $3::date AND completed_at<=$4 ORDER BY id::text`, user, from, to, cutoff, zone)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var date, id string
+		if err := rows.Scan(&date, &id); err != nil {
+			return nil, err
+		}
+		out[date] = append(out[date], id)
+	}
+	return out, rows.Err()
+}

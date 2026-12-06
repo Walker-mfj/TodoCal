@@ -67,8 +67,9 @@ func ListCurrentTasks(ctx context.Context, db DBTX, user string, ids []string) (
 	return collect(rows, ScanTask)
 }
 
+// Preserve requested UUID spelling as the lookup key, including historical JSON.
 func ListGroupPresentations(ctx context.Context, db DBTX, user string, ids []string) ([]models.Group, error) {
-	rows, err := db.Query(ctx, `SELECT id::text,name,color,revision FROM groups WHERE user_id=$1 AND id=ANY($2::text[]::uuid[])`, user, ids)
+	rows, err := db.Query(ctx, `SELECT requested.id,g.name,g.color,g.revision FROM unnest($2::text[]) AS requested(id) JOIN groups g ON g.user_id=$1 AND g.id=requested.id::uuid`, user, ids)
 	if err != nil {
 		return nil, err
 	}

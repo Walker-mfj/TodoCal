@@ -46,6 +46,29 @@ func InsertSnapshotEntry(ctx context.Context, db DBTX, userID string, date strin
 	return db.Exec(ctx, `INSERT INTO daily_plan_entries(user_id,date,task_id,task_state) VALUES($1,$2,$3,$4)`, userID, date, taskID, state)
 }
 
+// SnapshotEntryInsert is a pre-serialized accepted entry. Services bound each
+// call to 500 entries; conflict suppression is only for supplemental writes.
+type SnapshotEntryInsert struct {
+	TaskID string
+	State  []byte
+}
+
+func InsertSnapshotEntries(ctx context.Context, db DBTX, user, date string, entries []SnapshotEntryInsert, supplemental bool) (int64, error) {
+	if len(entries) == 0 {
+		return 0, nil
+	}
+	ids, states := make([]string, len(entries)), make([]string, len(entries))
+	for i, entry := range entries {
+		ids[i], states[i] = entry.TaskID, string(entry.State)
+	}
+	query := `INSERT INTO daily_plan_entries(user_id,date,task_id,task_state) SELECT $1,$2,v.id::uuid,v.state::jsonb FROM unnest($3::text[],$4::text[]) AS v(id,state)`
+	if supplemental {
+		query += ` ON CONFLICT DO NOTHING`
+	}
+	tag, err := db.Exec(ctx, query, user, date, ids, states)
+	return tag.RowsAffected(), err
+}
+
 func ReadPlanningCursor(ctx context.Context, db DBTX, userID string, resultThrough **string) error {
 	return db.QueryRow(ctx, `SELECT caught_up_through::text FROM planning_state WHERE user_id=$1`, userID).Scan(resultThrough)
 }

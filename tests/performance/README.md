@@ -1,6 +1,6 @@
 # Local performance measurements
 
-This is the first implementation slice of [the performance plan](../../docs/architecture/performanceTestingProposal.md): isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements and representative SQL plans. The harness itself does not change production behavior. [Stage D/E read batching](stageDE.md) now uses this harness for before/after verification. Settlement write batching, HTTP/k6, capacity claims and a manual CI workflow remain follow-ups.
+This is the first implementation slice of [the performance plan](../../docs/architecture/performanceTestingProposal.md): isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements and representative SQL plans. The harness itself does not change production behavior. [Stage D/E read batching](stageDE.md) now uses this harness for before/after verification. Per-day [settlement entry writes](settlementBatches.md) are now batched as a follow-up. Cross-day settlement batching, HTTP/k6, capacity claims and a manual CI workflow remain follow-ups.
 
 ## Requirements and safety
 

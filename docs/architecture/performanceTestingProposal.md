@@ -1,6 +1,6 @@
 # Performance testing infrastructure proposal
 
-Status: initial Phase 1 implementation in PR #65. PR #63 is merged into the base. See [the executable local runbook](../../tests/performance/README.md) for implemented commands, safety guards, fixtures and measurement limits. This document retains the broader acceptance plan and A–C rollout checklist. Full transaction Calendar/settlement and weekly/monthly analytics benchmarks are now executable, with recurring and focus fixtures restored per iteration. Richer edge-case fixtures, HTTP/k6 and optional CI remain outstanding; Stage D/E read batching is implemented on top of #65; see [measurement and scope](../../tests/performance/stageDE.md). Settlement write batching remains deferred. No production speedup or capacity is claimed.
+Status: initial Phase 1 implementation in PR #65. PR #63 is merged into the base. See [the executable local runbook](../../tests/performance/README.md) for implemented commands, safety guards, fixtures and measurement limits. This document retains the broader acceptance plan and A–C rollout checklist. Full transaction Calendar/settlement and weekly/monthly analytics benchmarks are now executable, with recurring and focus fixtures restored per iteration. Richer edge-case fixtures, HTTP/k6 and optional CI remain outstanding; Stage D/E read batching is implemented on top of #65; see [measurement and scope](../../tests/performance/stageDE.md). Per-day settlement entry writes and group enrichment are now batched; see [scope and measurements](../../tests/performance/settlementBatches.md). Cross-day snapshot/event batching remains deferred. No production speedup or capacity is claimed.
 
 ## 1. Goals and technology choices
 
@@ -178,7 +178,8 @@ The first read optimization reuses LoadDayReports for the entire period, groups 
 - [ ] Preserve parity for historical snapshots, reopened dates, historical overlaps, cross-midnight, timezone switches, DST folds/gaps, missing/deleted tasks/groups, recurrence split/stop/undo, focus/revision enrichment and account isolation. Concurrent mutation/cancellation tests must protect event ordering, lock/connection cleanup, idempotency and scheduler wake behavior.
 - [ ] Phase 2: isolated HTTP load test (k6); use measured resource/latency limits. Phase 3: optional CI automation.
 - [x] Stage D/E initial read batching: independently revertible commits, scalar/frozen parity tests and measured query reductions. See the Stage D/E report for limits.
-- [ ] Stage D follow-up: consider settlement write batching only if remaining measurements justify it; prove event/snapshot ordering and idempotency before changing writes. No transaction-boundary changes or speculative indexes.
+- [x] Stage D follow-up: per-day entry inserts use bounded batches, with scalar persisted-state parity, conflict/retry and later-chunk rollback tests. Group enrichment is loaded in bounded sets. No transaction-boundary changes or speculative indexes.
+- [ ] Further cross-day snapshot/event batching requires separate measurements and ordering/idempotency proof.
 - [ ] Verify production by release with aggregate failure/cancellation rates, latency, query counts, pool/lock pressure and scheduler behavior; rollback on correctness or stability regression. No synthetic production load. Consolidate proposal into maintained runbook after implementation.
 
 ## References

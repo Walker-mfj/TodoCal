@@ -58,7 +58,9 @@ func TestSettlementBatchParityAndQueryBudget(t *testing.T) {
 				if _, err := repository.InsertSnapshot(ctx, tx, user, date, "Asia/Tokyo", 1, 0, created); err != nil {
 					t.Fatal(err)
 				}
-				task, err := repository.ScanTask(tx.QueryRow(ctx, `SELECT `+repository.TaskColumns+` FROM tasks WHERE user_id=$1 ORDER BY id LIMIT 1`, user))
+				// Pin an already accepted grouped task so supplementation always
+				// has 1,000 remaining tasks and 500 scalar group lookups.
+				task, err := repository.ScanTask(tx.QueryRow(ctx, `SELECT `+repository.TaskColumns+` FROM tasks WHERE user_id=$1 ORDER BY (group_id IS NULL),id LIMIT 1`, user))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -76,7 +78,11 @@ func TestSettlementBatchParityAndQueryBudget(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = legacySettlementFinalize(ctx, old, user, "UTC", date, now); err != nil {
+			legacyMeasured := diagnostics.WithRequest(ctx, "")
+			legacyMeasured, finishLegacy := diagnostics.StartStage(legacyMeasured, diagnostics.PlanningSettle)
+			err = legacySettlementFinalize(legacyMeasured, old, user, "UTC", date, now)
+			finishLegacy()
+			if err != nil {
 				t.Fatal(err)
 			}
 			want := read(old)
@@ -107,8 +113,20 @@ func TestSettlementBatchParityAndQueryBudget(t *testing.T) {
 			if err = candidate.Rollback(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if queries := diagnostics.StageSummary(measured)[string(diagnostics.PlanningSettle)].Queries; queries > 8 {
-				t.Fatalf("1001 entries need <=8 queries, got %d", queries)
+			legacyQueries := diagnostics.StageSummary(legacyMeasured)[string(diagnostics.PlanningSettle)].Queries
+			queries := diagnostics.StageSummary(measured)[string(diagnostics.PlanningSettle)].Queries
+			t.Logf("same-fixture queries: scalar=%d candidate=%d", legacyQueries, queries)
+			// Exclude fixture setup, savepoints, parity reads and retries from
+			// both measurements. Guard these counts against fixture drift.
+			wantLegacy := int64(1505)
+			if supplement {
+				wantLegacy = 1503
+			}
+			if int64(legacyQueries) != wantLegacy {
+				t.Errorf("scalar baseline: got %d, want %d", legacyQueries, wantLegacy)
+			}
+			if queries > 8 {
+				t.Fatalf("1001-task fixture needs <=8 queries, got %d", queries)
 			}
 		})
 	}

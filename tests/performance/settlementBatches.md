@@ -12,7 +12,16 @@ Follow-up to [Stage D/E](stageDE.md), based on merged PR #80 (`8d4bc75`).
 
 ## Verification
 
-`settlementLegacy_test.go` freezes the old scalar path. Integration parity compares complete persisted snapshot/entry JSON for 1,001 tasks, mixed completed/incomplete state and shared/null groups, both for a new snapshot and supplementation of an existing snapshot with an accepted entry. Repeating finalization must not alter accepted data. The pre-change implementation took 2,005 queries; the new test requires <=8 queries.
+`settlementLegacy_test.go` freezes the old scalar path. Integration parity compares complete persisted snapshot/entry JSON for 1,001 tasks, mixed completed/incomplete state and shared/null groups, both for a new snapshot and supplementation of an existing snapshot with an accepted entry. Repeating finalization must not alter accepted data. Both scalar and candidate are measured with separate diagnostics contexts on the same fixture, around finalization only; setup, savepoints, parity reads and retries are excluded. The scalar counts are asserted, and the candidate retains a <=8-query budget.
+
+| Same-fixture case | Scalar queries | Candidate queries |
+| --- | ---: | ---: |
+| New snapshot: 1,001 tasks, 501 grouped | 1,505 | 7 |
+| Supplement: one grouped entry already accepted; 1,000 tasks remain, 500 grouped | 1,503 | 6 |
+
+The supplemental fixture deliberately selects an already accepted **grouped** task, rather than a random UUID whose group membership could vary. New-snapshot scalar cost is 1 existence read + 1 history read + 501 group reads + 1 header insert + 1,001 entry inserts. Supplemental scalar cost is 1 existence read + 1 unattributed-task read + 500 group reads + 1,000 inserts + 1 recount.
+
+Correction: the previously reported 2,005 queries came from an earlier fixture where every task had a group; it does not describe the current mixed shared/null-group fixture.
 
 Separate tests verify a duplicate in the third strict-write chunk fails and rolling back its savepoint removes earlier chunks; supplemental conflicts retain 1,000 accepted entries and a retry reports no changes. A 501-distinct-group fixture verifies the second lookup chunk and uppercase historical UUID spelling. Its initial failure exposed a real lookup-key mismatch before the query was corrected.
 
@@ -53,7 +62,7 @@ All 24 scenarios completed on each revision (72 samples each); post-run cleanup 
 | B/op | 9,691,992 | 11,069,392 |
 | allocs/op | 86,392 | 77,342 |
 
-Full Go/PostgreSQL race and guarded performance correctness tests passed, as did vet/build, format, architecture and golangci-lint (zero issues). The direct 1,001-entry parity fixture reduces 2,005 queries to at most eight for both new and supplemental snapshots. A read-only review found no P1/P2; the suggested multi-chunk group coverage was added and also exposed the UUID lookup spelling issue now covered by regression tests.
+Full Go/PostgreSQL race and guarded performance correctness tests passed, as did vet/build, format, architecture and golangci-lint (zero issues). Same-fixture measurements in the 1,001-task parity test are 1,505 → 7 queries for new snapshots and 1,503 → 6 for supplementation (one grouped entry already accepted). A read-only review found no P1/P2; the suggested multi-chunk group coverage was added and also exposed the UUID lookup spelling issue now covered by regression tests.
 
 Tradeoff: the unsettled monthly sample allocates about 14% more bytes per operation, despite fewer allocations, because batched serialization retains multiple payloads. Each write batch is capped at 500 entries. The one-day Calendar median increased in this run, so the data does not establish a universal latency improvement.
 

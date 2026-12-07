@@ -1,0 +1,12 @@
+[Unit]
+Description=Sample TodoCal host resources every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+RandomizedDelaySec=5s
+Unit=todocal-resource-monitor.service
+
+[Install]
+WantedBy=timers.target

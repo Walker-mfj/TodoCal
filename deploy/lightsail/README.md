@@ -76,6 +76,12 @@ after checking actual deployed/rollback versions. Check free -h, df -h,
 docker system df and readiness metrics. No extra paid service intended;
 review current public package and Workers VPC terms.
 
+## Host resource monitoring
+
+Use the [host resource rollout](hostResources.md) to audit existing alerts and,
+if needed, install the minimal RAM/capacity/inode sampler with missing-data alerts.
+This is a separate host installation; normal API deployment does not install it.
+
 ## Verification
 
 Run python3 -m unittest -v testDeploy testTrigger testPublish testBlueGreen and

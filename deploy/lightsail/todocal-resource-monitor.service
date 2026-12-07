@@ -1,0 +1,28 @@
+[Unit]
+Description=Check TodoCal host resources and send healthy heartbeats
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredential=heartbeats:/etc/todocal-resource-monitor.heartbeats.json
+ExecStart=/usr/bin/python3 /opt/todocal-monitor/resourceMonitor.py
+TimeoutStartSec=50s
+MemoryMax=64M
+CPUQuota=10%
+TasksMax=8
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

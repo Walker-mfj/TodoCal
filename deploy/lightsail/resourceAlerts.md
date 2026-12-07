@@ -12,7 +12,8 @@ budgets; they do not detect a production host running out of memory or storage.
 | Better Stack sources/dashboards | TodoCal Go source 2832226; no metric names matching `*mem*` or `*disk*`; dashboards for errors/web analytics/vitals and onboarding | No host resource dashboard/collector was listed; this does not rule out another collector/account |
 | Repository: `blueGreen.py` | Refuses overlapping API slots when host `MemAvailable` is below 640 MiB | Only checked during a compatible deployment; no ongoing alert |
 | Repository: `deploy.py` | Refuses a new image pull when `/opt/todocal` has less than 2 GiB free | Only checked before pulling an uncached candidate; no ongoing alert |
-| Lightsail host and AWS account | SSH/CloudWatch configuration was not accessible in this audit | Existing cron/systemd checks, CloudWatch agents/alarms, other regions/accounts and direct Slack alerts remain unverified |
+| Lightsail host | Operator audit found no resource collector/monitoring cron reference; RAM, root capacity and inodes had ample availability | A single sample and name-based inventory do not prove historical coverage or rule out custom checks |
+| AWS, Sydney | Instance-role GetAlarms/DescribeAlarms returned AccessDenied | Alarms/actions remain unverified; inspect through an existing authorized console session |
 
 Do not infer that a healthy readiness endpoint, a backup heartbeat, Docker memory
 limit, deployment guard or Lightsail CPU alarm covers host RAM or disk capacity.
@@ -20,6 +21,11 @@ AWS distinguishes instance metrics from managed-database/container-service metri
 In particular, `FreeStorageSpace` for a managed database is not a metric for this
 project's PostgreSQL container on a Lightsail instance. Disk I/O and queue depth
 also do not measure free filesystem space.
+
+Implementation follow-up: [minimal collector and alert rollout](hostResources.md).
+The follow-up includes a read-only host audit, tested one-minute sampler and
+four heartbeat-based checks without paid metrics. Installation and active delivery still require host access
+and live verification; repository implementation is not deployed coverage.
 
 ## Recommended next step
 
@@ -30,7 +36,8 @@ conditions and deliver notifications. Avoid creating duplicate alert pipelines.
 
 If missing, add a single host collector and alerts through the existing Better
 Stack incident routing, or extend an already-installed CloudWatch agent/alarms.
-A separate custom dashboard application is unnecessary. CloudWatch agent metrics
+The prepared implementation uses included Uptime heartbeats with local thresholds;
+it adds no paid metrics. A separate custom dashboard application is unnecessary. CloudWatch agent metrics
 are custom metrics; verify pricing/quotas before enabling them. This PR does not
 install an agent, add paid resources, alter notification routing or send a test
 incident.
@@ -49,8 +56,8 @@ memory. Record absolute available bytes alongside percentages. Host RAM alerting
 covers shared pressure; a container can still hit its own memory limit while the
 host has headroom, so inspect OOM events/container limits separately. Confirm the
 actual mountpoints; `/`, PostgreSQL data, Docker and backup paths can refer to the
-same filesystem and should not create duplicate pages. Allow recovery hysteresis
-and route an incident once per sustained episode.
+same filesystem and should not create duplicate pages. The minimal heartbeat implementation uses a missed-success grace window
+and immediate recovery on a healthy sample, without separate recovery hysteresis.
 
 ## Read-only host verification
 

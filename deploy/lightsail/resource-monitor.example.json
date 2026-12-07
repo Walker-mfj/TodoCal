@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "host": "todocal-lightsail-production",
+  "storage_mounts": {"postgres": "/", "docker": "/", "backups": "/"}
+}

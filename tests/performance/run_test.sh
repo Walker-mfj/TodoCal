@@ -8,6 +8,14 @@ cp "$(dirname "$0")/run.sh" "$root/tests/performance/run.sh"
 cat > "$root/bin/go" <<'STUB'
 #!/usr/bin/env bash
 if [[ $1 == version ]]; then echo 'go test tool'; exit 0; fi
+if [[ " $* " == *TestPerformanceRegression* ]]; then
+  if [[ -n ${REGRESSION_CALL:-} ]]; then
+    printf '%s\n%s\n%s\n' "$*" "${PERF_REGRESSION_SOURCE:-}" "${PERF_REGRESSION_RECORD:-}" > "$REGRESSION_CALL"
+  fi
+  if [[ ${REGRESSION_EXIT:-0} != 0 ]]; then exit "$REGRESSION_EXIT"; fi
+  if [[ -n ${PERF_REGRESSION_RECORD:-} ]]; then printf '{}\n' > "$PERF_REGRESSION_RECORD"; fi
+  exit 0
+fi
 if [[ " $* " == *' -bench '* ]]; then
   if [[ ${BENCH_EMPTY:-0} == 1 ]]; then exit 0; fi
   if [[ " $* " == *TransactionalPerformance* ]]; then
@@ -30,7 +38,7 @@ exit "${DOCKER_EXIT:-0}"
 STUB
 cat > "$root/bin/git" <<'STUB'
 #!/usr/bin/env bash
-echo 'test-revision'
+echo '0123456789012345678901234567890123456789'
 STUB
 chmod +x "$root/bin/"*
 export PATH="$root/bin:$PATH"
@@ -69,6 +77,40 @@ if grep -q 'warm DB cache\|pool max 4\|fixed fixture v1' "$root/.local/performan
 fi
 echo 'performance runner artifact and metadata tests passed'
 
+# Gate/record commands stay distinct; CI cannot record a new budget.
+REGRESSION_CALL="$root/gate-call" bash "$runner" regression >/dev/null
+grep -Fxq 'test ./internal/services -run ^TestPerformanceRegression -v -count=1 -timeout=15m' "$root/gate-call"
+REGRESSION_CALL="$root/record-call" CI= bash "$runner" regression-record reviewed >/dev/null
+grep -Fxq 'test ./internal/services -run ^TestPerformanceRegression$ -v -count=1 -timeout=15m' "$root/record-call"
+grep -Fxq '0123456789012345678901234567890123456789' "$root/record-call"
+grep -Fxq "$root/.local/performance/regression-reviewed.json" "$root/record-call"
+test -s "$root/.local/performance/regression-reviewed.json"
+for label in '../escape' 'bad label'; do
+  if CI= bash "$runner" regression-record "$label" >/dev/null 2>&1; then
+    echo 'invalid regression label accepted' >&2; exit 1
+  fi
+done
+CI= bash "$runner" regression-record >/dev/null
+test -s "$root/.local/performance/regression-candidate.json"
+before=$(cksum "$root/.local/performance/regression-reviewed.json")
+if CI= bash "$runner" regression-record reviewed >/dev/null 2>&1; then
+  echo 'existing regression report overwritten' >&2; exit 1
+fi
+[[ $(cksum "$root/.local/performance/regression-reviewed.json") == "$before" ]]
+if REGRESSION_CALL="$root/forbidden-call" CI=true bash "$runner" regression-record forbidden >/dev/null 2>&1; then
+  echo 'CI recorded a budget' >&2; exit 1
+fi
+test ! -e "$root/forbidden-call"
+test ! -e "$root/.local/performance/regression-forbidden.json"
+if REGRESSION_EXIT=1 CI= bash "$runner" regression-record failed-record >/dev/null 2>&1; then
+  echo 'failed regression recording reported success' >&2; exit 1
+fi
+test ! -e "$root/.local/performance/regression-failed-record.json"
+if REGRESSION_EXIT=1 bash "$runner" regression >/dev/null 2>&1; then
+  echo 'failed regression gate reported success' >&2; exit 1
+fi
+echo 'performance regression gate and recording runner tests passed'
+
 # A second worktree must not reset the shared database while a command owns it.
 mkdir -p "$root/other/tests/performance"
 cp "$runner" "$root/other/tests/performance/run.sh"
@@ -81,6 +123,13 @@ if bash "$root/other/tests/performance/run.sh" reset --discard-fixture >/dev/nul
  wait "$holder"
  echo 'another worktree reset an active database' >&2; exit 1
 fi
+for mode in regression regression-record; do
+ if CI= bash "$root/other/tests/performance/run.sh" "$mode" >/dev/null 2>&1; then
+  echo release > "$root/release"
+  wait "$holder"
+  echo "$mode bypassed the active database lock" >&2; exit 1
+ fi
+done
 echo release > "$root/release"
 wait "$holder"
 # Success and failure must both release the lock.

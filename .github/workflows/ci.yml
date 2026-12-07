@@ -102,11 +102,22 @@ jobs:
           bash tests/performance/load_test.sh
       - name: Start isolated performance database
         run: tests/performance/run.sh up
-      - name: Verify fixtures and transaction correctness (no benchmarks)
-        run: tests/performance/run.sh test
+      - name: Verify fixtures and deterministic performance budgets
+        shell: bash
+        run: |
+          mkdir -p .local/performance
+          tests/performance/run.sh test 2>&1 | tee .local/performance/ci-regression.txt
       - name: Stop isolated performance database
         if: always()
         run: tests/performance/run.sh down
+      - name: Retain performance correctness and regression evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-regression-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/performance/ci-regression.txt
+          retention-days: 7
+          if-no-files-found: ignore
 
   api-lint:
     name: API lint (golangci-lint)

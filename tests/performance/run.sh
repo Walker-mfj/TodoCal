@@ -14,7 +14,7 @@ mkdir -p "$out"
 # One database/Compose project per OS user, shared across all worktrees.
 # mkdir is atomic and works on both Linux and macOS (no flock dependency).
 case "${1:-help}" in
-  up|down|reset|test|seed|explain|bench|bench-transaction|controlled|load)
+  up|down|reset|test|regression|regression-record|seed|explain|bench|bench-transaction|controlled|load)
     lock="/tmp/todocal-performance-${UID}.lock"
     if ! mkdir -m 700 "$lock" 2>/dev/null; then
       echo "Performance database is locked: $lock. Stop the owner before retrying; see README for stale locks." >&2
@@ -46,6 +46,18 @@ case "${1:-help}" in
     (cd apps/api && go test -race -count=1 ./internal/perftest)
     (cd apps/api && go test ./internal/services -run '^Test(RangeReports|Performance)' -v -count=1)
     (cd apps/api && PERF_HTTP_TEST=1 go test -race -count=1 ./cmd/perfhttp)
+    ;;
+  regression)
+    (cd apps/api && go test ./internal/services -run '^TestPerformanceRegression' -v -count=1 -timeout=15m)
+    ;;
+  regression-record)
+    [[ -z "${CI:-}" ]] || { echo 'Recording performance budgets is forbidden in CI.' >&2; exit 2; }
+    label=${2:-candidate}
+    [[ "$label" =~ ^[a-zA-Z0-9_-]+$ ]] || { echo 'Invalid result label' >&2; exit 2; }
+    result="$PWD/$out/regression-$label.json"
+    [[ ! -e "$result" ]] || { echo 'Result label already exists; choose a new label.' >&2; exit 2; }
+    source_revision=$(git rev-parse HEAD)
+    (cd apps/api && PERF_REGRESSION_SOURCE="$source_revision" PERF_REGRESSION_RECORD="$result" go test ./internal/services -run '^TestPerformanceRegression$' -v -count=1 -timeout=15m)
     ;;
   seed)
     profile=${2:-small}; state=${3:-settled}
@@ -114,5 +126,5 @@ case "${1:-help}" in
     (cd apps/api && GOBIN="$(pwd)/../../.local/tools" go install "golang.org/x/perf/cmd/benchstat@$version")
     .local/tools/benchstat "$baseline" "$candidate"
     ;;
-  *) echo 'Usage: tests/performance/run.sh up|down|reset --discard-fixture|test|seed [small|medium|large|heavy] [settled|unsettled]|explain|bench [label]|bench-transaction [label]|controlled baseline_ref candidate_ref [label]|load [smoke|read|mixed] [label]|compare baseline.txt candidate.txt' ;;
+  *) echo 'Usage: tests/performance/run.sh up|down|reset --discard-fixture|test|regression|regression-record [label]|seed [small|medium|large|heavy] [settled|unsettled]|explain|bench [label]|bench-transaction [label]|controlled baseline_ref candidate_ref [label]|load [smoke|read|mixed] [label]|compare baseline.txt candidate.txt' ;;
 esac

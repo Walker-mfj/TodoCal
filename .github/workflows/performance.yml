@@ -1,0 +1,76 @@
+name: Manual performance experiments
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: Bounded experiment (timings on shared CI are advisory)
+        type: choice
+        options: [k6-smoke, k6-read, k6-mixed, controlled]
+        default: k6-smoke
+      baseline:
+        description: Full baseline commit SHA (controlled only)
+        type: string
+      candidate:
+        description: Full candidate commit SHA (controlled only)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EXPERIMENT: ${{ inputs.experiment }}
+      BASELINE: ${{ inputs.baseline }}
+      CANDIDATE: ${{ inputs.candidate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate bounded inputs
+        shell: bash
+        run: |
+          case "$EXPERIMENT" in
+            controlled)
+              [[ "$BASELINE" =~ ^[0-9a-f]{40}$ && "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
+              git cat-file -e "$BASELINE^{commit}"
+              git cat-file -e "$CANDIDATE^{commit}"
+              ;;
+            k6-smoke|k6-read|k6-mixed) ;;
+            *) exit 2 ;;
+          esac
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+      - name: Install pinned k6
+        if: inputs.experiment != 'controlled'
+        run: bash tests/performance/install-k6.sh
+      - name: Start isolated database
+        run: tests/performance/run.sh up
+      - name: Run experiment
+        shell: bash
+        run: |
+          if [[ "$EXPERIMENT" == controlled ]]; then
+            tests/performance/run.sh controlled "$BASELINE" "$CANDIDATE" ci-controlled
+          else
+            export PATH="$PWD/.local/tools/k6:$PATH"
+            tests/performance/run.sh load "${EXPERIMENT#k6-}" ci-load
+          fi
+      - name: Stop isolated database
+        if: always()
+        run: tests/performance/run.sh down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/performance/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn

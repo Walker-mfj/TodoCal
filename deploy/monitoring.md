@@ -168,3 +168,11 @@ save may itself fail because settlement uses the previously stored zone first.
 After recovery, check authenticated Calendar/Tasks/Reports and scheduler logs;
 `/api/readyz` alone does not exercise timezone conversions. No database schema
 migration is needed for this preventative fix.
+
+## Host memory and storage coverage
+
+See the [RAM/disk alert audit](lightsail/resourceAlerts.md) for the verified Better
+Stack configuration, deployment-only resource guards, the remaining host/AWS
+verification gap and proposed runtime alerts. Uptime and backup heartbeats do not
+replace RAM headroom, filesystem capacity or inode alerts. No host collector or
+resource alert is activated by the performance regression PR.

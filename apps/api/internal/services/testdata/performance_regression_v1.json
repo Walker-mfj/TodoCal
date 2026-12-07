@@ -1,0 +1,991 @@
+{
+  "version": 1,
+  "fixture": "transaction-v1",
+  "sourceRevision": "36c68ed66bc7a305d8eec04b1c9ac291d64837a2",
+  "cases": {
+    "tasks_1000/settled/calendar_1": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 4,
+        "queries/op": 17,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "fixtureFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "afterFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "outputFingerprint": "f551ba88a4e48231c2b39ea366bc0f37ca9a4a57a1e1281baba0ef6525d78828"
+    },
+    "tasks_1000/settled/calendar_42": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 48,
+        "queries/op": 62,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "fixtureFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1250,
+        "tasks": 1085,
+        "users": 1
+      },
+      "afterFingerprint": "d639e12e7ff51339f35f27fb931a15581b95834e5bcde183ef7f211ae2466b67",
+      "outputFingerprint": "c5b3e01f8c93c16a9133f4e52b973dd8bfa38765013252fc017ba6da032b2b23"
+    },
+    "tasks_1000/settled/calendar_7": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 4,
+        "queries/op": 17,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "fixtureFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "afterFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "outputFingerprint": "b6081ae1427c5f7f873ad6545c913d3ccd0ff8d77bbf5d0b770edd138d03a3c1"
+    },
+    "tasks_1000/settled/calendar_93": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 56,
+        "queries/op": 70,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "fixtureFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1254,
+        "tasks": 1089,
+        "users": 1
+      },
+      "afterFingerprint": "3b7859b176f923a7e009f7567f688ec9d8b91803225ea7672146c6e23402ae6b",
+      "outputFingerprint": "e810f4132ae111ff523e818c512b11bbc15229c901411fdbdbb58cac56b8d46b"
+    },
+    "tasks_1000/settled/month": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 28,
+        "queries/op": 51,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "fixtureFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1239,
+        "tasks": 1074,
+        "users": 1
+      },
+      "afterFingerprint": "517aa5b0b3a4f06effaac7e6e6c0eff4be4dde60d5d7ffc019bb8b7d30ac5b99",
+      "outputFingerprint": "9a61bea692d7e171537d00b2e85db4bec78602512057fae15aa8a4cd6b44cea5"
+    },
+    "tasks_1000/settled/week": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 14,
+        "queries/op": 37,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "fixtureFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1232,
+        "tasks": 1067,
+        "users": 1
+      },
+      "afterFingerprint": "8a605fecc92cc6c3130dd4fd1fdb2d72dc11974885540ac892f18001029dd286",
+      "outputFingerprint": "456abd8f9c97f568cc5debc854daf02a848bc51489c4e52e33be985dfdb52a15"
+    },
+    "tasks_1000/unsettled/calendar_1": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 132,
+        "queries/op": 399,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1166,
+        "tasks": 1001,
+        "users": 1
+      },
+      "fixtureFingerprint": "f80fe0fa5f82ac62ce48f88d6cfcde57e385380605e01db5ad6c6409618dacc4",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "afterFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "outputFingerprint": "f551ba88a4e48231c2b39ea366bc0f37ca9a4a57a1e1281baba0ef6525d78828"
+    },
+    "tasks_1000/unsettled/calendar_42": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 176,
+        "queries/op": 444,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1166,
+        "tasks": 1001,
+        "users": 1
+      },
+      "fixtureFingerprint": "f80fe0fa5f82ac62ce48f88d6cfcde57e385380605e01db5ad6c6409618dacc4",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1250,
+        "tasks": 1085,
+        "users": 1
+      },
+      "afterFingerprint": "d639e12e7ff51339f35f27fb931a15581b95834e5bcde183ef7f211ae2466b67",
+      "outputFingerprint": "c5b3e01f8c93c16a9133f4e52b973dd8bfa38765013252fc017ba6da032b2b23"
+    },
+    "tasks_1000/unsettled/calendar_7": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 132,
+        "queries/op": 399,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1166,
+        "tasks": 1001,
+        "users": 1
+      },
+      "fixtureFingerprint": "f80fe0fa5f82ac62ce48f88d6cfcde57e385380605e01db5ad6c6409618dacc4",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1228,
+        "tasks": 1063,
+        "users": 1
+      },
+      "afterFingerprint": "dd94ea31bca7e3fef8412c209eeeaa0e2826651383870c2c2852c77ba3e4877a",
+      "outputFingerprint": "b6081ae1427c5f7f873ad6545c913d3ccd0ff8d77bbf5d0b770edd138d03a3c1"
+    },
+    "tasks_1000/unsettled/calendar_93": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 184,
+        "queries/op": 452,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1166,
+        "tasks": 1001,
+        "users": 1
+      },
+      "fixtureFingerprint": "f80fe0fa5f82ac62ce48f88d6cfcde57e385380605e01db5ad6c6409618dacc4",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1254,
+        "tasks": 1089,
+        "users": 1
+      },
+      "afterFingerprint": "3b7859b176f923a7e009f7567f688ec9d8b91803225ea7672146c6e23402ae6b",
+      "outputFingerprint": "e810f4132ae111ff523e818c512b11bbc15229c901411fdbdbb58cac56b8d46b"
+    },
+    "tasks_1000/unsettled/month": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 156,
+        "queries/op": 433,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1166,
+        "tasks": 1001,
+        "users": 1
+      },
+      "fixtureFingerprint": "f80fe0fa5f82ac62ce48f88d6cfcde57e385380605e01db5ad6c6409618dacc4",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1239,
+        "tasks": 1074,
+        "users": 1
+      },
+      "afterFingerprint": "517aa5b0b3a4f06effaac7e6e6c0eff4be4dde60d5d7ffc019bb8b7d30ac5b99",
+      "outputFingerprint": "9a61bea692d7e171537d00b2e85db4bec78602512057fae15aa8a4cd6b44cea5"
+    },
+    "tasks_1000/unsettled/week": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 142,
+        "queries/op": 419,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1166,
+        "tasks": 1001,
+        "users": 1
+      },
+      "fixtureFingerprint": "f80fe0fa5f82ac62ce48f88d6cfcde57e385380605e01db5ad6c6409618dacc4",
+      "afterCounts": {
+        "daily_plan_entries": 724,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 1232,
+        "tasks": 1067,
+        "users": 1
+      },
+      "afterFingerprint": "8a605fecc92cc6c3130dd4fd1fdb2d72dc11974885540ac892f18001029dd286",
+      "outputFingerprint": "456abd8f9c97f568cc5debc854daf02a848bc51489c4e52e33be985dfdb52a15"
+    },
+    "tasks_150/settled/calendar_1": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 4,
+        "queries/op": 17,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "fixtureFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "afterFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "outputFingerprint": "b47a9fd734dbb3de75bd38b0b47a32a420e3544e8be9dd88b1ba9ccbeccfa3a9"
+    },
+    "tasks_150/settled/calendar_42": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 48,
+        "queries/op": 62,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "fixtureFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 258,
+        "tasks": 235,
+        "users": 1
+      },
+      "afterFingerprint": "3c21cada1fc05d2eaa0695d33cfc103db2f7fe2964e2fd6494c5413a35e3750c",
+      "outputFingerprint": "a5a43d87e50fc4ef84ed36a45a079ce1b3aff58ec75815c3eca55c30f8c5786c"
+    },
+    "tasks_150/settled/calendar_7": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 4,
+        "queries/op": 17,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "fixtureFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "afterFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "outputFingerprint": "fc8481565f00d89db31ce040e324fec792ffeae8043ea0efaab1afb93a4eaf81"
+    },
+    "tasks_150/settled/calendar_93": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 56,
+        "queries/op": 70,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "fixtureFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 262,
+        "tasks": 239,
+        "users": 1
+      },
+      "afterFingerprint": "6a4ae746ac0039472eeff00d2e1cdcad7f3927099e0aae41059573113fe22d53",
+      "outputFingerprint": "48921a7ba4d5bcdc491b28435472e528f93d6c5c71a63574b2bc4b14bba4d98a"
+    },
+    "tasks_150/settled/month": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 28,
+        "queries/op": 51,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "fixtureFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 247,
+        "tasks": 224,
+        "users": 1
+      },
+      "afterFingerprint": "644c516222b4eac7f773ce4e0232db83a545642617bdb55ba4aadd6da87b3e15",
+      "outputFingerprint": "00ddb7a093390d36f4b575e653ca75207f147886e0a5c03d65456723e89fec04"
+    },
+    "tasks_150/settled/week": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 14,
+        "queries/op": 37,
+        "settle-queries/op": 4,
+        "tx/op": 1
+      },
+      "counts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "fixtureFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 240,
+        "tasks": 217,
+        "users": 1
+      },
+      "afterFingerprint": "e01ce34dc2f295e7efa9baf6a7d7be746b57689de49031d1a958e327ebe8511d",
+      "outputFingerprint": "048f331d446c50294f94bc211d0c3ca563b438e6453f871bbdd72f398bc87b28"
+    },
+    "tasks_150/unsettled/calendar_1": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 132,
+        "queries/op": 399,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 174,
+        "tasks": 151,
+        "users": 1
+      },
+      "fixtureFingerprint": "5d3fd5848e88459ccfeac8703224630d8b2036bffbe2bc22dcafaf728d8023cc",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "afterFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "outputFingerprint": "b47a9fd734dbb3de75bd38b0b47a32a420e3544e8be9dd88b1ba9ccbeccfa3a9"
+    },
+    "tasks_150/unsettled/calendar_42": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 176,
+        "queries/op": 444,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 174,
+        "tasks": 151,
+        "users": 1
+      },
+      "fixtureFingerprint": "5d3fd5848e88459ccfeac8703224630d8b2036bffbe2bc22dcafaf728d8023cc",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 258,
+        "tasks": 235,
+        "users": 1
+      },
+      "afterFingerprint": "3c21cada1fc05d2eaa0695d33cfc103db2f7fe2964e2fd6494c5413a35e3750c",
+      "outputFingerprint": "a5a43d87e50fc4ef84ed36a45a079ce1b3aff58ec75815c3eca55c30f8c5786c"
+    },
+    "tasks_150/unsettled/calendar_7": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 6,
+        "materialize-queries/op": 132,
+        "queries/op": 399,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 174,
+        "tasks": 151,
+        "users": 1
+      },
+      "fixtureFingerprint": "5d3fd5848e88459ccfeac8703224630d8b2036bffbe2bc22dcafaf728d8023cc",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 236,
+        "tasks": 213,
+        "users": 1
+      },
+      "afterFingerprint": "06c77e98adf7d2d0d6155aa9121fad0feb15f3dd61f6acc5824002500916d702",
+      "outputFingerprint": "fc8481565f00d89db31ce040e324fec792ffeae8043ea0efaab1afb93a4eaf81"
+    },
+    "tasks_150/unsettled/calendar_93": {
+      "metrics": {
+        "analytics-queries/op": 0,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 184,
+        "queries/op": 452,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 174,
+        "tasks": 151,
+        "users": 1
+      },
+      "fixtureFingerprint": "5d3fd5848e88459ccfeac8703224630d8b2036bffbe2bc22dcafaf728d8023cc",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 262,
+        "tasks": 239,
+        "users": 1
+      },
+      "afterFingerprint": "6a4ae746ac0039472eeff00d2e1cdcad7f3927099e0aae41059573113fe22d53",
+      "outputFingerprint": "48921a7ba4d5bcdc491b28435472e528f93d6c5c71a63574b2bc4b14bba4d98a"
+    },
+    "tasks_150/unsettled/month": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 156,
+        "queries/op": 433,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 174,
+        "tasks": 151,
+        "users": 1
+      },
+      "fixtureFingerprint": "5d3fd5848e88459ccfeac8703224630d8b2036bffbe2bc22dcafaf728d8023cc",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 247,
+        "tasks": 224,
+        "users": 1
+      },
+      "afterFingerprint": "644c516222b4eac7f773ce4e0232db83a545642617bdb55ba4aadd6da87b3e15",
+      "outputFingerprint": "00ddb7a093390d36f4b575e653ca75207f147886e0a5c03d65456723e89fec04"
+    },
+    "tasks_150/unsettled/week": {
+      "metrics": {
+        "analytics-queries/op": 9,
+        "calendar-read-queries/op": 7,
+        "materialize-queries/op": 142,
+        "queries/op": 419,
+        "settle-queries/op": 255,
+        "tx/op": 2
+      },
+      "counts": {
+        "daily_plan_entries": 0,
+        "daily_snapshots": 0,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 0,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 174,
+        "tasks": 151,
+        "users": 1
+      },
+      "fixtureFingerprint": "5d3fd5848e88459ccfeac8703224630d8b2036bffbe2bc22dcafaf728d8023cc",
+      "afterCounts": {
+        "daily_plan_entries": 153,
+        "daily_snapshots": 62,
+        "focus_intervals": 3,
+        "focus_sessions": 3,
+        "groups": 0,
+        "planning_state": 1,
+        "recurrence_exceptions": 0,
+        "recurrence_series": 1,
+        "settings": 1,
+        "task_events": 240,
+        "tasks": 217,
+        "users": 1
+      },
+      "afterFingerprint": "e01ce34dc2f295e7efa9baf6a7d7be746b57689de49031d1a958e327ebe8511d",
+      "outputFingerprint": "048f331d446c50294f94bc211d0c3ca563b438e6453f871bbdd72f398bc87b28"
+    }
+  }
+}

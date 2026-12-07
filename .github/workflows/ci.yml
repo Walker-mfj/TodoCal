@@ -96,7 +96,10 @@ jobs:
         with:
           go-version-file: apps/api/go.mod
       - name: Verify runner failure and lock behavior
-        run: bash tests/performance/run_test.sh
+        run: |
+          bash tests/performance/run_test.sh
+          bash tests/performance/controlled_test.sh
+          bash tests/performance/load_test.sh
       - name: Start isolated performance database
         run: tests/performance/run.sh up
       - name: Verify fixtures and transaction correctness (no benchmarks)

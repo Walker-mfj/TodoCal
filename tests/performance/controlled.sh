@@ -43,6 +43,7 @@ trap 'exit 143' TERM
 # Explicit allowlist: never copy arbitrary production services from the harness.
 harness=(
  apps/api/internal/services/performance_benchmark_test.go
+ apps/api/internal/services/performance_equivalence_test.go
  apps/api/internal/services/performance_metrics_test.go
  apps/api/internal/services/performance_transaction_benchmark_test.go
  apps/api/internal/services/performance_transaction_test.go
@@ -99,8 +100,14 @@ done
 # Both binaries are built before any measured execution. Safety and fixture
 # correctness are checked separately for BOTH revisions before the warmups.
 for side in baseline candidate; do
-  (cd "$work/$side/apps/api"; "$work/$side-guard" -test.v && "$work/$side-bench" -test.run '^TestPerformance' -test.v) > "$pending/$side-preflight.txt" 2>&1 || { cat "$pending/$side-preflight.txt" >&2; fail "$side preflight failed"; }
+  (cd "$work/$side/apps/api"; "$work/$side-guard" -test.v && PERF_EQUIVALENCE_OUTPUT="$pending/$side-equivalence.json" "$work/$side-bench" -test.run '^TestPerformance' -test.v -test.timeout=30m) > "$pending/$side-preflight.txt" 2>&1 || { cat "$pending/$side-preflight.txt" >&2; fail "$side preflight failed"; }
 done
+for side in baseline candidate; do
+  [[ -s "$pending/$side-equivalence.json" ]] || fail "$side missing fixture/output equivalence evidence"
+  grep -q 'performance equivalence: cases=40' "$pending/$side-preflight.txt" || fail "$side incomplete equivalence evidence"
+done
+cmp -s "$pending/baseline-equivalence.json" "$pending/candidate-equivalence.json" || fail 'fixture or business output differs across revisions; inspect *-equivalence.json'
+echo 'equivalence=passed; 40 full-setup fixture fingerprints/counts and normalized business outputs match' >> "$pending/environment.txt"
 benchmark='^Benchmark(CalendarPerformance|TransactionalPerformance)$'
 # Fixed matrix: skipped subbenchmarks must not become a successful comparison.
 for size in 150 1000; do

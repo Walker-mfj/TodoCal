@@ -28,7 +28,16 @@ else
   cat > "$output" <<'BIN'
 #!/usr/bin/env bash
 set -eu
-[[ " $* " == *' -test.bench '* ]] || exit 0
+if [[ " $* " != *' -test.bench '* ]]; then
+ if [[ ${EVIDENCE_MISSING:-0} != 1 ]]; then
+  value=matching
+  if [[ ${EVIDENCE_MISMATCH:-0} == 1 && $0 == *candidate-bench ]]; then value=different; fi
+  printf '{"fixture":"%s","output":"%s"}\n' "$value" "$value" > "$PERF_EQUIVALENCE_OUTPUT"
+ fi
+ [[ ${EVIDENCE_INCOMPLETE:-0} == 1 ]] || echo 'performance equivalence: cases=40'
+ exit 0
+fi
+[[ -z ${BENCH_TRACE:-} ]] || echo benchmark >> "$BENCH_TRACE"
 [[ ${BENCH_FAIL:-0} != 1 ]] || exit 7
 [[ ${BENCH_EMPTY:-0} != 1 ]] || exit 0
 echo 'performance environment: family=CalendarPerformance pool_max_conns=4'
@@ -48,6 +57,7 @@ BIN
 fi
 chmod +x "$output"
 STUB
+printf '#!/bin/sh\nexit 127\n' > "$root/bin/rg"
 printf '#!/bin/sh\necho "stub PostgreSQL metadata"\n' > "$root/bin/docker"
 chmod +x "$root/bin/"*
 export PATH="$root/bin:$PATH"
@@ -56,9 +66,11 @@ git init -q
 git add apps tests
 git -c user.name=Test -c user.email=test@example.invalid commit -qm fixture
 runner=tests/performance/controlled.sh
-for failure in BUILD_FAIL GUARD_FAIL BENCH_FAIL BENCH_EMPTY MISSING_CASE; do
- if env "$failure=1" bash "$runner" HEAD HEAD "$failure" >/dev/null 2>&1; then echo "$failure incorrectly succeeded" >&2; exit 1; fi
+for failure in BUILD_FAIL GUARD_FAIL BENCH_FAIL BENCH_EMPTY MISSING_CASE EVIDENCE_MISSING EVIDENCE_MISMATCH EVIDENCE_INCOMPLETE; do
+ if BENCH_TRACE="$root/bench-trace" env "$failure=1" bash "$runner" HEAD HEAD "$failure" >/dev/null 2>&1; then echo "$failure incorrectly succeeded" >&2; exit 1; fi
  test ! -e ".local/performance/$failure"
+ if [[ $failure == EVIDENCE_* ]]; then test ! -e "$root/bench-trace"; fi
+ rm -f "$root/bench-trace"
  compgen -G ".local/performance/FAILED-$failure-*/FAILED.txt" >/dev/null
  [[ $(git worktree list --porcelain | grep -c '^worktree ') == 1 ]]
 done

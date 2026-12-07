@@ -22,8 +22,9 @@ already be running. `run.sh` holds the same per-user database lock used by all
 performance lifecycle and benchmark commands for the complete comparison.
 Calling `controlled.sh` directly is rejected without the lock owner's token.
 
-The explicit harness contains the four `internal/services/performance*_test.go`
-files and six `internal/perftest` fixture, guard, and test files. Revision-specific
+The explicit harness allowlists the `internal/services` performance benchmarks,
+fixture helpers and equivalence tests, plus the `internal/perftest` fixture and
+guard files. Revision-specific
 service test files are removed only inside the temporary worktrees. All production
 service code and dependency manifests come from the selected revisions. Legacy
 `BenchmarkDayReportRange`, located in a different integration test file, is not
@@ -32,7 +33,16 @@ and 24 TransactionalPerformance cases. Skipped or missing cases fail the run.
 
 Both service binaries and both safety-test binaries are compiled before execution.
 Each revision runs the current guard tests and performance fixture tests before
-warmup. An API, fixture, or schema incompatibility aborts with an error; the runner
+warmup. An additional untimed preflight compares all 40 workloads across the two
+revisions: logical fingerprints and row counts after complete fixture setup
+(including recurrence/focus), normalized business responses, and persisted state
+after the operation. Missing or different evidence aborts before any warmup or
+measured sample. The evidence files remain in the artifacts for inspection. UUIDs are mapped to
+semantic identities with references preserved; the global focus sequence is
+normalized to its account-local rank. All other persisted values and response
+array order are retained.
+Identical generator source and seed alone are not sufficient because setup calls
+the domain services of each revision. An API, fixture, or schema incompatibility aborts with an error; the runner
 does not adapt the harness differently for one revision. The guarded connection
 checks the disposable localhost database and its marker. Existing migration logic
 remains revision-specific, so compare schema-compatible revisions against the
@@ -87,11 +97,19 @@ inclusive of nested operations. Do not add them together as total request latenc
 k6 workload. A benchmark with fewer than six samples or different harness/schema
 must not be mixed into these comparison inputs.
 
-Implementation validation (2026-12-07): compared `8d4bc75` (before settlement
+Initial protocol validation (2026-12-07, before the cross-revision semantic
+preflight was added): compared `8d4bc75` (before settlement
 batch writes) with `6c3f383` using this protocol on local PostgreSQL 18.3 and
 Go 1.26.0. Both sides completed all 40 cases with six measured samples each
-(480 measured samples total), plus separate warmups. This verifies the complete
-runner protocol; it is not a production capacity or latency claim. Docker was
+(480 measured samples total), plus separate warmups. This verified the original sampling
+protocol; it is not a production capacity or latency claim. Docker was
 unavailable in that execution environment, so the metadata-only Compose command
 was adapted locally to query the same standalone PostgreSQL instance. Compose
 lifecycle correctness remains covered by the existing CI job.
+
+Review validation: the semantic preflight was run twice on the candidate and once
+on `8d4bc75`; all 40 cases produced identical complete-setup fingerprints/counts,
+normalized business outputs and post-operation persisted-state fingerprints/counts.
+Regression tests reject missing/incomplete/different evidence before benchmarks,
+including when `rg` is unavailable. This check complements the original 480-sample
+sampling validation above; it does not rerun or replace those timing samples.

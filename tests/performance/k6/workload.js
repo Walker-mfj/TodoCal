@@ -1,7 +1,7 @@
 // Native k6 ES module; deliberately no remote imports or arbitrary target URL.
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
-import { Rate } from 'k6/metrics';
+import { Rate, Counter } from 'k6/metrics';
 const ORIGIN = 'http://127.0.0.1:55440';
 const fixture = JSON.parse(open(__ENV.PERF_MANIFEST));
 const scenario = __ENV.PERF_SCENARIO || 'smoke';
@@ -9,6 +9,7 @@ const vus = Number(__ENV.PERF_VUS || (scenario === 'smoke' ? 2 : 5));
 const duration = __ENV.PERF_DURATION || (scenario === 'smoke' ? '5s' : '30s');
 if (!['smoke', 'read', 'mixed'].includes(scenario) || !Number.isInteger(vus) || vus < 1 || vus > 20 || !/^\d+s$/.test(duration) || Number(duration.slice(0,-1)) < 1 || Number(duration.slice(0,-1)) > 120) throw new Error('bounded workload options required');
 if (fixture.version !== 1 || fixture.origin !== ORIGIN || fixture.accounts.length < Math.max(2, vus) || new Set(fixture.accounts.map(a => a.id)).size !== fixture.accounts.length) throw new Error('invalid isolated fixture');
+const successfulMutations = new Counter('successful_mutations');
 const businessFailures = new Rate('business_failures');
 export const options = {
   scenarios: { workload: { executor: 'constant-vus', vus, duration, gracefulStop: '20s' } },
@@ -21,10 +22,16 @@ export const options = {
     business_failures: [{ threshold: 'rate==0', abortOnFail: true }],
     checks: ['rate==1'],
     iterations: ['count>0'],
+    ...Object.fromEntries(['login', 'me', 'tasks', 'calendar', 'weekly_report', 'monthly_report', 'foreign_task_denied', 'create_task', 'replay_create', 'complete_task', 'replay_completion', 'stale_revision_denied', 'verify_task', 'teardown_identity', 'teardown_logout'].map(name => [`http_req_duration{name:${name}}`, []])),
     ...Object.fromEntries(['tasks', 'calendar', 'weekly_report', 'monthly_report', ...(scenario === 'read' ? [] : ['create_task', 'complete_task'])].map(name => [`http_req_duration{name:${name}}`, ['p(95)<3000']])),
+    ...Object.fromEntries(fixture.accounts.map(account => [`successful_mutations{account:${account.id}}`, ['count>=0']])),
   },
   systemTags: ['status', 'method', 'name', 'scenario', 'expected_response'],
 };
+export function setup() {
+  // Explicit zeros distinguish a read-only/unused account from missing evidence.
+  for (const account of fixture.accounts) successfulMutations.add(0, { account: account.id });
+}
 let csrf;
 function assert(ok, name) {
   check(ok, { [name]: value => value }); businessFailures.add(!ok);
@@ -83,6 +90,7 @@ function iteration() {
     request('PATCH', '/api/v1/tasks/' + created.id, { title: 'stale', expectedRevision: 1 }, 'stale_revision_denied', 409, uuid());
     const persisted = request('GET', '/api/v1/tasks/' + created.id, undefined, 'verify_task').json();
     assert(persisted.title === input.title && persisted.revision === 2 && persisted.status === 'complete', 'persisted task correctness');
+    successfulMutations.add(1, { account: account.id });
   }
   sleep(0.25); // Bound request rate and data growth even on very fast hosts.
 }

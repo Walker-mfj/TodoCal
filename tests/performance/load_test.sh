@@ -19,6 +19,8 @@ from pathlib import Path
 args=sys.argv
 manifest=Path(args[args.index('-manifest')+1])
 if '-verify' in args:
+ assert '-summary' in args
+ assert Path(args[args.index('-summary')+1]).is_file()
  print('{"correctness":"passed"}')
  sys.exit(int(os.environ.get('VERIFY_EXIT',0)))
 if '-cleanup' in args:

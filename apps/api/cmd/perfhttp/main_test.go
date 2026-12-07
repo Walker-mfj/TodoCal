@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"focuscalendar/internal/controllers"
+	"focuscalendar/internal/models"
 	"focuscalendar/internal/perftest"
+	"focuscalendar/internal/services"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -51,7 +53,7 @@ func TestDisposableHTTPAuthentication(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	m, err := seed(ctx, pool, 2, 3)
+	m, err := seed(ctx, pool, 2, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,15 +90,86 @@ func TestDisposableHTTPAuthentication(t *testing.T) {
 	if response.Code != 404 {
 		t.Fatalf("foreign task visible: %d", response.Code)
 	}
-	if err = validate(ctx, pool, m); err != nil {
+	expected := map[string]int64{}
+	for _, a := range m.Accounts {
+		expected[a.ID] = 0
+	}
+	if err = validate(ctx, pool, m, expected); err != nil {
 		t.Fatal(err)
 	}
+
+	// Each deletion is rolled back so all cases start from the exact same fixture.
+	for _, table := range []string{"tasks", "task_events", "daily_snapshots", "daily_plan_entries"} {
+		t.Run("lost_original_"+table, func(t *testing.T) {
+			tx, e := pool.Begin(ctx)
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer func() { _ = tx.Rollback(ctx) }()
+			// Remove dependents first to exercise whole-row loss rather than FK errors.
+			if table == "tasks" {
+				for _, dep := range []string{"daily_plan_entries", "task_events"} {
+					if _, e = tx.Exec(ctx, "DELETE FROM "+dep); e != nil {
+						t.Fatal(e)
+					}
+				}
+			}
+			if table == "daily_snapshots" {
+				if _, e = tx.Exec(ctx, "DELETE FROM daily_plan_entries"); e != nil {
+					t.Fatal(e)
+				}
+			}
+			command, e := tx.Exec(ctx, "DELETE FROM "+table)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if command.RowsAffected() == 0 {
+				t.Fatal("regression fixture has no rows to delete")
+			}
+			if e = validate(ctx, tx, m, expected); e == nil {
+				t.Fatal("accepted loss of all original rows")
+			}
+		})
+	}
+	t.Run("lost_entire_successful_workload", func(t *testing.T) {
+		tx, e := pool.Begin(ctx)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		a := m.Accounts[0]
+		task, e := services.CreateTask(ctx, tx, a.ID, "UTC", time.Now(), models.TaskInput{Title: "k6:" + a.ID + ":1:0"})
+		if e != nil {
+			t.Fatal(e)
+		}
+		_, e = services.CompleteTask(ctx, tx, a.ID, "UTC", time.Now(), task, true, false)
+		if e != nil {
+			t.Fatal(e)
+		}
+		counts := map[string]int64{}
+		for id, n := range expected {
+			counts[id] = n
+		}
+		counts[a.ID] = 1
+		if e = validate(ctx, tx, m, counts); e != nil {
+			t.Fatal(e)
+		}
+		if _, e = tx.Exec(ctx, "DELETE FROM task_events WHERE user_id=$1 AND task_id=$2", a.ID, task.ID); e != nil {
+			t.Fatal(e)
+		}
+		if _, e = tx.Exec(ctx, "DELETE FROM tasks WHERE user_id=$1 AND id=$2", a.ID, task.ID); e != nil {
+			t.Fatal(e)
+		}
+		if e = validate(ctx, tx, m, counts); e == nil {
+			t.Fatal("accepted zero persisted tasks after a successful mutation")
+		}
+	})
 	// Corrupt a synthetic task into an incomplete workload task: SQL verification
 	// must fail independently of HTTP status/check metrics.
 	if _, err = pool.Exec(ctx, "UPDATE tasks SET title=$1 WHERE user_id=$2 AND id=$3", "k6:"+m.Accounts[0].ID+":bad", m.Accounts[0].ID, m.Accounts[0].TaskID); err != nil {
 		t.Fatal(err)
 	}
-	if err = validate(ctx, pool, m); err == nil {
+	if err = validate(ctx, pool, m, expected); err == nil {
 		t.Fatal("verification accepted an unfinished workload task")
 	}
 }

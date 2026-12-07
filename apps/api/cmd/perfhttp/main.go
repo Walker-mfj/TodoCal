@@ -47,6 +47,7 @@ type manifest struct {
 	NextDate        string            `json:"nextDate"`
 	Accounts        []account         `json:"accounts"`
 	Fixture         perftest.Manifest `json:"fixture"`
+	Inventory       inventory         `json:"inventory"`
 }
 
 func main() {
@@ -59,6 +60,7 @@ func run() error {
 	path := flag.String("manifest", "", "nonsecret fixture manifest path")
 	accounts := flag.Int("accounts", 10, "isolated accounts (2–20)")
 	tasks := flag.Int("tasks", 100, "tasks per account (1–1000)")
+	summary := flag.String("summary", "", "k6 summary evidence required for verification")
 	verify := flag.Bool("verify", false, "verify completed workload invariants without serving")
 	cleanup := flag.Bool("cleanup", false, "delete only accounts owned by the manifest")
 	flag.Parse()
@@ -83,7 +85,11 @@ func run() error {
 		if *cleanup {
 			return clean(ctx, pool, m)
 		}
-		return validate(ctx, pool, m)
+		expected, err := readEvidence(*summary, m)
+		if err != nil {
+			return err
+		}
+		return validate(ctx, pool, m, expected)
 	}
 	// Acquire the fixed listener before mutating the disposable fixture.
 	ln, err := net.Listen("tcp", address)
@@ -160,6 +166,10 @@ func seed(ctx context.Context, pool *pgxpool.Pool, n, tasks int) (manifest, erro
 		}
 		m.Accounts = append(m.Accounts, entry)
 	}
+	m.Inventory, err = captureInventory(ctx, tx, m)
+	if err != nil {
+		return m, err
+	}
 	err = tx.Commit(ctx)
 	return m, err
 }
@@ -224,7 +234,27 @@ func clean(ctx context.Context, pool *pgxpool.Pool, m manifest) error {
 	}
 	return tx.Commit(ctx)
 }
-func validate(ctx context.Context, pool *pgxpool.Pool, m manifest) error {
+func validate(ctx context.Context, pool queryer, m manifest, expected map[string]int64) error {
+	current, err := captureInventory(ctx, pool, m)
+	if err != nil {
+		return err
+	}
+	if err = retained(m.Inventory, current); err != nil {
+		return err
+	}
+	for _, a := range m.Accounts {
+		want, ok := expected[a.ID]
+		if !ok || want < 0 {
+			return errors.New("missing mutation evidence")
+		}
+		var count int64
+		if err = pool.QueryRow(ctx, "SELECT count(*) FROM tasks WHERE user_id=$1 AND title LIKE 'k6:%'", a.ID).Scan(&count); err != nil {
+			return err
+		}
+		if count != want {
+			return errors.New("successful mutation count does not match persisted workload tasks")
+		}
+	}
 	for _, a := range m.Accounts {
 		var exists bool
 		if err := pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND email=$2)", a.ID, a.Email).Scan(&exists); err != nil {
@@ -237,7 +267,7 @@ func validate(ctx context.Context, pool *pgxpool.Pool, m manifest) error {
 	// Every workload task has exactly one create and completion event despite
 	// replayed HTTP requests, belongs to its title's account, and ends completed.
 	var bad int
-	err := pool.QueryRow(ctx, `SELECT count(*) FROM tasks t WHERE title LIKE 'k6:%' AND (title NOT LIKE 'k6:'||user_id::text||':%' OR status<>'complete' OR revision<>2 OR (SELECT count(*) FROM task_events e WHERE e.task_id=t.id AND e.kind='created')<>1 OR (SELECT count(*) FROM task_events e WHERE e.task_id=t.id AND e.kind='completed')<>1)`).Scan(&bad)
+	err = pool.QueryRow(ctx, `SELECT count(*) FROM tasks t WHERE title LIKE 'k6:%' AND (title NOT LIKE 'k6:'||user_id::text||':%' OR status<>'complete' OR revision<>2 OR (SELECT count(*) FROM task_events e WHERE e.task_id=t.id AND e.user_id=t.user_id)<>2 OR (SELECT count(*) FROM task_events e WHERE e.task_id=t.id AND e.kind='created')<>1 OR (SELECT count(*) FROM task_events e WHERE e.task_id=t.id AND e.kind='completed')<>1)`).Scan(&bad)
 	if err != nil {
 		return err
 	}

@@ -25,10 +25,17 @@ Each VU owns an account. The fixture has 20 accounts with 100 tasks each, uses t
 `cmd/perfhttp` is a separate, test-only entrypoint. It requires the exact guarded loopback database and binds only `127.0.0.1:55440`. It composes production controllers/router/authentication with pool max 4. Fixture credentials use the production Argon2id format; clients log in normally and use real session cookies and CSRF tokens. No production authentication code is changed. The fixed disposable password is public and must never be used outside this fixture. Manifests contain no sessions or tokens.
 
 Scheduler, delivery workers, reverse proxy and telemetry exporters are excluded. This measures the direct API on the same host as k6. Login occurs once per VU; auth latency remains in global metrics but is excluded from `phase:workload` latency. Expected foreign-account 404 and stale-revision 409 responses count as successful checks. Reports and Calendar have response invariant checks. Mixed traffic replays idempotency keys, checks the stored revision/state and then verifies event counts and account ownership in PostgreSQL after VUs stop.
+The k6 summary records successful mutation iterations per account, including
+explicit zero counts. SQL verification requires that evidence and compares it to
+the exact workload task/event counts. It also verifies that every original task, event, snapshot and snapshot-entry
+row remains unchanged; additional rows produced by normal settlement are allowed.
+A run cannot pass simply because all surviving tasks look valid.
 
 Requests have a 10-second timeout and each iteration sleeps 250 ms. The script rejects more than 20 VUs or durations outside 1–120 seconds, while the runner exposes only the fixed profiles above. Thresholds abort on unexpected HTTP failures, business-check failures or workload p95 above 3 seconds; these are initial guardrails, not production SLOs. Graceful stop is bounded at 20 seconds. Constant-VU traffic is a closed workload, so it does not measure saturation at a fixed arrival rate and has no meaningful dropped-iteration rate. Stress, spike, soak and open arrival-rate profiles remain follow-up work.
 
-Results appear atomically in `.local/performance/<label>/`: k6 summary JSON/text, per-endpoint p50 (`med`), p95/p99 and throughput/error/check metrics, fixture manifest (including effective pool capacity and PostgreSQL version), build/runtime metadata, harness sources/checksums, API cumulative CPU time/RSS samples and post-run SQL verification. CPU samples are for the API process; PostgreSQL CPU/RAM, disk I/O and pool/lock/stage metrics are not collected by this HTTP harness. Use the controlled Go benchmark for query/stage measurements. Same-host or shared CI timings cannot establish production capacity.
+Results appear atomically in `.local/performance/<label>/`: k6 summary JSON/text, per-endpoint p50 (`med`), p95/p99 and throughput/error/check metrics, fixture manifest (including effective pool capacity and PostgreSQL version), build/runtime metadata, harness sources/checksums, API cumulative CPU time/RSS samples and post-run SQL verification. Latency submetrics cover all named requests: login, me, tasks, Calendar, weekly/monthly reports, foreign-task denial, create/replay-create, completion/replay-completion, stale-revision denial, task verification and teardown requests. Supplemental diagnostic submetrics do not introduce stricter latency thresholds.
+
+CPU samples are for the API process; PostgreSQL CPU/RAM, disk I/O and pool/lock/stage metrics are not collected by this HTTP harness. Use the controlled Go benchmark for query/stage measurements. Same-host or shared CI timings cannot establish production capacity.
 
 The runner stops the API and deletes only manifest-owned accounts on success or failure. Failed runs retain diagnostics with `FAILED`, never under the requested success label. If cleanup fails, inspect the isolated DB before retrying. Existing result labels cannot be overwritten. Hard kills/host loss can leave a stale lock or fixture; follow the main README's stale-lock guidance.
 
@@ -42,3 +49,11 @@ the disposable database. Shell failure/lock/publication tests, HTTP authenticati
 integration with the race detector, Go build/vet/lint and architecture checks
 also passed. Local validation used standalone PostgreSQL because Docker was not
 available; the CI correctness job exercises Compose separately.
+
+Review validation: smoke/read/mixed were rerun with mandatory per-account mutation
+counts, original-row inventories and all 15 named latency submetrics. Database
+regression tests deliberately delete every successful workload task or original
+tasks/events/snapshots/entries and require verification to fail. Missing mutation
+evidence is rejected; explicit zero evidence permits read-only accounts. Names
+not exercised by a profile have no latency observations; their zero-valued
+summary statistics must not be interpreted as measured response times.

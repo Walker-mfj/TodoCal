@@ -93,6 +93,6 @@ env -i PATH="$PATH" HOME="$HOME" PERF_MANIFEST="$(pwd)/$pending/manifest.json" \
 kill "$server"
 wait "$server"
 server=''
-"$pending/perfhttp" -verify -manifest "$pending/manifest.json" > "$pending/verification.json"
+"$pending/perfhttp" -verify -manifest "$pending/manifest.json" -summary "$pending/summary.json" > "$pending/verification.json"
 test -s "$pending/summary.json"
 echo PASSED > "$pending/PASSED"

@@ -39,8 +39,10 @@ revisions: logical fingerprints and row counts after complete fixture setup
 after the operation. Missing or different evidence aborts before any warmup or
 measured sample. The evidence files remain in the artifacts for inspection. UUIDs are mapped to
 semantic identities with references preserved; the global focus sequence is
-normalized to its account-local rank. All other persisted values and response
-array order are retained.
+normalized to its account-local rank. Other persisted values are retained. Business response order is preserved except
+for UUID-only completed-ID sets and UUID tie-breaks between tasks/entries with
+identical semantic sort keys; these are sorted by stable task identity. Day order,
+focus order and order between different semantic sort keys remain significant.
 Identical generator source and seed alone are not sufficient because setup calls
 the domain services of each revision. An API, fixture, or schema incompatibility aborts with an error; the runner
 does not adapt the harness differently for one revision. The guarded connection

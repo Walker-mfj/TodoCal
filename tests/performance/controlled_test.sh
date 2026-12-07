@@ -60,7 +60,7 @@ for failure in BUILD_FAIL GUARD_FAIL BENCH_FAIL BENCH_EMPTY MISSING_CASE; do
  if env "$failure=1" bash "$runner" HEAD HEAD "$failure" >/dev/null 2>&1; then echo "$failure incorrectly succeeded" >&2; exit 1; fi
  test ! -e ".local/performance/$failure"
  compgen -G ".local/performance/FAILED-$failure-*/FAILED.txt" >/dev/null
- [[ $(git worktree list --porcelain | rg -c '^worktree ') == 1 ]]
+ [[ $(git worktree list --porcelain | grep -c '^worktree ') == 1 ]]
 done
 if bash "$runner" missing HEAD invalid >/dev/null 2>&1; then exit 1; fi
 echo different >> apps/api/internal/database/migrations/test.sql
@@ -69,14 +69,14 @@ git -c user.name=Test -c user.email=test@example.invalid commit -qm schema-chang
 if bash "$runner" HEAD~ HEAD schema-mismatch >/dev/null 2>&1; then echo 'accepted different migrations' >&2; exit 1; fi
 bash "$runner" HEAD HEAD success >/dev/null
 result=.local/performance/success
-[[ $(rg -c '^Benchmark' "$result/baseline.txt") == 240 ]]
-[[ $(rg -c '^Benchmark' "$result/candidate.txt") == 240 ]]
-[[ $(rg -c '^Benchmark' "$result/baseline-warmup.txt") == 40 ]]
+[[ $(grep -c '^Benchmark' "$result/baseline.txt") == 240 ]]
+[[ $(grep -c '^Benchmark' "$result/candidate.txt") == 240 ]]
+[[ $(grep -c '^Benchmark' "$result/baseline-warmup.txt") == 40 ]]
 printf '1 baseline\n1 candidate\n2 candidate\n2 baseline\n3 baseline\n3 candidate\n4 candidate\n4 baseline\n5 baseline\n5 candidate\n6 candidate\n6 baseline\n' > expected-order
 cmp expected-order "$result/order.txt"
 (cd "$result/harness"; sha256sum -c ../harness.sha256 >/dev/null)
 if bash "$runner" HEAD HEAD success >/dev/null 2>&1; then exit 1; fi
 if PERF_CONTROLLED_LOCK_PID=wrong bash "$runner" HEAD HEAD wrong-lock >/dev/null 2>&1; then exit 1; fi
-[[ $(git worktree list --porcelain | rg -c '^worktree ') == 1 ]]
+[[ $(git worktree list --porcelain | grep -c '^worktree ') == 1 ]]
 [[ -z $(find .local/performance -maxdepth 1 -name '.*' -mindepth 1 -print) ]]
 echo 'controlled benchmark ordering, completeness, failure, isolation and publication tests passed'

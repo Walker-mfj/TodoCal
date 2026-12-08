@@ -27,7 +27,7 @@ func TestProxyBoundary(t *testing.T) {
 				}
 				w.WriteHeader(200)
 			})
-			r := httptest.NewRequest("GET", tc.path, nil)
+			r := httptest.NewRequestWithContext(t.Context(), "GET", tc.path, nil)
 			r.RemoteAddr = "192.0.2.1:1234"
 			r.Header.Set("X-TodoCal-Proxy-Secret", tc.token)
 			r.Header.Set("X-TodoCal-Client-IP", tc.ip)

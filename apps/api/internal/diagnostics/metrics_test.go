@@ -35,7 +35,7 @@ func TestHTTPMetricsCountBeforeSamplingAndProbeSuppression(t *testing.T) {
 						panic(v)
 					}
 				}()
-				handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/healthz", nil).WithContext(ctx))
+				handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, "GET", "/healthz", nil))
 			}()
 			cancel()
 		}

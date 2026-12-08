@@ -62,7 +62,7 @@ func TestIncomingCancellationOutcome(t *testing.T) {
 			var aborted any
 			func() {
 				defer func() { aborted = recover() }()
-				h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil).WithContext(ctx))
+				h.ServeHTTP(w, httptest.NewRequestWithContext(ctx, "GET", "/", nil))
 			}()
 			reporter.Close()
 			if (reservations.Load() == 0) != (tc.want == "canceled") {
@@ -141,7 +141,7 @@ func TestHandledConstraintWithCanceledResponseWrite(t *testing.T) {
 				}
 				domainError(w, &services.Fault{Code: "registration", Message: "Already registered"})
 			})), slog.New(slog.NewJSONHandler(&logs, nil)))
-			h.ServeHTTP(canceledPipeWriter{httptest.NewRecorder(), cancel}, httptest.NewRequest("POST", "/", nil).WithContext(ctx))
+			h.ServeHTTP(canceledPipeWriter{httptest.NewRecorder(), cancel}, httptest.NewRequestWithContext(ctx, "POST", "/", nil))
 			reporter.Close()
 			var got map[string]any
 			if err := json.Unmarshal(logs.Bytes(), &got); err != nil {

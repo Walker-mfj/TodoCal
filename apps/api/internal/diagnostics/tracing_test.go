@@ -35,7 +35,7 @@ func TestTraceParentageBoundAndPrivacy(t *testing.T) {
 		}
 		w.WriteHeader(500)
 	}), slog.New(slog.NewJSONHandler(&b, nil)))
-	req := httptest.NewRequest("GET", "/private?password=yes", nil)
+	req := httptest.NewRequestWithContext(t.Context(), "GET", "/private?password=yes", nil)
 	req.Header.Set("traceparent", "00-11111111111111111111111111111111-2222222222222222-01")
 	h.ServeHTTP(httptest.NewRecorder(), req)
 	spans := rec.Ended()
@@ -154,7 +154,7 @@ func TestInvalidTraceContextIgnored(t *testing.T) {
 	defer func() { tracingEnabled.Store(false); tracer = old; _ = p.Shutdown(context.Background()) }()
 	var b bytes.Buffer
 	h := HTTP(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), slog.New(slog.NewJSONHandler(&b, nil)))
-	r := httptest.NewRequest("GET", "/", nil)
+	r := httptest.NewRequestWithContext(t.Context(), "GET", "/", nil)
 	r.Header.Set("traceparent", "private-malformed")
 	r.Header.Set("baggage", "password=secret")
 	h.ServeHTTP(httptest.NewRecorder(), r)

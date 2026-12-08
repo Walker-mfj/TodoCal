@@ -44,7 +44,7 @@ func TestHTTPCompletionPrivacyAndImplicitStatus(t *testing.T) {
 		_, _ = w.Write([]byte("ok"))
 	}), logger)
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest("GET", "/api/v1/tasks/private-id?secret=yes", nil)
+	r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/tasks/private-id?secret=yes", nil)
 	r.Header.Set("X-Request-ID", "secret")
 	h.ServeHTTP(w, r)
 	var got map[string]any
@@ -71,7 +71,7 @@ func TestUnknownRouteAndAbort(t *testing.T) {
 				t.Error("abort swallowed")
 			}
 		}()
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/private", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), "GET", "/private", nil))
 	}()
 	if strings.Contains(b.String(), "private") || !strings.Contains(b.String(), `"response_complete":false`) || !strings.Contains(b.String(), `"route":"unknown"`) {
 		t.Fatal(b.String())
@@ -94,7 +94,7 @@ func TestWriterCapabilitiesAndFlushStatus(t *testing.T) {
 		w.(http.Flusher).Flush()
 		w.WriteHeader(503)
 	}), slog.New(slog.NewJSONHandler(&b, nil)))
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), "GET", "/", nil))
 	if w.Code != 200 || !strings.Contains(b.String(), `"status_code":200`) {
 		t.Fatal(w.Code, b.String())
 	}

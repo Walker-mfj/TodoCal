@@ -37,7 +37,7 @@ func TestHandledConstraintIsNotRequestFailure(t *testing.T) {
 				w.WriteHeader(409)
 			}
 		}), slog.New(slog.NewJSONHandler(&logs, nil)))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/v1/auth/register", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), "POST", "/api/v1/auth/register", nil))
 		var got map[string]any
 		if err := json.Unmarshal(logs.Bytes(), &got); err != nil {
 			t.Fatal(err)

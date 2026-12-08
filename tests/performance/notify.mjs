@@ -1,0 +1,109 @@
+// Only trusted default-branch code runs with the webhook secret. No artifacts,
+// logs, commit messages, or code from the failed revision are read/executed.
+import { appendFileSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const workflows = new Map([
+  ['Scheduled performance measurements', '.github/workflows/performance-scheduled.yml'],
+  ['Manual performance experiments', '.github/workflows/performance.yml'],
+]);
+const failures = new Set(['failure', 'timed_out']);
+const bounded = (text, limit) => String(text ?? 'unknown').replace(/[\r\n\t]/g, ' ').slice(0, limit);
+const escapeSlack = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+export function failedRun(event, repository) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? '')) throw new Error('Invalid repository metadata');
+  const run = event.workflow_run;
+  if (event.action !== 'completed' || run?.status !== 'completed' || !failures.has(run?.conclusion)
+      || run?.head_repository?.full_name !== repository || !['schedule', 'workflow_dispatch'].includes(run?.event)
+      || !workflows.has(run?.name) || workflows.get(run?.name) !== run?.path) return null;
+  if (!Number.isSafeInteger(run.id) || run.id <= 0 || !Number.isSafeInteger(run.run_attempt) || run.run_attempt <= 0
+      || typeof run.head_sha !== 'string' || run.head_sha.length !== 40 || !/^[0-9a-f]{40}$/.test(run.head_sha)) throw new Error('Invalid failed-run metadata');
+  return run;
+}
+
+export function payload(run, repository, jobs) {
+  const url = `https://github.com/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}`;
+  const failed = jobs?.filter(job => failures.has(job?.conclusion));
+  let detail = 'Failed jobs: unavailable; inspect the run for details.';
+  if (failed?.length) detail = 'Failed jobs: ' + failed.slice(0, 10).map(job => bounded(job.name, 100)).join(', ');
+  else if (jobs) detail = 'Failed jobs: no failure details returned; inspect the run.';
+  const text = [
+    'TodoCal performance workflow failed',
+    `${run.name} — ${run.conclusion}`,
+    `Repository: ${repository}`,
+    `Branch: ${bounded(run.head_branch, 120)}`,
+    `Workflow revision: ${run.head_sha.slice(0, 12)}`,
+    `Trigger: ${run.event} · attempt ${run.run_attempt}`,
+    detail,
+    'This may be a test, compatibility, infrastructure or cleanup failure; it is not proof of a timing regression.',
+    'Open the run for Job Summary, logs and artifacts.',
+  ].join('\n');
+  return {
+    text: escapeSlack(text + '\n' + url), mrkdwn: false, unfurl_links: false, unfurl_media: false,
+    blocks: [
+      { type: 'section', text: { type: 'plain_text', text, emoji: false } },
+      { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Open failed run', emoji: false }, url }] },
+    ],
+  };
+}
+
+function webhookURL(value) {
+  if (!value) throw new Error('Missing SLACK_PERFORMANCE_WEBHOOK_URL repository secret; Slack alert was not sent');
+  let url;
+  try { url = new URL(value); } catch { throw new Error('Invalid Slack webhook configuration'); }
+  if (url.protocol !== 'https:' || url.hostname !== 'hooks.slack.com' || url.port || url.username || url.password
+      || url.search || url.hash || !/^\/services\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(url.pathname)) {
+    throw new Error('Invalid Slack webhook configuration');
+  }
+  return url;
+}
+
+export async function notify(event, env, request = fetch) {
+  const run = failedRun(event, env.GITHUB_REPOSITORY);
+  if (!run) return 'No alert: run is not a watched performance failure.';
+  const webhook = webhookURL(env.SLACK_PERFORMANCE_WEBHOOK_URL);
+  let jobs;
+  // Job names are optional enrichment: a GitHub API outage must not suppress
+  // the failure alert. Never forward API response bodies or request errors.
+  if (env.GH_TOKEN) {
+    try {
+      const response = await request(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`, {
+        headers: { Authorization: `Bearer ${env.GH_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+        redirect: 'error', signal: AbortSignal.timeout(10000),
+      });
+      if (response.ok) {
+        const body = await response.json();
+        if (Array.isArray(body.jobs)) jobs = body.jobs;
+      }
+    } catch { /* Send the run link even if job enrichment fails. */ }
+  }
+  let response;
+  try {
+    response = await request(webhook, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload(run, env.GITHUB_REPOSITORY, jobs)),
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+    });
+    if (response.status === 200 && (await response.text()).trim() === 'ok') return 'Slack failure alert delivered.';
+  } catch { throw new Error('Slack delivery failed or timed out; no automatic retry (delivery may be uncertain)'); }
+  throw new Error(`Slack rejected the alert (HTTP ${response.status}); inspect webhook configuration`);
+}
+
+const summary = message => {
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Performance Slack alert\n\n${message}\n`);
+};
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+    const result = await notify(event, process.env);
+    summary(result);
+    console.log(result);
+  } catch (error) {
+    // Delivery errors are sanitized above; never print credential-bearing fetch errors.
+    const message = error instanceof SyntaxError ? 'Invalid workflow event JSON; no alert sent' : error.message;
+    summary(message);
+    console.error(message);
+    process.exitCode = 1;
+  }
+}

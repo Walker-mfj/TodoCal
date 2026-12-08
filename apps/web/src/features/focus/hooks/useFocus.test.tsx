@@ -44,7 +44,7 @@ async function mount(
       </QueryClientProvider>
     ),
   });
-  await waitFor(() => expect(view.result.current?.query.data).toBeDefined());
+  await waitFor(() => expect(view.result.current?.query.isFetched).toBe(true));
   return view.result;
 }
 
@@ -96,6 +96,58 @@ it("keeps a replay pending through the authoritative focus read and preserves it
   await waitFor(() => expect(view.current.active?.revision).toBe(2));
   expect(view.current.blocked).toBe(false);
   expect(sessionStore.getItem(storage)).toBeNull();
+});
+
+it("supersedes a cold Focus read started before a replay committed", async () => {
+  sessionStore.setItem(
+    storage,
+    JSON.stringify({
+      path: `/focus/${id}/pause`,
+      options: {
+        method: "POST",
+        body: { expectedRevision: 1 },
+        key: "installed-timer-retry-key",
+      },
+    }),
+  );
+  const commit = Promise.withResolvers<Response>();
+  const stale = Promise.withResolvers<Response>();
+  const fresh = Promise.withResolvers<Response>();
+  const read = vi
+    .fn()
+    .mockResolvedValueOnce(reply({}, 500))
+    .mockReturnValueOnce(stale.promise)
+    .mockReturnValueOnce(fresh.promise);
+  const write = vi.fn(() => commit.promise);
+  const view = await mount(async (_path, init) =>
+    init?.method === "POST" ? write() : read(init?.signal),
+  );
+  expect(view.current.query.isError).toBe(true);
+  let retry!: Promise<void>;
+  act(() => {
+    retry = view.current.retry();
+  });
+  await waitFor(() => expect(write).toHaveBeenCalledOnce());
+  act(() => {
+    void view.current.query.refetch();
+  });
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  await act(async () => {
+    commit.resolve(reply({}));
+  });
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+  expect(read.mock.calls[1][0].aborted).toBe(true);
+  await act(async () => {
+    stale.resolve(reply(idle));
+  });
+  expect(view.current.blocked).toBe(true);
+  expect(view.current.query.data).toBeUndefined();
+  await act(async () => {
+    fresh.resolve(reply(paused));
+    await retry;
+  });
+  await waitFor(() => expect(view.current.blocked).toBe(false));
+  expect(view.current.active).toMatchObject({ id, revision: 2 });
 });
 
 it.each([

@@ -140,6 +140,7 @@ test("an uncertain timer start retries the identical command without a second se
 }) => {
   await page.getByRole("button", { name: /^Focus timer/ }).click();
   const requests: { key: string | undefined; body: string | null }[] = [];
+  const failRetry = Promise.withResolvers<void>();
   await page.route("**/api/v1/focus", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     requests.push({
@@ -149,6 +150,12 @@ test("an uncertain timer start retries the identical command without a second se
     if (requests.length === 1) {
       await route.fetch();
       await route.abort("failed");
+    } else if (requests.length === 2) {
+      await failRetry.promise;
+      await route.fulfill({
+        status: 500,
+        json: { error: { message: "Timer retry failed" } },
+      });
     } else await route.continue();
   });
   await page
@@ -161,16 +168,26 @@ test("an uncertain timer start retries the identical command without a second se
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Reconnect", exact: true }).click();
+  const notice = page
+    .getByRole("alert")
+    .filter({ has: page.getByRole("button", { name: "Retry timer action" }) });
+  const retry = notice.getByRole("button", { name: "Retry timer action" });
+  const dismiss = notice.getByRole("button", { name: "Dismiss notification" });
+  await expect(retry).toBeEnabled();
+  await expect(dismiss).toHaveCount(0);
+  await retry.click();
+  await expect(retry).toBeDisabled();
+  try {
+    await expect(dismiss).toHaveCount(0);
+  } finally {
+    failRetry.resolve();
+  }
+  await expect(notice).toContainText("Timer retry failed");
+  await expect(retry).toBeEnabled();
+  await expect(dismiss).toHaveCount(0);
+  await retry.click();
+  await expect(notice).toHaveCount(0);
   await page.getByRole("button", { name: /^Focus timer/ }).click();
-  await expect(
-    page
-      .getByRole("dialog", { name: "Focus timer", exact: true })
-      .getByRole("button", { name: "Retry timer action" }),
-  ).toBeEnabled();
-  await page
-    .getByRole("dialog", { name: "Focus timer", exact: true })
-    .getByRole("button", { name: "Retry timer action" })
-    .click();
   await expect(
     page
       .getByRole("dialog", { name: "Focus timer", exact: true })
@@ -181,8 +198,8 @@ test("an uncertain timer start retries the identical command without a second se
       .getByRole("dialog", { name: "Focus timer", exact: true })
       .getByRole("button", { name: "Retry timer action" }),
   ).toBeHidden();
-  expect(requests).toHaveLength(2);
-  expect(requests[1]).toEqual(requests[0]);
+  expect(requests).toHaveLength(3);
+  expect(requests.slice(1)).toEqual([requests[0], requests[0]]);
   await page.getByRole("button", { name: "End session", exact: true }).click();
 });
 

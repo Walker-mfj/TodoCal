@@ -408,14 +408,17 @@ function AccountWorkspace() {
           onOpen={() => setShowFocus(true)}
         />
         {(focus.command.error ||
+          focus.command.conflict ||
           focus.command.uncertain ||
           focus.command.retrying) && (
           <ToastNotice
             tone={focus.command.error ? "error" : "warning"}
             duration={0}
+            dismissible={focus.command.record?.status === "rejected"}
             resetKey={focus.command.record?.command.key}
           >
-            {focus.command.error || "A timer action is unconfirmed."}{" "}
+            {focus.command.error ||
+              "Resolve the saved timer action to continue."}{" "}
             <TimerRecoveryActions focus={focus} />
           </ToastNotice>
         )}

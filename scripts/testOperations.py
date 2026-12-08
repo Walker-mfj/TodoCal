@@ -12,8 +12,11 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = 'focus-acceptance-' + uuid.uuid4().hex[:12]
+NETWORK_OWNER = NAME + '-network'
+IMAGE = 'postgres:18.3-alpine'
 api = None
 created = False
+network_created = False
 
 
 def run(*args, input=None):
@@ -41,13 +44,14 @@ def fingerprint(database='acceptance_test'):
 
 
 try:
-    with socket.socket() as sock:
-        sock.bind(('127.0.0.1', 0))
-        database_port = sock.getsockname()[1]
-    run('docker', 'run', '-d', '--name', NAME, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=acceptance_test', '-p', f'127.0.0.1:{database_port}:5432', 'postgres:18.3-alpine')
+    # Keep Docker's assigned port bound while the postgres container is stopped.
+    run('docker', 'run', '-d', '--name', NETWORK_OWNER, '-p', '127.0.0.1::5432', IMAGE, 'sleep', 'infinity')
+    network_created = True
+    run('docker', 'run', '-d', '--name', NAME, '--network', 'container:' + NETWORK_OWNER,
+        '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=acceptance_test', IMAGE)
     created = True
     wait_database()
-    port = run('docker', 'port', NAME, '5432/tcp').rsplit(':', 1)[1]
+    port = run('docker', 'port', NETWORK_OWNER, '5432/tcp').rsplit(':', 1)[1]
     migrations = ROOT / 'apps/api/internal/database/migrations'
     versions = sorted(migrations.glob('*.up.sql'))
     latest_version = int(versions[-1].name.split('_', 1)[0])
@@ -59,7 +63,9 @@ INSERT INTO users(id,email,password_hash) VALUES ('00000000-0000-0000-0000-00000
 INSERT INTO settings(user_id) SELECT id FROM users;
 INSERT INTO tasks(user_id,id,title,scheduled_date,created_at,updated_at) SELECT id,'00000000-0000-0000-0000-000000000002','Retained task','2026-10-19',now(),now() FROM users;
 INSERT INTO daily_snapshots SELECT id,'2026-10-19','UTC',1,0,now() FROM users;
-INSERT INTO daily_plan_entries SELECT user_id,'2026-10-19',id,to_jsonb(tasks) FROM tasks;
+INSERT INTO daily_plan_entries SELECT user_id,'2026-10-19',id,jsonb_build_object('task',jsonb_build_object(
+  'id',id,'title',title,'status',status,'revision',revision,'scheduledDate',scheduled_date),
+  'groupName',NULL,'groupColor',NULL) FROM tasks;
 INSERT INTO focus_sessions(user_id,id,task_id,task_title,kind,status,target_seconds,started_at,ended_at,accumulated_us,pomodoros) SELECT user_id,'00000000-0000-0000-0000-000000000003',id,title,'focus','completed',1500,now()-interval '25 minutes',now(),1500000000,1 FROM tasks;
 INSERT INTO focus_intervals SELECT user_id,id,1,started_at,ended_at FROM focus_sessions;""")
     before = fingerprint()
@@ -73,6 +79,9 @@ INSERT INTO focus_intervals SELECT user_id,id,1,started_at,ended_at FROM focus_s
     assert fingerprint() == before, 'Rollback changed pre-existing rows'
     subprocess.run([str(ROOT / '.local/focus-api'), '-migrate'], env=env, cwd=ROOT, check=True)
     subprocess.run([str(ROOT / '.local/focus-api'), '-migrate'], env=env, cwd=ROOT, check=True)
+    # The migration makes cleanup due immediately. Keep this fixture idle while
+    # comparing every persisted row across the outage and dump/restore.
+    sql("UPDATE notification_maintenance SET next_run_at=now()+interval '1 day' WHERE name='cleanup'")
     expected = fingerprint()
     print(f'PASS migration 5 -> {latest_version} -> 5 -> {latest_version} and repeated migration; fixture data preserved', flush=True)
     # The API chooses an unused loopback port; only this disposable DB is stopped.
@@ -116,3 +125,5 @@ finally:
         api.wait(timeout=15)
     if created:
         run('docker', 'rm', '-f', '-v', NAME)
+    if network_created:
+        run('docker', 'rm', '-f', '-v', NETWORK_OWNER)

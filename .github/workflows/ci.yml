@@ -54,7 +54,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
-      - run: make -C ../.. format-go-check check-go-architecture
+      - run: make -C ../.. format-go-check
       - name: Test Lightsail deployment tooling
         working-directory: deploy/lightsail
         run: |
@@ -138,6 +138,8 @@ jobs:
         with:
           working-directory: apps/api
           version: ${{ steps.lint-version.outputs.version }}
+      - name: Test Go layer import rules
+        run: python3 -B scripts/testGoArchitecture.py golangci-lint
 
   browser:
     name: Browser (${{ matrix.browser }})

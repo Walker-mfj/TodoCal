@@ -1,3 +1,52 @@
 version: "2"
 linters:
   default: standard
+  enable:
+    - depguard
+  settings:
+    depguard:
+      # Match each package and its children at a full path boundary.
+      rules:
+        controllers:
+          files: ['${config-path}/internal/controllers/*.go', '${config-path}/internal/controllers/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/repository$
+            - pkg: focuscalendar/internal/repository/
+            - pkg: focuscalendar/internal/workers$
+            - pkg: focuscalendar/internal/workers/
+        services:
+          files: ['${config-path}/internal/services/*.go', '${config-path}/internal/services/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/controllers$
+            - pkg: focuscalendar/internal/controllers/
+            - pkg: focuscalendar/internal/router$
+            - pkg: focuscalendar/internal/router/
+        repository:
+          files: ['${config-path}/internal/repository/*.go', '${config-path}/internal/repository/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/controllers$
+            - pkg: focuscalendar/internal/controllers/
+            - pkg: focuscalendar/internal/router$
+            - pkg: focuscalendar/internal/router/
+            - pkg: focuscalendar/internal/services$
+            - pkg: focuscalendar/internal/services/
+        models:
+          files: ['${config-path}/internal/models/*.go', '${config-path}/internal/models/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/controllers$
+            - pkg: focuscalendar/internal/controllers/
+            - pkg: focuscalendar/internal/router$
+            - pkg: focuscalendar/internal/router/
+            - pkg: focuscalendar/internal/services$
+            - pkg: focuscalendar/internal/services/
+            - pkg: focuscalendar/internal/repository$
+            - pkg: focuscalendar/internal/repository/
+            - pkg: focuscalendar/internal/database$
+            - pkg: focuscalendar/internal/database/
+        workers:
+          files: ['${config-path}/internal/workers/*.go', '${config-path}/internal/workers/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/controllers$
+            - pkg: focuscalendar/internal/controllers/
+            - pkg: focuscalendar/internal/router$
+            - pkg: focuscalendar/internal/router/

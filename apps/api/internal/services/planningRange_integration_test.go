@@ -196,33 +196,26 @@ func TestRangeReportsPreserveLegacySnapshotIDs(t *testing.T) {
 	}
 }
 
+// The legacy implementation remains in parity tests, not routine measurements.
 func BenchmarkDayReportRange(b *testing.B) {
 	for _, size := range []int{0, 150, 1000} {
 		b.Run(fmt.Sprintf("tasks_%d", size), func(b *testing.B) {
 			tx, user, now := rangeFixture(b, size)
 			for _, days := range []int{1, 7, 42, 93} {
-				for _, legacy := range []bool{true, false} {
-					b.Run(fmt.Sprintf("days_%d/legacy_%t", days, legacy), func(b *testing.B) {
-						dates := reportDates(days)
-						b.ReportAllocs()
-						b.ResetTimer()
-						for b.Loop() {
-							ctx := diagnostics.WithRequest(context.Background(), "")
-							stage, end := diagnostics.StartStage(ctx, diagnostics.CalendarLoadDays)
-							if legacy {
-								for _, date := range dates {
-									if _, err := legacyDayReport(stage, tx, user, "UTC", date, now); err != nil {
-										b.Fatal(err)
-									}
-								}
-							} else if _, err := LoadDayReports(stage, tx, user, "UTC", dates, now); err != nil {
-								b.Fatal(err)
-							}
-							end()
-							b.ReportMetric(float64(diagnostics.StageSummary(ctx)[string(diagnostics.CalendarLoadDays)].Queries), "queries/op")
+				b.Run(fmt.Sprintf("days_%d", days), func(b *testing.B) {
+					dates := reportDates(days)
+					b.ReportAllocs()
+					b.ResetTimer()
+					for b.Loop() {
+						ctx := diagnostics.WithRequest(context.Background(), "")
+						stage, end := diagnostics.StartStage(ctx, diagnostics.CalendarLoadDays)
+						if _, err := LoadDayReports(stage, tx, user, "UTC", dates, now); err != nil {
+							b.Fatal(err)
 						}
-					})
-				}
+						end()
+						b.ReportMetric(float64(diagnostics.StageSummary(ctx)[string(diagnostics.CalendarLoadDays)].Queries), "queries/op")
+					}
+				})
 			}
 		})
 	}

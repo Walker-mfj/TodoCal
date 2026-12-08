@@ -89,7 +89,7 @@ func TestRecurrenceBatchGuardMatchesScalar(t *testing.T) {
 		}
 		for i, slot := range examples {
 			var want bool
-			if err := repository.OccurrenceIsMaterialized(ctx, tx, user, sr.ID, slot.Original, slot.Date, explicit, slot.StartAt, "America/New_York", &want); err != nil {
+			if err := legacyOccurrenceIsMaterialized(ctx, tx, user, sr.ID, slot.Original, slot.Date, explicit, slot.StartAt, "America/New_York", &want); err != nil {
 				t.Fatal(err)
 			}
 			for j := i; j < len(actual); j += len(examples) {

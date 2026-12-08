@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Frozen pre-batching implementation for parity tests and paired benchmarks.
+// Frozen pre-batching implementation for behavioral parity tests; not routine benchmarks.
 func legacyDayReport(ctx context.Context, tx pgx.Tx, user, zone, date string, now time.Time) (Day, error) {
 	out := Day{Date: date, Timezone: zone, Entries: []Entry{}}
 	e := repository.ReadSnapshotSummary(ctx, tx, user, date, &out)

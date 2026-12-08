@@ -62,6 +62,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
       - name: Install pinned k6
         if: startsWith(inputs.experiment, 'k6-')
         run: bash tests/performance/install-k6.sh

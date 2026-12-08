@@ -8,12 +8,12 @@ ordinary PR/main CI; these scheduled measurements do not become merge gates.
 
 | Suite | Vietnam time (UTC+7) | UTC cron | Work |
 | --- | --- | --- | --- |
-| Nightly | Monday–Saturday, 03:17 | `17 20 * * 0-5` | Service/legacy and transaction benchmarks; k6 read then mixed |
+| Nightly | Monday–Saturday, 03:17 | `17 20 * * 0-5` | Report/Calendar and transaction benchmarks; k6 read then mixed |
 | Weekly | Sunday, 03:47 | `47 20 * * 6` | Controlled baseline/candidate comparison; k6 read then mixed |
 
 Schedules may be delayed by GitHub. The weekly suite replaces that night's
 ordinary benchmark run to avoid duplicating Calendar/transaction measurements;
-the frozen legacy report benchmark remains covered by the other six nights.
+the current report benchmark on the frozen fixture remains covered by the other six nights.
 There is no nightly synthetic traffic to the deployed application.
 
 ## Change detection and cost bounds
@@ -70,6 +70,8 @@ use timing evidence alongside the separate deterministic regression gates. No
 latency percentage threshold is introduced until variance is measured. Do not
 compare k6 runs with different dates/fixtures as if they were a controlled pair;
 HTTP uses wall-clock dates and settled fixtures, as documented in the load runbook.
+
+Routine benchmark validation requires 52 cases: 12 report, 16 Calendar and 24 transactional cases. Scalar implementations are retained only for behavioral parity tests. Controlled comparisons retain their 40-case matrix and compare Git revisions.
 
 ## Controlled baseline
 
@@ -146,6 +148,17 @@ webhook secret. It continues to send the run link if job-name lookup fails.
 4. On the next eligible failure, check the notification workflow's Summary for
    `Slack failure alert delivered.` and verify the message reaches the intended
    channel. Unit tests use mocked HTTP and do not prove live Slack delivery.
+
+### Verify delivery without running a load test
+
+After the listener changes are on `main`, dispatch **Manual performance experiments**
+from `main`, selecting `controlled`. Use `0000000000000000000000000000000000000000`
+as baseline and a real full commit SHA as candidate. The nonexistent baseline
+fails **Validate bounded inputs** before setup or measurement. The disposable
+runner still attempts cleanup; this does not target production. Expect the source
+run to fail and **Performance failure Slack alert** to succeed with
+`Slack failure alert delivered.`. Confirm the message in the configured channel.
+Successful or cancelled source runs intentionally skip the notification job.
 
 A missing secret, timeout or Slack rejection fails the notification job visibly;
 it never changes the original performance result or claims delivery succeeded.

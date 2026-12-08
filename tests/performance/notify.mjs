@@ -4,9 +4,11 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const workflows = new Map([
-  ['Scheduled performance measurements', '.github/workflows/performance-scheduled.yml'],
-  ['Manual performance experiments', '.github/workflows/performance.yml'],
+// Run names can be dynamic (for example "Performance scheduled nightly").
+// Identify watched workflows by their stable repository path instead.
+const workflows = new Set([
+  '.github/workflows/performance-scheduled.yml',
+  '.github/workflows/performance.yml',
 ]);
 const failures = new Set(['failure', 'timed_out']);
 const bounded = (text, limit) => String(text ?? 'unknown').replace(/[\r\n\t]/g, ' ').slice(0, limit);
@@ -17,7 +19,7 @@ export function failedRun(event, repository) {
   const run = event.workflow_run;
   if (event.action !== 'completed' || run?.status !== 'completed' || !failures.has(run?.conclusion)
       || run?.head_repository?.full_name !== repository || !['schedule', 'workflow_dispatch'].includes(run?.event)
-      || !workflows.has(run?.name) || workflows.get(run?.name) !== run?.path) return null;
+      || !workflows.has(run?.path)) return null;
   if (!Number.isSafeInteger(run.id) || run.id <= 0 || !Number.isSafeInteger(run.run_attempt) || run.run_attempt <= 0
       || typeof run.head_sha !== 'string' || run.head_sha.length !== 40 || !/^[0-9a-f]{40}$/.test(run.head_sha)) throw new Error('Invalid failed-run metadata');
   return run;
@@ -26,25 +28,29 @@ export function failedRun(event, repository) {
 export function payload(run, repository, jobs) {
   const url = `https://github.com/${repository}/actions/runs/${run.id}/attempts/${run.run_attempt}`;
   const failed = jobs?.filter(job => failures.has(job?.conclusion));
-  let detail = 'Failed jobs: unavailable; inspect the run for details.';
-  if (failed?.length) detail = 'Failed jobs: ' + failed.slice(0, 10).map(job => bounded(job.name, 100)).join(', ');
-  else if (jobs) detail = 'Failed jobs: no failure details returned; inspect the run.';
-  const text = [
-    'TodoCal performance workflow failed',
-    `${run.name} — ${run.conclusion}`,
-    `Repository: ${repository}`,
-    `Branch: ${bounded(run.head_branch, 120)}`,
-    `Workflow revision: ${run.head_sha.slice(0, 12)}`,
-    `Trigger: ${run.event} · attempt ${run.run_attempt}`,
-    detail,
-    'This may be a test, compatibility, infrastructure or cleanup failure; it is not proof of a timing regression.',
-    'Open the run for Job Summary, logs and artifacts.',
-  ].join('\n');
+  let detail = 'Job details unavailable; open the run for logs.';
+  if (failed?.length) detail = failed.slice(0, 8).map(job => {
+    const steps = job.steps?.filter(step => failures.has(step?.conclusion)).slice(0, 3);
+    return bounded(job.name, 100) + (steps?.length ? ': ' + steps.map(step => bounded(step.name, 100)).join(', ') : '');
+  }).join('\n');
+  else if (jobs) detail = 'No failed job details returned; inspect the run.';
+  const plain = text => ({ type: 'plain_text', text, emoji: false });
+  const identity = `Run ${run.id} · attempt ${run.run_attempt}`;
+  const fields = [
+    `Workflow: ${bounded(run.name, 160)}`, `Status: ${run.conclusion}`,
+    `Repository: ${repository}`, `Branch: ${bounded(run.head_branch, 120)}`,
+    `Revision: ${run.head_sha.slice(0, 12)}`, `Trigger: ${run.event}`,
+  ];
   return {
-    text: escapeSlack(text + '\n' + url), mrkdwn: false, unfurl_links: false, unfurl_media: false,
+    text: escapeSlack(`TodoCal performance failed — ${identity}\n${fields.join('\n')}\nFailed jobs: ${detail}\n${url}`),
+    mrkdwn: false, unfurl_links: false, unfurl_media: false,
     blocks: [
-      { type: 'section', text: { type: 'plain_text', text, emoji: false } },
-      { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: 'Open failed run', emoji: false }, url }] },
+      { type: 'header', text: plain('🔴 TodoCal performance failed') },
+      { type: 'context', elements: [plain(identity)] },
+      { type: 'section', fields: fields.map(plain) },
+      { type: 'section', text: plain('Failed jobs / steps\n' + detail.slice(0, 2700)) },
+      { type: 'context', elements: [plain('A workflow failure does not necessarily mean a performance regression.')] },
+      { type: 'actions', elements: [{ type: 'button', text: plain('Open failed run'), url }] },
     ],
   };
 }

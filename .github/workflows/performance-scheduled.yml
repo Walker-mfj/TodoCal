@@ -83,6 +83,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
       - name: Prepare artifact directory
         run: mkdir -p .local/performance
       - name: Install pinned k6

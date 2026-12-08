@@ -133,7 +133,7 @@ test('controlled report requires comparison evidence', t => {
   assert.throws(() => report('controlled', 'success', temporary(t), 'a'.repeat(40), 'b'.repeat(40)), /ENOENT/);
 });
 test('known benchmark matrices cover all families', () => {
-  assert.equal(expectedCases('legacy').size, 24);
+  assert.equal(expectedCases('report').size, 12);
   assert.equal(expectedCases('calendar').size, 16);
   assert.equal(expectedCases('transaction').size, 24);
 });
@@ -154,4 +154,17 @@ test('CLI writes Actions outputs and fails visibly for missing report evidence',
   assert.equal(run(['report', '--experiment', 'k6', '--status', 'success', '--candidate', f.start]).status, 1);
   assert.match(readFileSync(summary, 'utf8'), /No valid comparison published/);
   assert.equal(run(['report', '--unknown', 'value']).status, 1);
+});
+
+// Reject stale legacy artifacts instead of silently summarizing a mixed matrix.
+test('current report matrix rejects old legacy rows', t => {
+  const path = join(temporary(t), 'reports.txt');
+  const expected = expectedCases('report');
+  const samples = [...expected].map(name => `${name}-2 3 10 ns/op 20 B/op 2 allocs/op\n`.repeat(6)).join('');
+  writeFileSync(path, samples);
+  assert.equal(Object.keys(benchmarkRows(path, expected)).length, 12);
+  writeFileSync(path, samples.replaceAll('/days_1-2', '/days_1/legacy_false-2'));
+  assert.throws(() => benchmarkRows(path, expected), /matrix/);
+  writeFileSync(path, samples + 'BenchmarkDayReportRange/tasks_0/days_1/legacy_true-2 3 10 ns/op 20 B/op 2 allocs/op\n'.repeat(6));
+  assert.throws(() => benchmarkRows(path, expected), /matrix/);
 });

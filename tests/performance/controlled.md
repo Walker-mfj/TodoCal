@@ -115,3 +115,9 @@ normalized business outputs and post-operation persisted-state fingerprints/coun
 Regression tests reject missing/incomplete/different evidence before benchmarks,
 including when `rg` is unavailable. This check complements the original 480-sample
 sampling validation above; it does not rerun or replace those timing samples.
+
+The [scheduled workflow](automation.md) runs this protocol weekly after relevant
+changes, using the reviewed `controlled-baseline.json` revision and the triggering
+main SHA. It also runs benchstat and retains advisory results in Job Summary and
+artifacts. Incompatible schema/harness or semantics still fail preflight; no
+baseline is automatically advanced. Manual comparisons remain available.

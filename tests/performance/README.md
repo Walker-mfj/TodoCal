@@ -1,6 +1,6 @@
 # Local performance measurements
 
-The initial performance testing implementation is complete: isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements, representative SQL plans, controlled comparisons and isolated HTTP/k6 workloads. [Deterministic regression gates](regression.md) protect all 24 transaction scenarios in ordinary CI; timing and load experiments remain manual. This directory is the maintained reference, replacing the retired performance testing proposal.
+The initial performance testing implementation is complete: isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements, representative SQL plans, controlled comparisons and isolated HTTP/k6 workloads. [Deterministic regression gates](regression.md) protect all 24 transaction scenarios in ordinary CI; timing and load experiments have [conditional nightly/weekly schedules](automation.md) and manual entrypoints. This directory is the maintained reference, replacing the retired performance testing proposal.
 
 The harness itself does not change production behavior. [Stage D/E read batching](stageDE.md) and per-day [settlement entry writes](settlementBatches.md) use it for parity and before/after verification. Completing this infrastructure does not establish production rollout acceptance or capacity. Deferred work is listed below; it is not a prerequisite for using the delivered tests.
 
@@ -65,7 +65,7 @@ Metadata now identifies each family separately: the frozen #63 legacy/current re
 
 ## CI correctness checks
 
-The `Performance infrastructure correctness (Postgres)` CI job runs the shell runner regressions, starts the dedicated Compose database, runs `run.sh test` sequentially, and calls `run.sh down` with `if: always()` even when startup or tests fail. It has a ten-minute timeout and runs no benchmarks. This checks the deterministic generator/fingerprint, cleanup, cold restoration, populated analytics and operation accounting as well as the real Compose lifecycle. It also runs all 24 transactional [SQL/transaction regression gates](regression.md), with strict metric coverage and input/output fingerprints; `run.sh regression-record` is an explicit local reporting mode and is forbidden in CI. Timing thresholds and heavier load tests remain opt-in. Local execution without Docker does not establish Compose validation; check this job's result on the exact PR commit.
+The `Performance infrastructure correctness (Postgres)` CI job runs the shell runner regressions, starts the dedicated Compose database, runs `run.sh test` sequentially, and calls `run.sh down` with `if: always()` even when startup or tests fail. It has a ten-minute timeout and runs no benchmarks. This checks the deterministic generator/fingerprint, cleanup, cold restoration, populated analytics and operation accounting as well as the real Compose lifecycle. It also runs all 24 transactional [SQL/transaction regression gates](regression.md), with strict metric coverage and input/output fingerprints; `run.sh regression-record` is an explicit local reporting mode and is forbidden in CI. Timing thresholds are not PR gates; separate [scheduled suites](automation.md) collect advisory timings and bounded load results. Local execution without Docker does not establish Compose validation; check this job's result on the exact PR commit.
 
 ## Persistent fixture and EXPLAIN path
 
@@ -98,7 +98,7 @@ Archive manifest, raw benchmark samples, environment text, EXPLAIN JSON and a sh
 
 ## Controlled comparisons and HTTP load
 
-Use [`controlled.md`](controlled.md) for paired, alternating baseline/candidate Go benchmarks with a shared harness. Use [`load.md`](load.md) for Phase 2 k6 smoke/read/mixed profiles, authentication, guardrails, artifacts and measurement limits. Both commands share the existing cross-worktree database lock. Heavy experiments are available through the manual **Manual performance experiments** workflow; ordinary CI checks infrastructure correctness and deterministic SQL/transaction budgets with semantic equivalence, without timing thresholds.
+Use [`controlled.md`](controlled.md) for paired, alternating baseline/candidate Go benchmarks with a shared harness. Use [`load.md`](load.md) for Phase 2 k6 smoke/read/mixed profiles, authentication, guardrails, artifacts and measurement limits. Both commands share the existing cross-worktree database lock. Experiments are available through **Manual performance experiments** and the [conditional nightly/weekly workflow](automation.md); ordinary PR CI checks infrastructure correctness and deterministic SQL/transaction budgets with semantic equivalence, without timing thresholds.
 
 ## Performance review guidelines
 
@@ -118,7 +118,7 @@ The proposal is retired with the following work explicitly deferred, not marked 
 - Richer reusable and transaction fixtures for reopened history, recurrence exceptions, timezone switches, DST folds/gaps and additional focus cases. Existing #63 report parity fixtures remain in use; the new fixtures do not replace their correctness coverage.
 - Controlled historical pre-C/post-C acceptance comparisons. The current runner and baselines do not retrospectively validate the original optimization; larger generator profiles remain unvalidated until measured.
 - Stress, spike, soak, open-arrival and separate-host capacity experiments. Bounded local k6 profiles do not establish production capacity.
-- Scheduled experiments and timing thresholds, after runner variance and an appropriate controlled environment have been established.
+- Mandatory timing regression thresholds, after runner variance and an appropriate controlled environment have been established. Scheduled experiments now collect advisory evidence.
 - Cross-day snapshot/event write batching, only after new measurements and ordering/idempotency proof.
 - Release-specific production validation of cancellation/failures, latency, query counts, pool/lock pressure and scheduler behavior. Follow the [monitoring runbook](../../deploy/monitoring.md); repository tests do not establish live acceptance, and synthetic production load is out of scope.
 

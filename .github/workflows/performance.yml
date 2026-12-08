@@ -6,14 +6,23 @@ on:
       experiment:
         description: Bounded experiment (timings on shared CI are advisory)
         type: choice
-        options: [k6-smoke, k6-read, k6-mixed, controlled]
+        options: [benchmark, k6-smoke, k6-read, k6-mixed, controlled]
         default: k6-smoke
+      latency_mode:
+        description: k6 latency policy (correctness always enforced)
+        type: choice
+        options: [advisory, enforce]
+        default: advisory
       baseline:
         description: Full baseline commit SHA (controlled only)
         type: string
       candidate:
         description: Full candidate commit SHA (controlled only)
         type: string
+
+defaults:
+  run:
+    shell: bash
 
 permissions:
   contents: read
@@ -30,6 +39,7 @@ jobs:
       EXPERIMENT: ${{ inputs.experiment }}
       BASELINE: ${{ inputs.baseline }}
       CANDIDATE: ${{ inputs.candidate }}
+      PERF_LATENCY_MODE: ${{ inputs.latency_mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,29 +53,40 @@ jobs:
               git cat-file -e "$BASELINE^{commit}"
               git cat-file -e "$CANDIDATE^{commit}"
               ;;
-            k6-smoke|k6-read|k6-mixed) ;;
+            benchmark|k6-smoke|k6-read|k6-mixed) echo "CANDIDATE=$GITHUB_SHA" >> "$GITHUB_ENV" ;;
             *) exit 2 ;;
           esac
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
       - name: Install pinned k6
-        if: inputs.experiment != 'controlled'
+        if: startsWith(inputs.experiment, 'k6-')
         run: bash tests/performance/install-k6.sh
+      - name: Prepare artifacts
+        run: mkdir -p .local/performance
       - name: Start isolated database
-        run: tests/performance/run.sh up
+        run: tests/performance/run.sh up 2>&1 | tee .local/performance/database-up.txt
       - name: Run experiment
         shell: bash
         run: |
           if [[ "$EXPERIMENT" == controlled ]]; then
-            tests/performance/run.sh controlled "$BASELINE" "$CANDIDATE" ci-controlled
+            tests/performance/run.sh controlled "$BASELINE" "$CANDIDATE" ci-controlled 2>&1 | tee .local/performance/controlled-run.txt
+            tests/performance/run.sh compare .local/performance/ci-controlled/baseline.txt .local/performance/ci-controlled/candidate.txt 2>&1 | tee .local/performance/comparison.txt
+          elif [[ "$EXPERIMENT" == benchmark ]]; then
+            tests/performance/run.sh bench ci-benchmark 2>&1 | tee .local/performance/benchmark-run.txt
+            tests/performance/run.sh bench-transaction ci-transaction 2>&1 | tee .local/performance/transaction-run.txt
           else
             export PATH="$PWD/.local/tools/k6:$PATH"
-            tests/performance/run.sh load "${EXPERIMENT#k6-}" ci-load
+            tests/performance/run.sh load "${EXPERIMENT#k6-}" "ci-${EXPERIMENT#k6-}" 2>&1 | tee .local/performance/load-run.txt
           fi
       - name: Stop isolated database
         if: always()
         run: tests/performance/run.sh down
+      - name: Publish job summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: python3 tests/performance/ci.py report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "${CANDIDATE:-$GITHUB_SHA}" --baseline "$BASELINE"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

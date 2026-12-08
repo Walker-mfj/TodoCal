@@ -100,6 +100,8 @@ jobs:
           bash tests/performance/run_test.sh
           bash tests/performance/controlled_test.sh
           bash tests/performance/load_test.sh
+          python3 -m unittest discover -s tests/performance -p 'test_ci.py' -v
+          node --test tests/performance/k6/thresholds.test.mjs
       - name: Start isolated performance database
         run: tests/performance/run.sh up
       - name: Verify fixtures and deterministic performance budgets

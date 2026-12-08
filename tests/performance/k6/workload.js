@@ -2,6 +2,7 @@
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
 import { Rate, Counter } from 'k6/metrics';
+import { thresholds } from './thresholds.mjs';
 const ORIGIN = 'http://127.0.0.1:55440';
 const fixture = JSON.parse(open(__ENV.PERF_MANIFEST));
 const scenario = __ENV.PERF_SCENARIO || 'smoke';
@@ -16,16 +17,7 @@ export const options = {
   noCookiesReset: true,
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   setupTimeout: '30s', teardownTimeout: '30s',
-  thresholds: {
-    http_req_failed: [{ threshold: 'rate<0.01', abortOnFail: true, delayAbortEval: '3s' }],
-    'http_req_duration{phase:workload}': [{ threshold: 'p(95)<3000', abortOnFail: true, delayAbortEval: '5s' }],
-    business_failures: [{ threshold: 'rate==0', abortOnFail: true }],
-    checks: ['rate==1'],
-    iterations: ['count>0'],
-    ...Object.fromEntries(['login', 'me', 'tasks', 'calendar', 'weekly_report', 'monthly_report', 'foreign_task_denied', 'create_task', 'replay_create', 'complete_task', 'replay_completion', 'stale_revision_denied', 'verify_task', 'teardown_identity', 'teardown_logout'].map(name => [`http_req_duration{name:${name}}`, []])),
-    ...Object.fromEntries(['tasks', 'calendar', 'weekly_report', 'monthly_report', ...(scenario === 'read' ? [] : ['create_task', 'complete_task'])].map(name => [`http_req_duration{name:${name}}`, ['p(95)<3000']])),
-    ...Object.fromEntries(fixture.accounts.map(account => [`successful_mutations{account:${account.id}}`, ['count>=0']])),
-  },
+  thresholds: thresholds(scenario, fixture.accounts, __ENV.PERF_LATENCY_MODE || 'enforce'),
   systemTags: ['status', 'method', 'name', 'scenario', 'expected_response'],
 };
 export function setup() {

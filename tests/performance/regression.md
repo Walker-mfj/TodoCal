@@ -78,7 +78,9 @@ actual measured cases skip only when the dedicated test DSN is absent.
 
 There are no wall-clock, allocation, RAM, disk, acquisition-time or lock-time
 thresholds on shared CI runners. These remain controlled measurement/reporting
-concerns, separate from deterministic SQL and transaction gates.
+concerns, separate from deterministic SQL and transaction gates. The separate
+[scheduled suites](automation.md) collect advisory timing/load evidence; they do
+not automatically update this baseline or impose PR timing gates.
 
 ## Reviewing an intentional change
 

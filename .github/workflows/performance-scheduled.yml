@@ -1,0 +1,120 @@
+name: Scheduled performance measurements
+run-name: Performance scheduled ${{ inputs.suite || (github.event.schedule == '47 20 * * 6' && 'weekly' || 'nightly') }}
+
+on:
+  schedule:
+    # UTC; Mon-Sat 03:17 and Sun 03:47 in Vietnam (UTC+7).
+    - cron: '17 20 * * 0-5'
+    - cron: '47 20 * * 6'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Force a bounded suite (bypass change detection)
+        type: choice
+        options: [nightly, weekly]
+        default: nightly
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: performance-scheduled-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      candidate: ${{ steps.plan.outputs.candidate }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - name: Read recent suite history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .local/performance
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/performance-scheduled.yml/runs?event=schedule&status=success&per_page=100" > .local/performance/history.json
+      - name: Select changed workloads and immutable revisions
+        id: plan
+        run: python3 tests/performance/ci.py plan --history .local/performance/history.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/performance/schedule-plan.json
+          include-hidden-files: true
+          retention-days: 30
+
+  measure:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CANDIDATE: ${{ needs.plan.outputs.candidate }}
+      BASELINE: ${{ needs.plan.outputs.baseline }}
+      PERF_LATENCY_MODE: advisory
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.candidate }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+      - name: Prepare artifact directory
+        run: mkdir -p .local/performance
+      - name: Install pinned k6
+        if: matrix.experiment == 'k6'
+        run: |
+          bash tests/performance/install-k6.sh
+          echo "$PWD/.local/tools/k6" >> "$GITHUB_PATH"
+      - name: Start isolated database
+        run: tests/performance/run.sh up 2>&1 | tee .local/performance/database-up.txt
+      - name: Run service and transaction benchmarks
+        if: matrix.experiment == 'benchmark'
+        run: |
+          tests/performance/run.sh bench ci-benchmark 2>&1 | tee .local/performance/benchmark-run.txt
+          tests/performance/run.sh bench-transaction ci-transaction 2>&1 | tee .local/performance/transaction-run.txt
+      - name: Run k6 read and mixed with separate fixtures
+        if: matrix.experiment == 'k6'
+        run: |
+          tests/performance/run.sh load read ci-read 2>&1 | tee .local/performance/read-run.txt
+          tests/performance/run.sh load mixed ci-mixed 2>&1 | tee .local/performance/mixed-run.txt
+      - name: Compare reviewed baseline and candidate
+        if: matrix.experiment == 'controlled'
+        run: |
+          tests/performance/run.sh controlled "$BASELINE" "$CANDIDATE" ci-controlled 2>&1 | tee .local/performance/controlled-run.txt
+          tests/performance/run.sh compare .local/performance/ci-controlled/baseline.txt .local/performance/ci-controlled/candidate.txt 2>&1 | tee .local/performance/comparison.txt
+      - name: Stop isolated database
+        if: always()
+        run: tests/performance/run.sh down
+      - name: Publish job summary
+        if: always()
+        env:
+          EXPERIMENT: ${{ matrix.experiment }}
+          JOB_STATUS: ${{ job.status }}
+        run: python3 tests/performance/ci.py report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "$CANDIDATE" --baseline "$BASELINE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-${{ matrix.experiment }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/performance/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: error

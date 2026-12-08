@@ -82,6 +82,7 @@ export function TaskEditor({
   const {
     save,
     pending,
+    unreadable,
     busy,
     retrying,
     error,
@@ -103,7 +104,8 @@ export function TaskEditor({
     onSaved,
     setScopePrompt,
   });
-  const dirty = edited || pending;
+  const locked = busy || pending || unreadable;
+  const dirty = edited || pending || unreadable;
   useEffect(() => {
     if (ready && seriesRule) {
       // A restored or edited draft keeps the revision against which it was made.
@@ -117,13 +119,13 @@ export function TaskEditor({
   }, [draft, task?.id, ready, onDraftChange]);
 
   useEffect(() => {
-    onStateChange?.({ dirty, blocked: busy || !!pending });
-  }, [dirty, busy, pending, onStateChange]);
+    onStateChange?.({ dirty, blocked: locked });
+  }, [dirty, locked, onStateChange]);
 
   useEffect(() => {
     if (seed === lastSeed.current) return;
     lastSeed.current = seed;
-    if (!ready || !seed || busy || pending) return;
+    if (!ready || !seed || locked) return;
     const schedule = {
       scheduledDate: seed.scheduledDate || "",
       scheduledEndDate: seed.scheduledEndDate || "",
@@ -139,8 +141,7 @@ export function TaskEditor({
     seed,
     ready,
     task,
-    busy,
-    pending,
+    locked,
     setDraft,
     setBaseline,
     setError,
@@ -217,7 +218,7 @@ export function TaskEditor({
           }
         }}
       >
-        <Fieldset disabled={busy || !!pending || disabled || !ready}>
+        <Fieldset disabled={locked || disabled || !ready}>
           <TaskContentFields draft={draft} change={change} groups={groups} />
           <TaskScheduleFields draft={draft} change={change} zone={zone} />
           <TaskRecurrenceFields
@@ -260,12 +261,14 @@ export function TaskEditor({
           <Button
             type="button"
             onClick={async () => {
+              const stored = sessionStore.getItem(storageKey);
               if (
-                await confirm("Replace this draft with the latest task?", {
+                (await confirm("Replace this draft with the latest task?", {
                   title: "Discard local changes?",
                   confirmLabel: "Discard and reload",
                   destructive: true,
-                })
+                })) &&
+                sessionStore.getItem(storageKey) === stored
               ) {
                 sessionStore.removeItem(storageKey);
                 onSaved();

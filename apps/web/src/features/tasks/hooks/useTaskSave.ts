@@ -279,6 +279,7 @@ export function useTaskSave({
     save,
     busy: command.busy,
     pending,
+    unreadable: command.blocked,
     retrying: command.retrying || command.uncertain,
     error: localError || (fieldError ? "" : command.error),
     setError,

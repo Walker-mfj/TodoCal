@@ -748,14 +748,23 @@ it("closes the recovered editor when its already in-flight create succeeds", asy
 
 it("keeps an unreadable saved draft until the user confirms discarding it", async () => {
   const key = "focus:draft:user-one:new";
-  sessionStorage.setItem(key,"not JSON");
-  const save = vi.fn(), saved = vi.fn();
-  render(<AppDialogProvider><TaskEditor {...base} execute={save} onSaved={saved}/></AppDialogProvider>);
+  sessionStorage.setItem(key, "not JSON");
+  const save = vi.fn(),
+    saved = vi.fn();
+  render(
+    <AppDialogProvider>
+      <TaskEditor {...base} execute={save} onSaved={saved} />
+    </AppDialogProvider>,
+  );
   expect(screen.getByLabelText("Task title")).toBeDisabled();
-  expect(screen.getByRole("button",{name:"Create task"})).toBeDisabled();
-  fireEvent.click(screen.getByRole("button",{name:"Discard draft and reload"}));
+  expect(screen.getByRole("button", { name: "Create task" })).toBeDisabled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Discard draft and reload" }),
+  );
   expect(sessionStorage.getItem(key)).toBe("not JSON");
-  fireEvent.click(await screen.findByRole("button",{name:"Discard and reload"}));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Discard and reload" }),
+  );
   await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull());
   expect(saved).toHaveBeenCalledOnce();
   expect(save).not.toHaveBeenCalled();

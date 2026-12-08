@@ -39,8 +39,8 @@ function request(method, path, body, name, status = 200, key) {
   assert(response.status === status, name + ': expected status');
   return response;
 }
-function login(account) {
-  const result = request('POST', '/api/v1/auth/login', { email: account.email, password: 'TodoCal-local-perf-only-2026' }, 'login').json();
+function login(account, name = 'login') {
+  const result = request('POST', '/api/v1/auth/login', { email: account.email, password: 'TodoCal-local-perf-only-2026' }, name).json();
   assert(result.user.id === account.id && typeof result.csrfToken === 'string', 'real login identity');
   csrf = result.csrfToken;
 }
@@ -95,7 +95,7 @@ export function teardown() {
   }
 }
 function finish() {
-  login(fixture.accounts[0]);
+  login(fixture.accounts[0], 'teardown_login');
   const me = request('GET', '/api/v1/auth/me', undefined, 'teardown_identity').json();
   assert(me.user.id === fixture.accounts[0].id, 'teardown authentication');
   request('POST', '/api/v1/auth/logout', {}, 'teardown_logout');

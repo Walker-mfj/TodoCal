@@ -8,7 +8,7 @@ export function thresholds(scenario, accounts, latencyMode = 'enforce') {
     business_failures: [{ threshold: 'rate==0', abortOnFail: true }],
     checks: ['rate==1'],
     iterations: ['count>0'],
-    ...Object.fromEntries(['login', 'me', 'tasks', 'calendar', 'weekly_report', 'monthly_report', 'foreign_task_denied', 'create_task', 'replay_create', 'complete_task', 'replay_completion', 'stale_revision_denied', 'verify_task', 'teardown_identity', 'teardown_logout'].map(name => [`http_req_duration{name:${name}}`, []])),
+    ...Object.fromEntries(['login', 'me', 'tasks', 'calendar', 'weekly_report', 'monthly_report', 'foreign_task_denied', 'create_task', 'replay_create', 'complete_task', 'replay_completion', 'stale_revision_denied', 'verify_task', 'teardown_login', 'teardown_identity', 'teardown_logout'].map(name => [`http_req_duration{name:${name}}`, []])),
     ...Object.fromEntries(['tasks', 'calendar', 'weekly_report', 'monthly_report', ...(scenario === 'read' ? [] : ['create_task', 'complete_task'])].map(name => [`http_req_duration{name:${name}}`, latency ? ['p(95)<3000'] : []])),
     ...Object.fromEntries(accounts.map(account => [`successful_mutations{account:${account.id}}`, ['count>=0']])),
   };

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Setup/ANALYZE/cleanup are outside timing and allocation accounting. Each
+// Setup/VACUUM ANALYZE/cleanup are outside timing and allocation accounting. Each
 // operation gets the same committed logical state, even during B.Loop scaling.
 // The measured call includes connection acquisition, account locking, all
 // settlement batches and commits; authentication/HTTP and contention are absent.

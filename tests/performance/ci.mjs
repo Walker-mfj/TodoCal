@@ -166,6 +166,7 @@ export function report(experiment, status, root, candidate, baseline) {
       }
       lines.push('', warnings.length ? '**Latency advisory: p95 ≥ 3 seconds for ' + warnings.map(n => `\`${n}\``).join(', ') + '.**'
         : 'No observed p95 reached the advisory 3-second reference.',
+      'Login measures the small VU startup burst; teardown_login is separate. Neither is a sustained authentication capacity test.',
       'Unobserved/zero-only endpoint submetrics are omitted. Raw summary retains throughput, errors and all checks.');
     }
   } else if (experiment === 'controlled') {

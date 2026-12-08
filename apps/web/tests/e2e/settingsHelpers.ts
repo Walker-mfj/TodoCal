@@ -6,6 +6,9 @@ export async function saveWorkspaceSettings(
 ) {
   const save = page.getByRole("button", { name: "Save changes", exact: true });
   await expect(save).toBeEnabled();
+  // Consecutive saves can finish within the previous toast's lifetime.
+  const confirmation = page.getByText("Changes saved.", { exact: true });
+  await expect(confirmation).toHaveCount(0);
   await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -15,7 +18,7 @@ export async function saveWorkspaceSettings(
     ),
     activate(save),
   ]);
-  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+  await expect(confirmation).toBeVisible();
   await expect(save).toHaveAttribute("aria-busy", "false");
   await expect(save).toBeDisabled();
 }

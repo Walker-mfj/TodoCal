@@ -121,3 +121,49 @@ test("settings reset when leaving the page and save only changed values", async 
   await expect(appearance).toHaveValue(changed);
   await expect(save).toBeDisabled();
 });
+
+test("returning to Settings observes the original save until its response updates the theme", async ({
+  page,
+}) => {
+  await register(page);
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let writes = 0;
+  await page.route("**/api/v1/settings/workspace", async (route) => {
+    writes++;
+    await hold;
+    await route.continue();
+  });
+  const appearance = page.getByLabel("Appearance");
+  const theme = (await appearance.inputValue()) === "light" ? "dark" : "light";
+  const save = page.getByRole("button", { name: "Save changes", exact: true });
+  try {
+    await appearance.selectOption(theme);
+    await save.click();
+    await expect.poll(() => writes).toBe(1);
+    await page.getByRole("button", { name: "Calendar", exact: true }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(save).toHaveAttribute("aria-busy", "true");
+    await expect(appearance).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Retry save" })).toHaveCount(
+      0,
+    );
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/settings/workspace") &&
+        r.request().method() === "PATCH",
+    );
+    release();
+    expect((await response).ok()).toBe(true);
+    await expect(page.locator("html")).toHaveAttribute("data-mode", theme);
+    await expect(appearance).toBeEnabled();
+    await expect(appearance).toHaveValue(theme);
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAttribute("aria-busy", "false");
+    expect(writes).toBe(1);
+  } finally {
+    release();
+  }
+});

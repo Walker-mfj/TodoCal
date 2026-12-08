@@ -3,3 +3,8 @@ export type {
   NotificationState,
   NotificationPreferences,
 } from "./components/NotificationSettings";
+export {
+  publishPreferences,
+  useNotificationQuery,
+  notificationQueryKey,
+} from "./hooks/useNotificationQuery";

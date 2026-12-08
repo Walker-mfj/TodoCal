@@ -18,8 +18,8 @@ import {
   SkeletonStack,
 } from "../../../../shared/components/Skeleton";
 import {
-  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -31,6 +31,9 @@ import styles from "./index.module.css";
 import { TimezonePicker } from "./timezonePicker";
 import {
   NotificationSettings,
+  notificationQueryKey,
+  publishPreferences,
+  useNotificationQuery,
   type NotificationState,
   type NotificationPreferences,
 } from "../../../notifications";
@@ -38,10 +41,18 @@ import { errorMessage } from "../../../../shared/api/apiClient";
 const cx = bindStyles(styles);
 
 import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
-import { useAccountDraft } from "../../../../shared/hooks/useAccountDraft";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Settings } from "../../../../shared/api/domainTypes";
 import type { Execute } from "../../../../shared/api/apiClient";
-import { useCommand } from "../../../../shared/hooks/useCommand";
+import { useDurableMutation } from "../../../../shared/hooks/useDurableMutation";
+import { sessionStore } from "../../../../shared/utils/sessionStorage";
+import {
+  submittedDraft,
+  validWorkspaceBody,
+  workspaceBody,
+  type WorkspaceBody,
+  type WorkspaceDraft,
+} from "../../utils/workspaceSettings";
 function SettingsGroupSummary({
   title,
   description,
@@ -66,11 +77,6 @@ function SettingsGroupSummary({
     </>
   );
 }
-
-type WorkspaceDraft = {
-  settings: Settings;
-  notifications: NotificationPreferences;
-};
 
 function sameSettings(a: Settings, b: Settings) {
   return (
@@ -105,52 +111,15 @@ type Props = {
   settings: Settings;
   read: Execute;
   execute: Execute;
-  refresh: () => unknown;
+  publishSettings: (owner: string, settings: Settings) => void;
   disabled: boolean;
 };
 export function SettingsForm(props: Props) {
   const { read, owner } = props;
-  const [state, setState] = useState<NotificationState | null>(null);
-  const [error, setError] = useState("");
-  const alive = useRef(false);
-  const loadVersion = useRef(0);
-  const load = useCallback(async () => {
-    const version = ++loadVersion.current;
-    try {
-      const latest = await read<NotificationState>("/notifications", {
-        owner,
-      });
-      if (alive.current && version === loadVersion.current) {
-        setState(latest);
-        setError("");
-      }
-      return latest;
-    } catch (e) {
-      if (alive.current && version === loadVersion.current)
-        setError(errorMessage(e));
-      return null;
-    }
-  }, [read, owner]);
-  useEffect(() => {
-    alive.current = true;
-    void load();
-    const onReturn = () => {
-      if (document.visibilityState === "visible") void load();
-    };
-    window.addEventListener("focus", onReturn);
-    document.addEventListener("visibilitychange", onReturn);
-    const channel =
-      typeof BroadcastChannel === "undefined"
-        ? null
-        : new BroadcastChannel("focus-calendar");
-    if (channel) channel.onmessage = onReturn;
-    return () => {
-      alive.current = false;
-      window.removeEventListener("focus", onReturn);
-      document.removeEventListener("visibilitychange", onReturn);
-      channel?.close();
-    };
-  }, [load]);
+  const { state, error, reload, deviceActionsDisabled } = useNotificationQuery(
+    owner,
+    read,
+  );
   if (!state)
     return (
       <ContentCard>
@@ -158,9 +127,11 @@ export function SettingsForm(props: Props) {
         {error ? (
           <>
             <Alert tone="error" variant="plain" role="alert">
-              {error}
+              {errorMessage(error)}
             </Alert>
-            <Button onClick={() => void load()}>Retry loading settings</Button>
+            <Button onClick={() => void reload()}>
+              Retry loading settings
+            </Button>
           </>
         ) : (
           <p>
@@ -179,7 +150,13 @@ export function SettingsForm(props: Props) {
       </ContentCard>
     );
   return (
-    <SettingsEditor {...props} state={state} reload={load} loadError={error} />
+    <SettingsEditor
+      {...props}
+      state={state}
+      deviceActionsDisabled={deviceActionsDisabled}
+      reload={reload}
+      loadError={error ? errorMessage(error) : ""}
+    />
   );
 }
 function SettingsEditor({
@@ -187,68 +164,94 @@ function SettingsEditor({
   settings,
   read,
   execute,
-  refresh,
+  publishSettings,
   disabled,
   state,
+  deviceActionsDisabled,
   reload,
   loadError,
 }: Props & {
   state: NotificationState;
+  deviceActionsDisabled: boolean;
   reload: () => Promise<NotificationState | null>;
   loadError: string;
 }) {
-  const commandKey = `focus:command:${owner}:workspace-settings`;
-  const [baseline, setBaseline] = useState<WorkspaceDraft>({
-    settings,
-    notifications: state.preferences,
+  const client = useQueryClient();
+  const [edits, setEdits] = useState<Partial<WorkspaceDraft> | null>(null);
+  const command = useDurableMutation<WorkspaceBody, WorkspaceDraft>({
+    owner,
+    operation: "workspace-settings",
+    execute,
+    validate: validWorkspaceBody,
+    admitted: () => setEdits(null),
+    publish: (saved, submitted) => {
+      publishSettings(submitted.owner, saved.settings);
+      publishPreferences(client, submitted.owner, saved.notifications);
+    },
   });
-  const {
-    draft: combined,
-    setDraft: setCombined,
-    ready,
-  } = useAccountDraft(
-    `focus:form:${owner}:workspace-settings`,
-    { settings, notifications: state.preferences },
-    commandKey,
-  );
-  const isDirty =
-    !sameSettings(combined.settings, baseline.settings) ||
-    !sameNotifications(combined.notifications, baseline.notifications);
+  useEffect(() => {
+    // Keep the old form copy for inspection if the saved command is corrupt.
+    // Valid legacy commands already contain every submitted field.
+    if (!command.blocked)
+      sessionStore.removeItem(`focus:form:${owner}:workspace-settings`);
+  }, [command.blocked, owner]);
+  // Clean groups follow canonical data; dirty groups pin their original revision.
+  const settingsEdit =
+    edits?.settings && !sameSettings(edits.settings, settings)
+      ? edits.settings
+      : undefined;
+  const notificationEdit =
+    edits?.notifications &&
+    !sameNotifications(edits.notifications, state.preferences)
+      ? edits.notifications
+      : undefined;
+  const submitted =
+    command.record && submittedDraft(command.record.command.body);
+  if (
+    edits &&
+    (edits.settings !== settingsEdit ||
+      edits.notifications !== notificationEdit)
+  )
+    setEdits(
+      !settingsEdit && !notificationEdit
+        ? null
+        : { settings: settingsEdit, notifications: notificationEdit },
+    );
+  const combined = submitted ?? {
+    settings: settingsEdit ?? settings,
+    notifications: notificationEdit ?? state.preferences,
+  };
   const draft = combined.settings;
-  // Rebase each group as soon as its values match the current baseline.
-  // Do this in the edit update, not a later effect: the next edit must
-  // inherit the new revision even when the server has not refetched again.
-  const setDraft = (value: Settings | ((old: Settings) => Settings)) =>
-    setCombined((old) => {
-      const next = typeof value === "function" ? value(old.settings) : value;
-      return {
-        ...old,
-        settings: sameSettings(next, baseline.settings)
-          ? baseline.settings
-          : next,
-      };
+  const isDirty = !!(settingsEdit || notificationEdit);
+  function edit(next: WorkspaceDraft) {
+    if (command.record?.status === "rejected") command.dismiss();
+    setEdits({
+      settings: sameSettings(next.settings, settings)
+        ? undefined
+        : next.settings,
+      notifications: sameNotifications(next.notifications, state.preferences)
+        ? undefined
+        : next.notifications,
     });
+  }
   const setNotifications = (notifications: NotificationPreferences) =>
-    setCombined((old) => ({
-      ...old,
-      notifications: sameNotifications(notifications, baseline.notifications)
-        ? baseline.notifications
-        : notifications,
-    }));
+    edit({ ...combined, notifications });
   const [devicePending, setDevicePending] = useState(false);
   const notifySuccess = useSuccessToast();
   const actions = usePendingAction();
-  const [recovering, setRecovering] = useState(false);
+  const [recoveringKey, setRecoveringKey] = useState<string | null>(null);
+  const recoveryKey = command.record?.command.key;
+  const recovering = !!recoveringKey && recoveringKey === recoveryKey;
   const [recoveryError, setRecoveryError] = useState("");
   const [playing, setPlaying] = useState(false);
   const previewTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const previewGeneration = useRef(0);
+  const previewRequest = useRef<AbortController | null>(null);
   const preview = useRef<AudioContext | null>(null);
   const stopPreview = useRef<(() => void) | null>(null);
   const [previewError, setPreviewError] = useState("");
   useEffect(
     () => () => {
-      previewGeneration.current++;
+      previewRequest.current?.abort();
       stopPreview.current?.();
       if (previewTimeout.current) clearTimeout(previewTimeout.current);
       void preview.current?.close().catch(() => {});
@@ -256,20 +259,22 @@ function SettingsEditor({
     [],
   );
   useEffect(() => {
-    previewGeneration.current++;
+    previewRequest.current?.abort();
     stopPreview.current?.();
     if (previewTimeout.current) clearTimeout(previewTimeout.current);
     setPlaying(false);
   }, [draft.sound, draft.timerSound, draft.soundVolume]);
   const previewSound = async () => {
     setPreviewError("");
-    const generation = ++previewGeneration.current;
+    previewRequest.current?.abort();
+    const request = new AbortController();
+    previewRequest.current = request;
     try {
       stopPreview.current?.();
       if (previewTimeout.current) clearTimeout(previewTimeout.current);
       preview.current ??= new AudioContext();
       await preview.current.resume();
-      if (generation !== previewGeneration.current) return;
+      if (request.signal.aborted) return;
       stopPreview.current = playTimerSound(
         preview.current,
         draft.timerSound,
@@ -278,116 +283,89 @@ function SettingsEditor({
       setPlaying(true);
       previewTimeout.current = setTimeout(() => setPlaying(false), 4800);
     } catch {
-      if (generation !== previewGeneration.current) return;
+      if (request.signal.aborted) return;
       setPreviewError(
         "Sound preview is unavailable in this browser. Please try again.",
       );
     }
   };
-  const command = useCommand<WorkspaceDraft>(execute, commandKey);
-  // Ignore stale refetches after a successful save. Refresh clean fields
-  // without overwriting a local edit or advancing its expected revision.
-  useEffect(() => {
-    if (
-      !ready ||
-      recovering ||
-      command.busy ||
-      command.uncertain ||
-      command.conflict
-    )
-      return;
-    const latest = {
-      settings:
-        settings.revision > baseline.settings.revision
-          ? settings
-          : baseline.settings,
-      notifications:
-        state.preferences.revision > baseline.notifications.revision
-          ? state.preferences
-          : baseline.notifications,
-    };
-    if (
-      latest.settings === baseline.settings &&
-      latest.notifications === baseline.notifications
-    )
-      return;
-    setCombined((old) => ({
-      settings:
-        sameSettings(old.settings, baseline.settings) ||
-        sameSettings(old.settings, latest.settings)
-          ? latest.settings
-          : old.settings,
-      notifications:
-        sameNotifications(old.notifications, baseline.notifications) ||
-        sameNotifications(old.notifications, latest.notifications)
-          ? latest.notifications
-          : old.notifications,
-    }));
-    setBaseline(latest);
-  }, [
-    baseline,
-    settings,
-    state.preferences,
-    ready,
-    recovering,
-    command.busy,
-    command.uncertain,
-    command.conflict,
-    setCombined,
-  ]);
+  const settingsRevision = useRef(settings.revision);
+  useLayoutEffect(() => {
+    settingsRevision.current = settings.revision;
+  }, [settings.revision]);
+  const recoveryRead = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      recoveryRead.current?.abort();
+      recoveryRead.current = null;
+    },
+    [recoveryKey],
+  );
   async function recoverDraft(keep: boolean) {
-    setRecovering(true);
+    if (!submitted || !recoveryKey || recoveryRead.current) return;
+    const controller = new AbortController();
+    recoveryRead.current = controller;
+    setRecoveringKey(recoveryKey);
     setRecoveryError("");
     try {
       const [latestSettings, latestNotifications] = await Promise.all([
-        read<Settings>("/settings", { owner }),
+        read<Settings>("/settings", { owner, signal: controller.signal }),
         reload(),
       ]);
+      if (controller.signal.aborted) return;
       if (!latestNotifications)
         throw new Error(
           "Could not load the latest notification preferences. Try again.",
         );
-      setBaseline({
-        settings: latestSettings,
-        notifications: latestNotifications.preferences,
-      });
-      setCombined((old) =>
+      const preferences =
+        client.getQueryData<Pick<NotificationState, "preferences">>(
+          notificationQueryKey(owner),
+        )?.preferences ?? latestNotifications.preferences;
+      publishSettings(owner, latestSettings);
+      command.dismiss();
+      setEdits(
         keep
           ? {
-              settings: { ...old.settings, revision: latestSettings.revision },
+              settings: {
+                ...submitted.settings,
+                revision: Math.max(
+                  settingsRevision.current,
+                  latestSettings.revision,
+                ),
+              },
               notifications: {
-                ...old.notifications,
-                revision: latestNotifications.preferences.revision,
+                ...submitted.notifications,
+                revision: preferences.revision,
               },
             }
-          : {
-              settings: latestSettings,
-              notifications: latestNotifications.preferences,
-            },
+          : null,
       );
-      command.dismissError();
     } catch (e) {
-      setRecoveryError(errorMessage(e));
+      if (!controller.signal.aborted) setRecoveryError(errorMessage(e));
     } finally {
-      setRecovering(false);
+      if (recoveryRead.current === controller) {
+        recoveryRead.current = null;
+        setRecoveringKey(null);
+      }
     }
   }
   const field = (key: keyof Settings, value: string | number | boolean) =>
-    setDraft((d) => ({ ...d, [key]: value }));
-  const formDisabled =
-    !ready ||
+    edit({ ...combined, settings: { ...draft, [key]: value } });
+  const workspaceLocked =
     disabled ||
-    devicePending ||
     recovering ||
     command.busy ||
-    command.uncertain;
+    command.uncertain ||
+    command.conflict ||
+    command.blocked;
+  const formDisabled = workspaceLocked || devicePending;
   const saveDisabled =
-    !ready ||
     disabled ||
-    devicePending ||
     recovering ||
+    (devicePending && !command.uncertain) ||
     command.busy ||
     command.conflict ||
+    command.blocked ||
     (!isDirty && !command.uncertain);
   return (
     <ContentCard>
@@ -399,31 +377,15 @@ function SettingsEditor({
         onSubmit={(e) => {
           e.preventDefault();
           if (saveDisabled) return;
-          const { revision, ...body } = draft;
-          const { revision: notificationRevision, ...notifications } =
-            combined.notifications;
-          void command.run(
-            "/settings/workspace",
-            "PATCH",
-            {
-              settings: {
-                ...body,
-                soundVolume: body.soundVolume ?? 75,
-                expectedRevision: revision,
-              },
-              notifications: {
-                ...notifications,
-                expectedRevision: notificationRevision,
-              },
-            },
-            (saved) => {
-              setBaseline(saved);
-              setCombined(saved);
-              notifySuccess("Changes saved.");
-              void refresh();
-              void reload();
-            },
-          );
+          const success = () => notifySuccess("Changes saved.");
+          if (command.uncertain) void command.retry(success);
+          else
+            void command.run(
+              "/settings/workspace",
+              "PATCH",
+              workspaceBody(combined),
+              success,
+            );
         }}
       >
         <Fieldset disabled={formDisabled}>
@@ -608,19 +570,17 @@ function SettingsEditor({
             setDraft={setNotifications}
             execute={execute}
             reload={reload}
-            disabled={
-              !ready ||
-              disabled ||
-              recovering ||
-              command.busy ||
-              command.uncertain
-            }
+            disabled={workspaceLocked}
+            deviceActionsDisabled={deviceActionsDisabled}
             onPendingChange={setDevicePending}
           />
         </Collapsible>
         {loadError && (
           <Alert tone="error" variant="plain" role="alert">
             {loadError}
+            <Button type="button" onClick={() => void reload()}>
+              Retry loading settings
+            </Button>
           </Alert>
         )}
         {recoveryError && (
@@ -632,6 +592,17 @@ function SettingsEditor({
           <Alert tone="error" role="alert">
             {command.error}
           </Alert>
+        )}
+        {(command.blocked || command.record?.status === "rejected") && (
+          <Button
+            type="button"
+            onClick={() => {
+              command.dismiss();
+              setEdits(null);
+            }}
+          >
+            Discard submitted settings
+          </Button>
         )}
         {command.conflict && (
           <Alert as="div" tone="info">
@@ -670,7 +641,9 @@ function SettingsEditor({
             disabled={saveDisabled}
             loading={Boolean(command.busy)}
           >
-            {command.uncertain ? "Retry save" : "Save changes"}
+            {command.uncertain || command.retrying
+              ? "Retry save"
+              : "Save changes"}
           </Button>
         </div>
       </ValidatedForm>

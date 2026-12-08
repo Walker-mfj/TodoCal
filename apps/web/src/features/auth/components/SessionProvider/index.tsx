@@ -38,6 +38,7 @@ type State = {
   read: Execute;
   execute: Execute;
   refresh: () => Promise<void>;
+  publishSettings: (owner: string, settings: Session["settings"]) => void;
 };
 const Context = createContext<State | null>(null);
 import type { Execute } from "../../../../shared/api/apiClient";
@@ -70,6 +71,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refreshing = useRef<{ version: number; promise: Promise<void> } | null>(
     null,
   );
+  const publishSession = useCallback((incoming: Session) => {
+    const previous = current.current;
+    const next =
+      previous?.user.id === incoming.user.id &&
+      previous.settings.revision > incoming.settings.revision
+        ? { ...incoming, settings: previous.settings }
+        : incoming;
+    current.current = next;
+    setSession(next);
+    document.documentElement.dataset.mode = next.settings.appearance;
+  }, []);
+  const publishSettings = useCallback(
+    (owner: string, settings: Session["settings"]) => {
+      const active = current.current;
+      if (active?.user.id === owner) publishSession({ ...active, settings });
+    },
+    [publishSession],
+  );
   const refresh = useCallback(() => {
     const version = epoch.current;
     if (refreshing.current?.version === version)
@@ -85,11 +104,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (current.current && current.current.user.id !== result.user.id) {
           clear();
         }
-        current.current = result;
-        setSession(result);
+        publishSession(result);
         setConnected(navigator.onLine);
         setExpired(false);
-        document.documentElement.dataset.mode = result.settings.appearance;
       } catch (e) {
         if (version !== epoch.current) return;
         if (e instanceof ApiError && e.status === 401) {
@@ -103,7 +120,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
     refreshing.current = { version, promise };
     return promise;
-  }, [clear]);
+  }, [clear, publishSession]);
   useEffect(() => {
     void refresh();
     const tick = () => {
@@ -120,7 +137,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     document.addEventListener("visibilitychange", tick);
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel("focus-calendar");
-      channel.current.onmessage = online;
+      channel.current.onmessage = (event) => {
+        if (
+          event.data?.type === "logout" &&
+          typeof event.data.owner === "string"
+        ) {
+          sessionStore.clearOwner(event.data.owner);
+          if (current.current?.user.id === event.data.owner) clear();
+        }
+        void online();
+      };
     }
     return () => {
       window.removeEventListener("focus", tick);
@@ -130,7 +156,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       channel.current?.close();
       channel.current = null;
     };
-  }, [refresh, client]);
+  }, [refresh, client, clear]);
   const request: Execute = useCallback(
     async <T,>(path: string, options: RequestOptions = {}) => {
       const version = epoch.current;
@@ -167,8 +193,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             (auth && renewed.user.id !== auth.user.id)
           )
             throw new ApiError(401, "Account changed", "account_changed");
-          current.current = renewed;
-          setSession(renewed);
+          publishSession(renewed);
           out = await send(renewed.csrfToken);
         }
         if (version !== epoch.current)
@@ -196,19 +221,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     },
-    [clear],
+    [clear, publishSession],
   );
   const execute: Execute = useCallback(
     async <T,>(path: string, options: RequestOptions = {}) => {
       if (!navigator.onLine || !connected) throw new TypeError("Offline");
+      const version = epoch.current;
+      const owner = current.current?.user.id;
+      const invalidate = () =>
+        client.invalidateQueries({
+          queryKey: [owner],
+          predicate: (query) =>
+            !(
+              options.backgroundInvalidation &&
+              path === "/settings/workspace" &&
+              query.queryKey[1] === "notifications"
+            ),
+        });
       try {
         const result = await request<T>(path, options);
-        await client.invalidateQueries();
-        channel.current?.postMessage("changed");
+        if (version !== epoch.current)
+          throw new ApiError(401, "Account changed", "account_changed");
+        if (options.backgroundInvalidation) void invalidate();
+        else await invalidate();
+        if (version === epoch.current) channel.current?.postMessage("changed");
         return result;
       } catch (error) {
-        if (error instanceof ApiError && error.status === 409) {
-          await Promise.all([client.invalidateQueries(), refresh()]);
+        if (
+          version === epoch.current &&
+          error instanceof ApiError &&
+          error.status === 409
+        ) {
+          const update = Promise.all([
+            client.invalidateQueries({ queryKey: [owner] }),
+            refresh(),
+          ]);
+          if (options.backgroundInvalidation) void update;
+          else await update;
         }
         throw error;
       }
@@ -253,7 +302,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (owner) sessionStore.clearOwner(owner);
       clear();
     });
-    channel.current?.postMessage("session");
+    channel.current?.postMessage({ type: "logout", owner });
   };
   return (
     <Context.Provider
@@ -264,6 +313,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         expired,
         authenticate,
         logout,
+        publishSettings,
         read: request,
         execute,
         refresh,

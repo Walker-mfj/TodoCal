@@ -39,6 +39,7 @@ export function NotificationSettings({
   execute,
   reload,
   disabled,
+  deviceActionsDisabled = false,
   onPendingChange,
 }: {
   owner: string;
@@ -48,6 +49,7 @@ export function NotificationSettings({
   execute: Execute;
   reload: () => Promise<unknown>;
   disabled: boolean;
+  deviceActionsDisabled?: boolean;
   onPendingChange: (pending: boolean) => void;
 }) {
   const [localHash, setLocalHash] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function NotificationSettings({
   useEffect(() => {
     onPendingChange(pending);
   }, [pending, onPendingChange]);
-  const busy = disabled || pending;
+  const busy = disabled || pending || deviceActionsDisabled;
   const currentDevice = state.subscriptions.find(
     (device) => device.endpointHash === localHash && device.currentDevice,
   );

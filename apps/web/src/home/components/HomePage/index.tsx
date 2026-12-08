@@ -589,9 +589,14 @@ function AccountWorkspace() {
             owner={account.user.id}
             groups={groups.data?.items}
             loading={
-              groups.isPending && connected && groups.fetchStatus !== "paused"
+              groups.data === undefined
+                ? groups.isPending &&
+                  connected &&
+                  groups.fetchStatus !== "paused"
+                : groups.fetchStatus !== "idle"
             }
             error={groups.error}
+            onRefresh={() => groups.refetch({ cancelRefetch: false })}
             execute={execute}
             disabled={!connected}
           />

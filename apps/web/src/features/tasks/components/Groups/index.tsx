@@ -8,21 +8,24 @@ import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
 import { Skeleton } from "../../../../shared/components/Skeleton";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-
+import { useDurableMutation } from "../../../../shared/hooks/useDurableMutation";
 import {
-  groupPalette,
-  defaultGroupColor,
-} from "../../../../shared/constants/colorValues";
+  submittedDraft,
+  useGroupDraft,
+  validGroupCommand,
+  type GroupBody,
+} from "./groupDraft";
+
+import { groupPalette } from "../../../../shared/constants/colorValues";
 import { ContentCard } from "../../../../shared/components/ContentCard";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useState } from "react";
-import { useConfirm } from "../../../../shared/components/AppDialog";
+import { Trash2 } from "lucide-react";
+import { Dialog } from "../../../../shared/components/Dialog";
 import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
-import { useAccountDraft } from "../../../../shared/hooks/useAccountDraft";
-import { useCommand } from "../../../../shared/hooks/useCommand";
 import { errorMessage, type Execute } from "../../../../shared/api/apiClient";
 import type { Group } from "../../../../shared/api/domainTypes";
 const palette = groupPalette;
@@ -31,6 +34,7 @@ export function Groups({
   groups,
   loading = false,
   error,
+  onRefresh,
   execute,
   disabled,
 }: {
@@ -38,34 +42,54 @@ export function Groups({
   groups: Group[] | undefined;
   loading?: boolean;
   error?: unknown;
+  onRefresh?: () => Promise<unknown>;
   execute: Execute;
   disabled: boolean;
 }) {
-  const confirm = useConfirm();
-  const [custom, setCustom] = useState(false);
-  const { draft, setDraft, ready } = useAccountDraft<{
-    editing: Group | null;
-    name: string;
-    color: string;
-  }>(`focus:form:${owner}:groups`, {
-    editing: null,
-    name: "",
-    color: defaultGroupColor,
-  });
-  const { editing, name, color } = draft;
-  const setEditing = (editing: Group | null) =>
-    setDraft((d) => ({ ...d, editing }));
-  const setName = (name: string) => setDraft((d) => ({ ...d, name }));
-  const setColor = (color: string) => setDraft((d) => ({ ...d, color }));
-  const command = useCommand(execute, `focus:command:${owner}:groups`);
+  const [deleting, setDeleting] = useState<{
+    owner: string;
+    group: Group;
+  } | null>(null);
   const actions = usePendingAction();
-  const runCommand = (...args: Parameters<typeof command.run>) =>
-    actions.run(`${args[1]}:${args[0]}`, () => command.run(...args));
-
-  const clear = () => {
-    setEditing(null);
-    setName("");
+  const [custom, setCustom] = useState(false);
+  const form = useGroupDraft(owner);
+  const command = useDurableMutation<GroupBody, unknown>({
+    owner,
+    operation: "groups",
+    execute,
+    validate: validGroupCommand,
+    admitted: form.admitted,
+    publish: (_result, settled) => form.finish(settled),
+  });
+  const recovery = command.record?.command;
+  const draft = form.stored ?? submittedDraft(recovery);
+  const { editing, name, color } = draft;
+  const locked =
+    command.busy || command.uncertain || command.conflict || command.blocked;
+  const listUnavailable = loading || error != null || groups === undefined;
+  const rowActionsLocked = locked || listUnavailable;
+  const deletionStillCurrent = groups?.some(
+    (group) =>
+      group.id === deleting?.group.id &&
+      group.revision === deleting.group.revision,
+  );
+  const rejected = command.record?.status === "rejected";
+  const edit = (next: typeof draft) => {
+    form.edit(next);
+    if (rejected) command.dismiss();
   };
+  const clear = () => edit({ editing: null, name: "", color });
+  const latest = groups?.find(
+    (group) => recovery?.path === `/groups/${group.id}`,
+  );
+  const canReapply =
+    command.conflict &&
+    !listUnavailable &&
+    recovery?.method === "PATCH" &&
+    "expectedRevision" in recovery.body &&
+    latest &&
+    latest.revision > recovery.body.expectedRevision;
+  const retry = command.uncertain || command.retrying;
   return (
     <ContentCard>
       <p className={cx("eyebrow")}>ROOM FOR EVERY PART OF LIFE</p>
@@ -74,7 +98,21 @@ export function Groups({
         Deleting a group keeps its tasks and their history.
       </p>
       <div className={cx("group-list")}>
-        {error != null && <Alert tone="error">{errorMessage(error)}</Alert>}
+        {error != null && (
+          <Alert tone="error">
+            {errorMessage(error)}{" "}
+            {onRefresh && (
+              <Button
+                type="button"
+                disabled={loading}
+                loading={actions.isPending("refresh-groups")}
+                onClick={() => void actions.run("refresh-groups", onRefresh)}
+              >
+                Refresh groups
+              </Button>
+            )}
+          </Alert>
+        )}
         {groups === undefined && loading && error == null ? (
           <LoadingRegion label="Loading groups…">
             {[0, 1, 2].map((row) => (
@@ -103,11 +141,9 @@ export function Groups({
             </div>
             <div className={cx("group-actions")}>
               <Button
-                disabled={command.busy || command.uncertain}
+                disabled={rowActionsLocked}
                 onClick={() => {
-                  setEditing(g);
-                  setName(g.name);
-                  setColor(g.color);
+                  edit({ editing: g, name: g.name, color: g.color });
                   setCustom(!palette.some(([, hex]) => hex === g.color));
                 }}
               >
@@ -115,26 +151,14 @@ export function Groups({
               </Button>
               <Button
                 color="danger"
-                disabled={disabled || command.busy || command.uncertain}
-                onClick={async () => {
-                  if (
-                    await confirm(
-                      `Delete group “${g.name}”? Tasks will be kept.`,
-                      {
-                        title: "Delete group?",
-                        confirmLabel: "Delete group",
-                        destructive: true,
-                      },
-                    )
-                  )
-                    void runCommand(
-                      `/groups/${g.id}`,
-                      "DELETE",
-                      { expectedRevision: g.revision },
-                      clear,
-                    );
-                }}
-                loading={Boolean(actions.isPending(`DELETE:/groups/${g.id}`))}
+                disabled={disabled || rowActionsLocked}
+                onClick={() => setDeleting({ owner, group: g })}
+                loading={
+                  command.busy &&
+                  !retry &&
+                  recovery?.method === "DELETE" &&
+                  recovery.path === `/groups/${g.id}`
+                }
               >
                 Delete
               </Button>
@@ -142,30 +166,60 @@ export function Groups({
           </div>
         ))}
       </div>
+      {deleting?.owner === owner && deletionStillCurrent && (
+        <Dialog
+          role="alertdialog"
+          title="Delete group?"
+          icon={Trash2}
+          destructive
+          description={`Delete group “${deleting.group.name}”? Tasks will be kept.`}
+          onDismiss={() => setDeleting(null)}
+          actions={
+            <Button
+              type="button"
+              color="danger"
+              variant="solid"
+              disabled={disabled || rowActionsLocked}
+              onClick={() => {
+                setDeleting(null);
+                void command.run(`/groups/${deleting.group.id}`, "DELETE", {
+                  expectedRevision: deleting.group.revision,
+                });
+              }}
+            >
+              Delete group
+            </Button>
+          }
+        />
+      )}
       <h3>{editing ? "Edit group" : "New group"}</h3>
       <ValidatedForm
         onSubmit={(e) => {
           e.preventDefault();
-          void runCommand(
-            editing ? `/groups/${editing.id}` : "/groups",
-            editing ? "PATCH" : "POST",
+          if (locked || disabled || rejected) return;
+          const current = form.read();
+          if (!current?.name || (current.editing && listUnavailable)) return;
+          void command.run(
+            current.editing ? `/groups/${current.editing.id}` : "/groups",
+            current.editing ? "PATCH" : "POST",
             {
-              name,
-              color,
-              ...(editing ? { expectedRevision: editing.revision } : {}),
+              name: current.name,
+              color: current.color,
+              ...(current.editing
+                ? { expectedRevision: current.editing.revision }
+                : {}),
             },
-            clear,
           );
         }}
       >
-        <Fieldset disabled={disabled || command.busy || command.uncertain}>
+        <Fieldset disabled={disabled || locked}>
           <div className={cx("form-row")}>
             <FormField label="Group name">
               <Input
                 required
                 maxLength={100}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => edit({ ...draft, name: e.target.value })}
               />
             </FormField>
             <div className={cx("group-color-field")}>
@@ -190,7 +244,7 @@ export function Groups({
                       } as React.CSSProperties
                     }
                     onClick={() => {
-                      setColor(hex);
+                      edit({ ...draft, color: hex });
                       setCustom(false);
                     }}
                   />
@@ -210,7 +264,7 @@ export function Groups({
                   <Input
                     type="color"
                     value={color}
-                    onChange={(e) => setColor(e.target.value)}
+                    onChange={(e) => edit({ ...draft, color: e.target.value })}
                   />
                 </FormField>
               )}
@@ -222,26 +276,70 @@ export function Groups({
             {command.error}
           </Alert>
         )}
-        <Button
-          color="primary"
-          variant="solid"
-          disabled={disabled || command.busy || !ready}
-          loading={Boolean(
-            actions.isPending("POST:/groups") ||
-            actions.isPending(`PATCH:/groups/${editing?.id}`),
-          )}
-        >
-          {command.uncertain
-            ? "Retry request"
-            : editing
-              ? "Save group"
-              : "Create group"}
-        </Button>
-        {editing && !command.uncertain && (
-          <Button type="button" disabled={command.busy} onClick={clear}>
-            Cancel
+        {retry ? (
+          <Button
+            type="button"
+            color="primary"
+            variant="solid"
+            disabled={disabled || command.busy}
+            loading={command.retrying}
+            onClick={() => void command.retry()}
+          >
+            {recovery?.method === "DELETE"
+              ? "Retry group deletion"
+              : recovery?.method === "PATCH"
+                ? "Retry group update"
+                : "Retry request"}
+          </Button>
+        ) : (
+          <Button
+            color="primary"
+            variant="solid"
+            disabled={
+              disabled || locked || rejected || (!!editing && listUnavailable)
+            }
+            loading={command.busy && recovery?.method !== "DELETE"}
+          >
+            {editing ? "Save group" : "Create group"}
           </Button>
         )}
+        {(command.conflict || command.blocked || rejected) && (
+          <Button
+            type="button"
+            onClick={() => {
+              if (recovery && recovery.method !== "DELETE")
+                form.finish(recovery);
+              command.dismiss();
+            }}
+          >
+            Discard request
+          </Button>
+        )}
+        {canReapply && (
+          <Button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              if (!("name" in recovery.body)) return;
+              form.edit({
+                editing: latest,
+                name: recovery.body.name,
+                color: recovery.body.color,
+              });
+              command.dismiss();
+            }}
+          >
+            Reapply group changes
+          </Button>
+        )}
+        {editing &&
+          !command.uncertain &&
+          !command.blocked &&
+          !command.conflict && (
+            <Button type="button" disabled={command.busy} onClick={clear}>
+              Cancel
+            </Button>
+          )}
       </ValidatedForm>
     </ContentCard>
   );

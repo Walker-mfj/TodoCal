@@ -109,6 +109,18 @@ func TestAbortHandlerPreserved(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
 }
 
+func TestWrappedAbortHandlerProducesServerError(t *testing.T) {
+	s := New(nil, "", false)
+	h := s.observe(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic(fmt.Errorf("unexpected failure: %w", http.ErrAbortHandler))
+	}))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("wrapped abort returned status %d", w.Code)
+	}
+}
+
 func TestMonitoringIngestValidatesOriginAndPayload(t *testing.T) {
 	s := New(nil, "http://localhost:3000", false)
 	reporter, err := monitoring.New("https://public@s.test.betterstackdata.com/1", "test", func(context.Context) bool { return false })

@@ -39,7 +39,7 @@ Avoid duplicating exhaustive dependency-version lists in this document. Review t
 |---|---|---|
 | **Next.js (App Router)** | `src/app` routes/layout, error boundaries, provider wiring, static frontend build | Keep route entry points thin; product orchestration in `home` and `features`. Honor Next.js required file names. |
 | **React + TypeScript** | Components, hooks and typed UI | Preserve a single owner of form/timer state; prefer narrow props and hooks over giant components and circular feature imports. |
-| **TanStack Query** | Server-state reads, cache and invalidation | Use the existing `QueryProvider`, account-scoped query keys and `useOwnedQuery`. Invalidate affected queries after confirmed mutations; do not introduce another server-state store. |
+| **TanStack Query** | Account-scoped reads and runtime mutations for workspace Settings, Groups and notification devices | The existing QueryClient owns pending requests across navigation. SessionProvider publishes account settings. The notification query owns preferences and device subscriptions. |
 | **FullCalendar** | Day/Week/Month views, event rendering, drag/drop and resize | Keep the adapter in `features/calendar`. Maintain server-backed scheduling/Undo, account-local wall-time behavior and locally scoped `:global(...)` CSS overrides. |
 | **Luxon** | IANA timezones, local dates, deadline and event transformations | Use timezone-aware conversions for business-facing dates. Avoid fixed 24-hour assumptions around DST; the Go API remains authoritative for business validation. |
 | **CSS Modules + CSS tokens** | Component-specific styles, shared colors/themes/reset | Co-locate `*.module.css` with styled components. Reserve `shared/styles` for reset/tokens/global foundations; custom class names use kebab-case. |
@@ -52,6 +52,16 @@ Avoid duplicating exhaustive dependency-version lists in this document. Review t
 - Server writes use the established **CSRF**, **Idempotency-Key**, ownership and `expectedRevision` contract. Keep exact request/key on uncertain retries.
 - Authenticated cached data and drafts must remain account-isolated and cleared appropriately on logout/switch.
 - Separate reusable UI **mechanisms** in `shared` from feature-specific domain behavior; see [folder ownership](folderStructure.md).
+
+### Mutation ownership and recovery
+
+Settings, Groups and notification devices use `useDurableMutation`. Before dispatch, it stores the owner, operation, path, method, body and idempotency key in one versioned sessionStorage record. A matching pending mutation in TanStack's cache lets another view observe the request. After a page reload, or after an ambiguous response, the user can explicitly retry that same request. The adapter also accepts validated commands from the previous app version. Unreadable records require explicit discard. The existing session storage warning applies when browser storage falls back to memory.
+
+On a confirmed response, the mutation publishes the result even if the editor has closed. Session settings and notification preferences each preserve their highest observed revision. Device lists refresh independently. Transport invalidates other affected reads in the background. A failed read can be retried independently of the committed write.
+
+Revision conflicts and definitive rejections retain the submitted input in the tab across navigation and reload until the user resolves or corrects it, signs out, or the tab's session storage expires. Unused settled mutations are eligible for garbage collection after one minute. Session expiry clears runtime entries so only an explicit retry in the original account can resume unresolved work. Explicit logout also clears that owner's stored data. Late completions require both the original live mutation and its matching stored record before publishing or clearing anything.
+
+Focus, task detail, recovery toasts and home workspace actions still use `useCommand`. The task editor keeps its own task-specific draft and command handling. Groups retain ordinary drafts per account and tag submitted drafts with the real command key so completion clears the matching form.
 
 ## 3. Backend technologies
 

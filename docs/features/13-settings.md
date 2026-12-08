@@ -43,4 +43,8 @@ Related: [auth](01-accounts-auth.md), [recurrence](06-recurrence.md), [finalizat
 
 `PATCH /settings/workspace` accepts `{settings, notifications}` with each group's `expectedRevision`. The account transaction commits both or neither; the usual idempotency key prevents duplicate saves. One Save changes action covers General, Focus & sound, and Notifications. It is enabled only for changed values or an unresolved save retry. Opening or closing sections preserves edits; leaving Settings discards ordinary unsaved edits. Enable/Revoke remain immediate device actions. In-flight and uncertain commands retain their exact payload and retry key; explicit conflict recovery preserves the current draft.
 
+If the user leaves during Save, reopening shows the same pending request. A successful response updates the account theme and both settings groups, including while the form is closed. Reloading a tab with an unresolved save offers an explicit retry with the original payload and key.
+
+A confirmed revision conflict retains the full submitted values. Discard loads current server values. Reapply loads both latest revisions and lets the user review and save the submitted values under a new key. A validation rejection restores editable input for correction. These recovery records survive navigation and reload in the same tab until resolved or cleared on sign-out.
+
 Synthesized completion sounds last 4.8 seconds, with a modestly increased default amplitude, volume adjustment with the value aligned above the slider thumb, and Preview/Stop controls. Volume affects in-app timer audio only; OS Web Push sound remains browser/system controlled.

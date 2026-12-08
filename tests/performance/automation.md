@@ -89,6 +89,37 @@ checks. For an intentional incompatible change, review the new behavior and
 measurement evidence, then update the baseline SHA and reason in a PR. This does
 not update the independent SQL-count regression baseline.
 
+### Acceptance criteria for automatic promotion
+
+Weekly runs evaluate the following policy. The scheduler reads the lightweight
+`perf-baseline` tag if its commit includes the latest reviewed change to
+`controlled-baseline.json`. Otherwise it uses the checked-in revision.
+Promotion requires the candidate to descend from both the measured baseline
+and the previously observed tag. A lease also guards concurrent tag changes.
+Dispatch the weekly suite with `calibrate=true` for repeated same-SHA dry runs.
+After calibration, set the repository Actions variable `PERF_AUTO_PROMOTE=true`
+to enable scheduled tag updates. Manual dispatches only report the decision.
+
+- Evaluate only a completed weekly scheduled run on the default branch. Require
+  successful controlled and k6 read/mixed results, equivalence checks, fixture
+  verification and cleanup, plus a passing SQL-count regression check for the
+  candidate SHA. Missing, skipped or incompatible evidence keeps the baseline.
+- For each of the 40 controlled cases, divide candidate ns/op by baseline ns/op
+  within each of the six measured pairs, excluding warmups. Require six finite
+  positive ratios. Use their median as the case ratio. Every case must have a
+  median at most 1.05 and at least five of its six ratios at most 1.10.
+- For each family (Calendar and Transactional), compute the geometric mean of
+  its case ratios with equal weight per case. Require both family ratios at
+  most 1.00 and at least one at most 0.95. This requires a measured gain before
+  advancing the reference and limits how much a slower case can be averaged away.
+- For both k6 profiles, require the existing correctness checks and the same
+  workload and selected endpoint p95 limits as local enforce mode (below 3 s).
+  Evaluate only limits applicable to that profile and require observations for
+  each applicable limit.
+- Record both SHAs, per-case and family ratios, k6 gate results and the reason
+  for the decision in the run summary. Advance only to the measured candidate,
+  and only if the current baseline still equals the SHA used in the comparison.
+
 ## Manual use and artifacts
 
 The existing [Manual performance experiments](../../.github/workflows/performance.yml)
@@ -96,15 +127,20 @@ workflow also supports `benchmark`, `controlled` and individual k6 profiles.
 Manual k6 defaults to advisory timing; choose `enforce` to retain the original
 3-second gates. Local `run.sh load` retains `enforce` by default; opt in with
 `PERF_LATENCY_MODE=advisory`. Correctness and cleanup are mandatory in both modes.
-Manual Controlled requires explicit full baseline/candidate SHAs. The scheduled
-workflow's manual weekly suite instead uses the checked-in baseline.
+Manual Controlled requires explicit full baseline/candidate SHAs. In the
+scheduled workflow's manual weekly suite, the candidate is the dispatched SHA.
+With `calibrate=false` (default), the baseline is the active `perf-baseline`
+tag, falling back to the reviewed JSON revision when the tag is absent or
+predates the latest reviewed reset. With `calibrate=true`, both sides use the
+candidate SHA. The plan summary shows the resolved SHAs.
 
 Use Job Summary for candidate/baseline, status, medians, endpoint p50/p95/p99 and
 benchstat. Download artifacts for full raw samples, environment/fixture metadata,
 throughput/check/error metrics and SQL verification. Scheduled artifacts include
-planning decisions separately; manual artifacts retain the existing seven-day
-policy. Performance workflow failures can notify Slack as described below; no PR
-comments, baseline writes or host collectors are added.
+planning decisions separately. Each measurement attempt retains its own artifact
+for 30 days. The evaluation summary identifies the successful attempt used for
+each measurement. Manual performance experiment artifacts retain the seven-day
+policy. Performance workflow failures can notify Slack as described below.
 
 The planner/reporter and its tests use Node.js 24 built-ins (`node:test`), with no
 extra npm dependencies. Infrastructure tests in ordinary CI cover change detection, failure/missing

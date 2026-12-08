@@ -48,7 +48,14 @@ export function plan(event, candidate, runs, currentId, cwd = process.cwd()) {
       reason = 'previous revision unavailable; run conservatively';
     }
   }
-  return { suite, candidate, baseline: baseline.revision, previous, run: execute, reason, changed,
+  const tagRef = 'refs/tags/perf-baseline';
+  const reset = git(cwd, 'log', '-1', '--format=%H', candidate, '--', 'tests/performance/controlled-baseline.json');
+  const readTag = (...filters) => git(cwd, 'for-each-ref', ...filters, '--format=%(refname) %(objectname)', tagRef)
+    .split('\n').find(line => line.startsWith(tagRef + ' '))?.split(' ')[1] ?? '';
+  const tag = readTag();
+  const activeTag = tag && readTag('--contains', reset);
+  const reference = manual && event.inputs?.calibrate === 'true' ? candidate : activeTag || baseline.revision;
+  return { suite, candidate, baseline: reference, tag, previous, run: execute, reason, changed,
     experiments: suite === 'nightly' ? ['benchmark', 'k6'] : ['controlled', 'k6'] };
 }
 
@@ -77,13 +84,13 @@ export function expectedCases(family) {
   return cases;
 }
 const union = (...sets) => new Set(sets.flatMap(set => [...set]));
-const median = values => {
+export const median = values => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 
-export function benchmarkRows(path, expected) {
+export function benchmarkSamples(path, expected) {
   const samples = new Map();
   for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
     if (!/^Benchmark\S+\s+\d+\s+/.test(line)) continue;
@@ -109,7 +116,11 @@ export function benchmarkRows(path, expected) {
       }
     }
   }
-  return Object.fromEntries([...samples].map(([name, metrics]) => [name,
+  return samples;
+}
+
+export function benchmarkRows(path, expected) {
+  return Object.fromEntries([...benchmarkSamples(path, expected)].map(([name, metrics]) => [name,
     Object.fromEntries([...metrics].map(([unit, values]) => [unit, median(values)]))]));
 }
 
@@ -196,7 +207,7 @@ export function main(args = process.argv.slice(2)) {
     const history = readJSON(values.history).workflow_runs;
     const result = plan(event, process.env.GITHUB_SHA, history, process.env.GITHUB_RUN_ID);
     writeJSON(join(root, 'schedule-plan.json'), result);
-    appendFileSync(process.env.GITHUB_OUTPUT, ['suite', 'candidate', 'baseline'].map(key => `${key}=${result[key]}\n`).join('')
+    appendFileSync(process.env.GITHUB_OUTPUT, ['suite', 'candidate', 'baseline', 'tag'].map(key => `${key}=${result[key]}\n`).join('')
       + `run=${result.run}\nmatrix=${JSON.stringify({ experiment: result.experiments })}\n`);
     summary = `## Performance schedule: ${result.suite}\n\n${result.reason}.\n\nCandidate: \`${result.candidate}\`\n\nBaseline: \`${result.baseline}\`\n`;
   } else {

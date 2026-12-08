@@ -5,13 +5,65 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { thresholds } from './k6/thresholds.mjs';
 import { benchmarkRows, expectedCases, loadRows, NIGHTLY, plan, relevant, report, WEEKLY } from './ci.mjs';
+
+test('evaluation retries resolve immutable artifacts from each effective measurement job', () => {
+  const job = (experiment, run_attempt, conclusion) => ({ name: `measure (${experiment})`, run_attempt, conclusion });
+  const pages = [{ jobs: [job('controlled', 1, 'success'), job('k6', 1, 'failure')] },
+    { jobs: [job('k6', 2, 'success'), job('controlled', 4, 'failure')] }];
+  const resolve = attempt => spawnSync('jq', ['-er', '--argjson', 'attempt', String(attempt), '-f',
+    fileURLToPath(new URL('./measurement-attempts.jq', import.meta.url))], { input: JSON.stringify(pages), encoding: 'utf8' });
+  const retry = resolve(3);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.stdout.trim(), 'controlled=1\nk6=2');
+  assert.notEqual(resolve(4).status, 0);
+  pages[0].jobs.shift();
+  assert.notEqual(resolve(3).status, 0);
+});
 
 function temporary(t) {
   const root = mkdtempSync(join(tmpdir(), 'todocal-perf-ci-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
+
+test('promotion requires a family improvement and complete passing HTTP evidence', t => {
+  const root = temporary(t);
+  const controlled = join(root, 'controlled/ci-controlled');
+  mkdirSync(controlled, { recursive: true });
+  const writeSamples = (side, duration) => {
+    const rows = ['calendar', 'transaction'].flatMap(family => [...expectedCases(family)].map(name =>
+      (`${name} 3 ${duration} ns/op 1 B/op 1 allocs/op\n`).repeat(6)));
+    writeFileSync(join(controlled, side + '.txt'), rows.join(''));
+  };
+  for (const profile of ['read', 'mixed']) {
+    const dir = join(root, 'k6/ci-' + profile);
+    mkdirSync(dir, { recursive: true });
+    for (const marker of ['PASSED', 'verification.json']) writeFileSync(join(dir, marker), '{}');
+    const metrics = Object.fromEntries(Object.keys(thresholds(profile, [])).filter(key => key.startsWith('http_req_duration'))
+      .map(key => [key, { med: 10, 'p(95)': 20, 'p(99)': 30 }]));
+    writeFileSync(join(dir, 'summary.json'), JSON.stringify({ metrics }));
+  }
+  const decide = () => {
+    const output = join(root, 'output');
+    writeFileSync(output, '');
+    execFileSync(process.execPath, [fileURLToPath(new URL('./promotion.mjs', import.meta.url))], {
+      cwd: root, env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(root, 'summary') },
+    });
+    return readFileSync(output, 'utf8').trim();
+  };
+  writeSamples('baseline', 100);
+  writeSamples('candidate', 100);
+  assert.equal(decide(), 'eligible=false');
+  writeSamples('candidate', 94);
+  assert.equal(decide(), 'eligible=true');
+  const path = join(root, 'k6/ci-mixed/summary.json');
+  const summary = JSON.parse(readFileSync(path));
+  delete summary.metrics['http_req_duration{name:create_task}'];
+  writeFileSync(path, JSON.stringify(summary));
+  assert.equal(decide(), 'eligible=false');
+});
 function fixture(t) {
   const root = temporary(t);
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -32,6 +84,37 @@ function fixture(t) {
   const makePlan = (event, candidate = start, runs = [history()]) => plan(event, candidate, runs, '2', root);
   return { root, git, commit, base, start, history, makePlan };
 }
+test('a reviewed reset supersedes the old tag until a post-reset promotion', t => {
+  const f = fixture(t);
+  f.git('tag', 'perf-baseline', f.start);
+  const reviewed = f.commit('apps/api/service.go', 'new schema');
+  const reset = f.commit('tests/performance/controlled-baseline.json', JSON.stringify({ version: 1, revision: reviewed }));
+  const planned = f.makePlan({ schedule: WEEKLY }, reset);
+  assert.equal(planned.baseline, reviewed);
+  assert.equal(planned.tag, f.start);
+  f.git('tag', '-f', 'perf-baseline', reset);
+  assert.equal(f.makePlan({ schedule: WEEKLY }, reset).baseline, reset);
+});
+
+test('tag writes permit forward promotion and reject rollback and stale leases', t => {
+  const f = fixture(t);
+  const remote = temporary(t);
+  f.git('init', '--bare', remote);
+  f.git('remote', 'add', 'origin', remote);
+  const next = f.commit('apps/api/service.go', 'faster');
+  const promote = (candidate, tag) => spawnSync('bash', [fileURLToPath(new URL('./promote-tag.sh', import.meta.url))], {
+    cwd: f.root, env: { ...process.env, BASELINE: f.base, EXPECTED_TAG: tag, CANDIDATE: candidate,
+      GITHUB_STEP_SUMMARY: join(f.root, 'summary') },
+  }).status;
+  assert.equal(promote(f.start, ''), 0);
+  assert.equal(promote(next, f.start), 0);
+  assert.equal(promote(f.start, next), 0);
+  assert.equal(f.git('--git-dir', remote, 'rev-parse', 'refs/tags/perf-baseline'), next);
+  const latest = f.commit('apps/api/service.go', 'faster again');
+  assert.notEqual(promote(latest, f.start), 0);
+  assert.equal(f.git('--git-dir', remote, 'rev-parse', 'refs/tags/perf-baseline'), next);
+});
+
 function loadFixture(root, profile = 'read', p95 = 4000) {
   const folder = join(root, 'ci-' + profile);
   mkdirSync(folder);

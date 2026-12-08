@@ -92,6 +92,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
@@ -100,6 +103,7 @@ jobs:
           bash tests/performance/run_test.sh
           bash tests/performance/controlled_test.sh
           bash tests/performance/load_test.sh
+          node --test tests/performance/ci.test.mjs tests/performance/k6/thresholds.test.mjs
       - name: Start isolated performance database
         run: tests/performance/run.sh up
       - name: Verify fixtures and deterministic performance budgets

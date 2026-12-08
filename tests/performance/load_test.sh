@@ -5,7 +5,7 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/tests/performance/k6" "$root/apps/api/cmd/perfhttp" "$root/bin"
 cp "$(dirname "$0")/"{run.sh,load.sh,k6.version} "$root/tests/performance/"
-touch "$root/tests/performance/k6/workload.js" "$root/apps/api/cmd/perfhttp/main.go"
+touch "$root/tests/performance/k6/thresholds.mjs" "$root/tests/performance/k6/workload.js" "$root/apps/api/cmd/perfhttp/main.go"
 cat > "$root/bin/go" <<'STUB'
 #!/usr/bin/env bash
 if [[ $1 == version ]]; then echo 'go test'; exit; fi
@@ -32,9 +32,11 @@ while True: time.sleep(0.1)
 STUB
 cat > "$root/bin/k6" <<'STUB'
 #!/usr/bin/env bash
+set -euo pipefail
 if [[ $1 == version ]]; then echo 'k6 v1.6.0 (stub)'; exit; fi
 # The runner must strip inherited cloud output/proxy/debug variables.
 [[ -z ${K6_OUT:-} && -z ${HTTP_PROXY:-} && -z ${K6_HTTP_DEBUG:-} ]]
+[[ $PERF_LATENCY_MODE == enforce || $PERF_LATENCY_MODE == advisory ]]
 while [[ $# -gt 0 ]]; do
  if [[ $1 == --summary-export ]]; then echo '{}' > "$2"; fi
  shift
@@ -72,4 +74,9 @@ if bash "$runner" load stress invalid >/dev/null 2>&1; then echo 'unbounded prof
 if CLEANUP_EXIT=1 bash "$runner" load read cleanup-failure >/dev/null 2>&1; then echo 'cleanup failure accepted' >&2; exit 1; fi
 test ! -d "$root/.local/performance/cleanup-failure"
 if find "$root/.local/performance" -path '*cleanup-failure-failed-*/PASSED' | grep -q .; then echo 'failed cleanup retained PASSED marker' >&2; exit 1; fi
+PERF_LATENCY_MODE=advisory bash "$runner" load read advisory >/dev/null
+grep -q 'latency_mode=advisory' "$root/.local/performance/advisory/environment.txt"
+if PERF_LATENCY_MODE=advisory bash "$runner" load mixed advisory-failure >/dev/null 2>&1; then echo 'advisory swallowed k6 failure' >&2; exit 1; fi
+if PERF_LATENCY_MODE=advisory VERIFY_EXIT=1 bash "$runner" load read advisory-verify >/dev/null 2>&1; then echo 'advisory swallowed SQL failure' >&2; exit 1; fi
+if PERF_LATENCY_MODE=invalid bash "$runner" load read invalid-mode >/dev/null 2>&1; then echo 'invalid policy accepted' >&2; exit 1; fi
 echo 'load runner cleanup, environment isolation, and publication tests passed'

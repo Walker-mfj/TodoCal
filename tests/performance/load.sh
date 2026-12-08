@@ -9,6 +9,8 @@ cd "$(dirname "$0")/../.."
 profile=${1:-smoke}; label=${2:-k6-$profile}
 case "$profile" in smoke) vus=2; duration=10s ;; read|mixed) vus=10; duration=30s ;; *) echo 'Profile must be smoke, read or mixed' >&2; exit 2 ;; esac
 [[ $label =~ ^[a-zA-Z0-9_-]+$ ]] || { echo 'Invalid result label' >&2; exit 2; }
+latency_mode=${PERF_LATENCY_MODE:-enforce}
+case "$latency_mode" in enforce|advisory) ;; *) echo 'Invalid PERF_LATENCY_MODE' >&2; exit 2 ;; esac
 result=".local/performance/$label"
 [[ ! -e $result ]] || { echo 'Result label already exists' >&2; exit 2; }
 version=$(cat tests/performance/k6.version)
@@ -52,14 +54,14 @@ trap 'exit 143' TERM
   go version -m "$pending/perfhttp"
   "$k6_bin" version
   uname -a
-  echo "profile=$profile vus=$vus duration=$duration target=http://127.0.0.1:55440"
+  echo "profile=$profile vus=$vus duration=$duration target=http://127.0.0.1:55440 latency_mode=$latency_mode"
   echo 'direct API; same-host load generator; scheduler/exporters off; fixed guarded pool max=4'
   echo 'cache_state=unmeasured; no flush; login/setup excluded from workload-tagged latency'
   echo 'ps samples are cumulative CPU and RSS for API only; DB/host disk and pool/lock telemetry are not measured'
   echo 'No production capacity claim. Only compare equivalent fixture/runtime metadata and workloads.'
 } > "$pending/environment.txt"
 mkdir -p "$pending/harness"
-cp tests/performance/k6/workload.js "$pending/harness/"
+cp tests/performance/k6/workload.js tests/performance/k6/thresholds.mjs "$pending/harness/"
 cp apps/api/cmd/perfhttp/*.go "$pending/harness/"
 python3 - "$pending/harness" > "$pending/harness.sha256" <<'PYHASH'
 import hashlib, pathlib, sys
@@ -87,7 +89,7 @@ printf '{}\n' > "$pending/k6-config.json"
 # An empty environment prevents inherited K6_OUT/cloud credentials/debug options,
 # HTTP proxies or arbitrary remote targets from altering this local experiment.
 env -i PATH="$PATH" HOME="$HOME" PERF_MANIFEST="$(pwd)/$pending/manifest.json" \
-  PERF_SCENARIO="$profile" PERF_VUS="$vus" PERF_DURATION="$duration" \
+  PERF_SCENARIO="$profile" PERF_VUS="$vus" PERF_DURATION="$duration" PERF_LATENCY_MODE="$latency_mode" \
   "$k6_bin" run --config "$pending/k6-config.json" --summary-export "$pending/summary.json" \
   tests/performance/k6/workload.js 2>&1 | tee "$pending/k6.txt"
 kill "$server"

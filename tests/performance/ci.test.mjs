@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { benchmarkRows, expectedCases, loadRows, NIGHTLY, plan, relevant, report, WEEKLY } from './ci.mjs';
+
+function temporary(t) {
+  const root = mkdtempSync(join(tmpdir(), 'todocal-perf-ci-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+function fixture(t) {
+  const root = temporary(t);
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('config', 'user.email', 'fixture@example.invalid');
+  git('config', 'user.name', 'Fixture');
+  const commit = (name, content) => {
+    const path = join(root, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+    git('add', '.'); git('commit', '-qm', 'fixture');
+    return git('rev-parse', 'HEAD');
+  };
+  const base = commit('apps/api/service.go', 'original');
+  const start = commit('tests/performance/controlled-baseline.json', JSON.stringify({ version: 1, revision: base }));
+  const history = (suite = 'nightly', overrides = {}) => ({ id: 1, event: 'schedule', conclusion: 'success', head_sha: start,
+    display_title: `Performance scheduled ${suite}`, ...overrides });
+  const makePlan = (event, candidate = start, runs = [history()]) => plan(event, candidate, runs, '2', root);
+  return { root, git, commit, base, start, history, makePlan };
+}
+function loadFixture(root, profile = 'read', p95 = 4000) {
+  const folder = join(root, 'ci-' + profile);
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'PASSED'), 'PASSED');
+  writeFileSync(join(folder, 'verification.json'), '{"correctness":"passed"}');
+  writeFileSync(join(folder, 'summary.json'), JSON.stringify({ metrics: {
+    'http_req_duration{phase:workload}': { med: 100, 'p(95)': p95, 'p(99)': typeof p95 === 'number' ? p95 + 1 : p95 },
+    'http_req_duration{name:create_task}': { med: 0, 'p(95)': 0, 'p(99)': 0 },
+  } }));
+  return folder;
+}
+
+test('docs skip and backend changes run', t => {
+  const f = fixture(t);
+  assert.equal(f.makePlan({ schedule: NIGHTLY }, f.commit('apps/api/README.md', 'docs')).run, false);
+  const p = f.makePlan({ schedule: NIGHTLY }, f.commit('apps/api/service.go', 'changed'));
+  assert.equal(p.run, true);
+  assert.deepEqual(p.changed, ['apps/api/service.go']);
+  assert.deepEqual(p.experiments, ['benchmark', 'k6']);
+});
+test('weekly history is independent and does not duplicate benchmarks', t => {
+  const f = fixture(t);
+  const p = f.makePlan({ schedule: WEEKLY });
+  assert.equal(p.run, true);
+  assert.deepEqual(p.experiments, ['controlled', 'k6']);
+  assert.equal(f.makePlan({ schedule: WEEKLY }, f.start, [f.history('weekly')]).run, false);
+});
+test('failed/manual runs do not advance history; manual suites force a run', t => {
+  const f = fixture(t);
+  for (const overrides of [{ event: 'workflow_dispatch' }, { conclusion: 'failure' }]) {
+    assert.equal(f.makePlan({ schedule: NIGHTLY }, f.start, [f.history('nightly', overrides)]).run, true);
+  }
+  assert.equal(f.makePlan({ inputs: { suite: 'weekly' } }, f.start, [f.history('weekly')]).run, true);
+});
+test('dependency, migration, harness and baseline changes are relevant', () => {
+  for (const path of ['apps/api/go.mod', 'apps/api/internal/database/migrations/001.sql',
+    'tests/performance/controlled-baseline.json', '.github/workflows/performance-scheduled.yml', 'scripts/testIntegration.sh', 'Makefile']) {
+    assert.equal(relevant(path), true, path);
+  }
+  for (const path of ['apps/web/app/page.tsx', 'tests/performance/README.md', 'docs/features.md']) assert.equal(relevant(path), false, path);
+});
+test('deleted backend files are relevant', t => {
+  const f = fixture(t);
+  f.git('rm', 'apps/api/service.go'); f.git('commit', '-qm', 'remove');
+  assert.equal(f.makePlan({ schedule: NIGHTLY }, f.git('rev-parse', 'HEAD')).run, true);
+});
+test('invalid candidate or baseline is rejected', t => {
+  const f = fixture(t);
+  for (const candidate of ['main', f.start + '\n']) assert.throws(() => f.makePlan({ schedule: NIGHTLY }, candidate), /full commit SHA/);
+  writeFileSync(join(f.root, 'tests/performance/controlled-baseline.json'), '{"version":1,"revision":"main"}');
+  assert.throws(() => f.makePlan({ schedule: NIGHTLY }), /invalid reviewed/);
+});
+test('slow load is advisory, with inactive endpoints omitted', t => {
+  const root = temporary(t);
+  loadFixture(root, 'read'); loadFixture(root, 'mixed');
+  const text = report('k6', 'success', root, 'a'.repeat(40), '');
+  assert.match(text, /Latency advisory/);
+  assert.doesNotMatch(text, /create_task/);
+  assert.match(text, /SQL verification/);
+});
+test('missing load evidence is rejected', t => {
+  const root = temporary(t);
+  const folder = loadFixture(root);
+  assert.throws(() => report('k6', 'success', root, 'a'.repeat(40), ''), /missing load/);
+  unlinkSync(join(folder, 'PASSED'));
+  assert.throws(() => loadRows(folder), /missing load/);
+});
+test('failed runs never report partial samples as success', t => {
+  const text = report('k6', 'failure', temporary(t), 'a'.repeat(40), '');
+  assert.match(text, /no valid performance conclusion/);
+  assert.doesNotMatch(text, /checks, SQL verification and fixture cleanup passed/);
+});
+test('invalid latency values fail closed instead of being coerced', t => {
+  for (const value of [null, true, '4000', -1]) {
+    const root = temporary(t);
+    loadFixture(root, 'read', value);
+    assert.throws(() => loadRows(join(root, 'ci-read')), /invalid measurement/);
+  }
+});
+test('benchmark requires samples and reports medians', t => {
+  const path = join(temporary(t), 'benchmarks.txt');
+  writeFileSync(path, 'BenchmarkCase-2 3 10 ns/op 20 B/op\nBenchmarkCase-2 3 30 ns/op 40 B/op\n');
+  assert.equal(benchmarkRows(path).BenchmarkCase['ns/op'], 20);
+  writeFileSync(path, 'PASS\n');
+  assert.throws(() => benchmarkRows(path), /no benchmark samples/);
+});
+test('missing cases, repetitions or wrong iteration counts cannot pass', t => {
+  const path = join(temporary(t), 'benchmarks.txt');
+  const row = 'BenchmarkCase-2 3 10 ns/op 20 B/op 2 allocs/op\n';
+  writeFileSync(path, row.repeat(6));
+  assert.equal(benchmarkRows(path, new Set(['BenchmarkCase'])).BenchmarkCase['ns/op'], 10);
+  assert.throws(() => benchmarkRows(path, new Set(['BenchmarkCase', 'BenchmarkMissing'])), /matrix/);
+  writeFileSync(path, row.repeat(5));
+  assert.throws(() => benchmarkRows(path, new Set(['BenchmarkCase'])), /six-sample/);
+  writeFileSync(path, row.replace(' 3 ', ' 1 ').repeat(6));
+  assert.throws(() => benchmarkRows(path, new Set(['BenchmarkCase'])), /iteration count/);
+});
+test('controlled report requires comparison evidence', t => {
+  assert.throws(() => report('controlled', 'success', temporary(t), 'a'.repeat(40), 'b'.repeat(40)), /ENOENT/);
+});
+test('known benchmark matrices cover all families', () => {
+  assert.equal(expectedCases('legacy').size, 24);
+  assert.equal(expectedCases('calendar').size, 16);
+  assert.equal(expectedCases('transaction').size, 24);
+});
+test('CLI writes Actions outputs and fails visibly for missing report evidence', t => {
+  const f = fixture(t);
+  const event = join(f.root, 'event.json');
+  const history = join(f.root, 'history.json');
+  const output = join(f.root, 'output.txt');
+  const summary = join(f.root, 'summary.md');
+  writeFileSync(event, JSON.stringify({ schedule: NIGHTLY }));
+  writeFileSync(history, JSON.stringify({ workflow_runs: [f.history()] }));
+  const cli = fileURLToPath(new URL('./ci.mjs', import.meta.url));
+  const env = { ...process.env, GITHUB_EVENT_PATH: event, GITHUB_SHA: f.start, GITHUB_RUN_ID: '2', GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary };
+  const run = args => spawnSync(process.execPath, [cli, ...args], { cwd: f.root, env, encoding: 'utf8' });
+  assert.equal(run(['plan', '--history', history]).status, 0);
+  assert.match(readFileSync(output, 'utf8'), /run=false\nmatrix=\{"experiment":\["benchmark","k6"\]\}/);
+  assert.equal(JSON.parse(readFileSync(join(f.root, '.local/performance/schedule-plan.json'), 'utf8')).candidate, f.start);
+  assert.equal(run(['report', '--experiment', 'k6', '--status', 'success', '--candidate', f.start]).status, 1);
+  assert.match(readFileSync(summary, 'utf8'), /No valid comparison published/);
+  assert.equal(run(['report', '--unknown', 'value']).status, 1);
+});

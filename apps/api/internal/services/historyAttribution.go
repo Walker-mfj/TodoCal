@@ -41,8 +41,12 @@ func restoredAttribution(ctx context.Context, tx pgx.Tx, user string, before Tas
 	if err != nil {
 		return nil, err
 	}
+	return decodeRestoredAttribution(raw, before)
+}
+
+func decodeRestoredAttribution(raw []byte, before Task) (map[string]string, error) {
 	var saved deletionState
-	if err = json.Unmarshal(raw, &saved); err != nil {
+	if err := json.Unmarshal(raw, &saved); err != nil {
 		return nil, err
 	}
 	// Never reuse provenance from an earlier deletion or a different schedule.

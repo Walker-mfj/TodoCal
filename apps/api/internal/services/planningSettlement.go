@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"focuscalendar/internal/database"
@@ -47,10 +48,8 @@ func Settle(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time) (b
 		if e = Materialize(ctx, tx, user, zone, *first, end, now); e != nil {
 			return false, e
 		}
-		for date := *first; date < end; date = localdate.Add(date, 1) {
-			if e = Finalize(ctx, tx, user, zone, date, now); e != nil {
-				return false, e
-			}
+		if e = finalizeRange(ctx, tx, user, zone, *first, end, now, loc, nil); e != nil {
+			return false, e
 		}
 	}
 	_, e = repository.AdvancePlanningCursor(ctx, tx, user, localdate.Add(end, -1))
@@ -113,40 +112,29 @@ func BeforeZoneChange(ctx context.Context, tx pgx.Tx, user, oldZone, newZone str
 	if e = Materialize(ctx, tx, user, oldZone, from, to, now); e != nil {
 		return e
 	}
-	for date := from; date < to; date = localdate.Add(date, 1) {
-		if e = finalizeAt(ctx, tx, user, oldZone, date, now, now.Add(time.Microsecond)); e != nil {
-			return e
-		}
-	}
-	return nil
+	cutoff := now.Add(time.Microsecond)
+	return finalizeRange(ctx, tx, user, oldZone, from, to, now, oldLoc, &cutoff)
 }
 
 // Preserve every accepted entry and append only previously unattributed tasks
 // when a reopened date ends in the current account zone.
 func settleReopenedDays(ctx context.Context, tx pgx.Tx, user, zone, today string, now time.Time) error {
-	rows, err := tx.Query(ctx, `SELECT DISTINCT task_local_date(t)::text FROM tasks t WHERE t.user_id=$1 AND t.deleted_at IS NULL AND task_local_date(t)<$2::date AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=t.user_id AND p.task_id=t.id)`, user, today)
+	dates, err := repository.ListReopenedDates(ctx, tx, user, today)
 	if err != nil {
 		return err
 	}
-	var dates []string
-	for rows.Next() {
-		var date string
-		if err = rows.Scan(&date); err != nil {
-			rows.Close()
+	for chunk := range slices.Chunk(dates, 31) {
+		// A previously empty date may need its first header. As in the
+		// scalar path these live contributions increment its revision.
+		zeros := make([]int, len(chunk))
+		if err := repository.InsertSettlementHeaders(ctx, tx, user, zone, now, chunk, zeros, zeros, true); err != nil {
 			return err
 		}
-		dates = append(dates, date)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return err
-	}
-	for _, date := range dates {
-		if _, err := repository.EnsureSnapshot(ctx, tx, user, date, zone, now); err != nil {
-			return err
+		days := make([]repository.SettlementDay, len(chunk))
+		for i, date := range chunk {
+			days[i] = repository.SettlementDay{Date: date, Exists: true}
 		}
-		if err := supplementSnapshot(ctx, tx, user, zone, date); err != nil {
+		if err := settleSnapshotDays(ctx, tx, user, zone, now, days, nil); err != nil {
 			return err
 		}
 	}

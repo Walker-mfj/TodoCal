@@ -3,23 +3,16 @@ package services
 import (
 	"context"
 	"encoding/json"
-	"focuscalendar/internal/models"
+	"maps"
 	"slices"
 	"time"
 
 	"focuscalendar/internal/localdate"
+	"focuscalendar/internal/models"
 	"focuscalendar/internal/repository"
 
 	"github.com/jackc/pgx/v5"
 )
-
-func endedEntries(ctx context.Context, tx pgx.Tx, user, zone, date string, cutoff time.Time) ([]Entry, error) {
-	list, e := repository.ListHistoricalTaskStates(ctx, tx, user, date, cutoff, zone)
-	if e != nil {
-		return nil, e
-	}
-	return snapshotEntries(ctx, tx, user, zone, list)
-}
 
 // Enrichment is read once per distinct group set, while input order and
 // historical task projections remain the same as scalar enrich.
@@ -56,92 +49,140 @@ func snapshotEntries(ctx context.Context, tx pgx.Tx, user, zone string, tasks []
 	return entries, nil
 }
 
-// All chunks remain in the caller's account transaction. A later chunk error
-// aborts that transaction, including its snapshot header and earlier chunks.
-func writeSnapshotEntries(ctx context.Context, tx pgx.Tx, user, date string, entries []Entry, supplemental bool) (bool, error) {
-	changed := false
-	for chunk := range slices.Chunk(entries, 500) {
-		batch := make([]repository.SnapshotEntryInsert, 0, len(chunk))
-		for _, entry := range chunk {
-			raw, err := json.Marshal(entry)
-			if err != nil {
-				return false, err
-			}
-			batch = append(batch, repository.SnapshotEntryInsert{TaskID: entry.Task.ID, State: raw})
-		}
-		inserted, err := repository.InsertSnapshotEntries(ctx, tx, user, date, batch, supplemental)
-		if err != nil {
-			return false, err
-		}
-		changed = changed || inserted > 0
-	}
-	return changed, nil
-}
-
 func Finalize(ctx context.Context, tx pgx.Tx, user, zone, date string, now time.Time) error {
-	loc, e := time.LoadLocation(zone)
-	if e != nil {
-		return e
-	}
-	return finalizeAt(ctx, tx, user, zone, date, now, localdate.Boundary(localdate.Add(date, 1), loc))
-}
-
-func finalizeAt(ctx context.Context, tx pgx.Tx, user, zone, date string, now, cutoff time.Time) error {
-	var exists bool
-	if e := repository.SnapshotExists(ctx, tx, user, date, &exists); e != nil {
-		return e
-	}
-	if exists {
-		return supplementSnapshot(ctx, tx, user, zone, date)
-	}
-	entries, e := endedEntries(ctx, tx, user, zone, date, cutoff)
-	if e != nil {
-		return e
-	}
-	if len(entries) == 0 {
-		var touched bool
-		e = repository.DayHasHistory(ctx, tx, user, date, &touched)
-		if e != nil {
-			return e
-		}
-		if !touched {
-			return nil
-		}
-	}
-	complete := 0
-	for _, entry := range entries {
-		if entry.Task.Status == "complete" {
-			complete++
-		}
-	}
-	_, e = repository.InsertSnapshot(ctx, tx, user, date, zone, len(entries), complete, now)
-	if e != nil {
-		return e
-	}
-	_, e = writeSnapshotEntries(ctx, tx, user, date, entries, false)
-	return e
-}
-
-// Add only previously unattributed contributions; accepted entry payloads stay
-// intact, including when a forward zone jump seals a reopened date early.
-func supplementSnapshot(ctx context.Context, tx pgx.Tx, user, zone, date string) error {
-	tasks, err := repository.ListUnattributedTasks(ctx, tx, user, date)
+	loc, err := time.LoadLocation(zone)
 	if err != nil {
 		return err
+	}
+	return finalizeRange(ctx, tx, user, zone, date, localdate.Add(date, 1), now, loc, nil)
+}
+
+// Ordinary dates use their own next local midnight, including DST changes.
+// A forward zone change instead seals every crossed date at the command time.
+func finalizeRange(ctx context.Context, tx pgx.Tx, user, zone, from, to string, now time.Time, loc *time.Location, fixedCutoff *time.Time) error {
+	var dates []string
+	cutoffs := map[string]time.Time{}
+	for date := from; date < to; date = localdate.Add(date, 1) {
+		dates = append(dates, date)
+		if fixedCutoff != nil {
+			cutoffs[date] = *fixedCutoff
+		} else {
+			cutoffs[date] = localdate.Boundary(localdate.Add(date, 1), loc)
+		}
+	}
+	days, err := repository.ListSettlementDays(ctx, tx, user, dates)
+	if err != nil {
+		return err
+	}
+	return settleSnapshotDays(ctx, tx, user, zone, now, days, cutoffs)
+}
+
+func settleSnapshotDays(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time, days []repository.SettlementDay, cutoffs map[string]time.Time) error {
+	var newDates, existingDates []string
+	var boundaries []time.Time
+	for _, day := range days {
+		if day.Exists {
+			existingDates = append(existingDates, day.Date)
+		} else {
+			newDates = append(newDates, day.Date)
+			boundaries = append(boundaries, cutoffs[day.Date])
+		}
+	}
+	states := map[string][]Task{}
+	if len(newDates) > 0 {
+		var err error
+		states, err = repository.ListSettlementStates(ctx, tx, user, zone, newDates, boundaries)
+		if err != nil {
+			return err
+		}
+	}
+	if len(existingDates) > 0 {
+		tasks, err := repository.ListSettlementSupplements(ctx, tx, user, existingDates)
+		if err != nil {
+			return err
+		}
+		for _, task := range tasks {
+			date := *task.ScheduledDate
+			states[date] = append(states[date], task)
+		}
+	}
+
+	// Earlier dates have first claim, exactly as if each date had committed
+	// its entries before the next date reconstructed a moved task.
+	claimed := make(map[string]bool)
+	type destination struct {
+		date         string
+		supplemental bool
+	}
+	var targets []destination
+	var tasks []Task
+	var headerDates []string
+	var planned, completed []int
+	for _, day := range days {
+		count, complete := 0, 0
+		for _, task := range states[day.Date] {
+			if claimed[task.ID] {
+				continue
+			}
+			claimed[task.ID] = true
+			targets = append(targets, destination{day.Date, day.Exists})
+			tasks = append(tasks, task)
+			count++
+			if task.Status == "complete" {
+				complete++
+			}
+		}
+		if !day.Exists && (count > 0 || day.Touched) {
+			headerDates = append(headerDates, day.Date)
+			planned, completed = append(planned, count), append(completed, complete)
+		}
+	}
+	if len(headerDates) > 0 {
+		if err := repository.InsertSettlementHeaders(ctx, tx, user, zone, now, headerDates, planned, completed, false); err != nil {
+			return err
+		}
 	}
 	entries, err := snapshotEntries(ctx, tx, user, zone, tasks)
 	if err != nil {
 		return err
 	}
-	for i := range entries {
-		entries[i].Timezone = zone
+	var initial, supplemental []repository.DatedSnapshotEntry
+	for i, entry := range entries {
+		target := targets[i]
+		if target.supplemental {
+			entry.Timezone = zone
+		}
+		raw, err := json.Marshal(entry)
+		if err != nil {
+			return err
+		}
+		row := repository.DatedSnapshotEntry{Date: target.date, TaskID: entry.Task.ID, State: string(raw)}
+		if target.supplemental {
+			supplemental = append(supplemental, row)
+		} else {
+			initial = append(initial, row)
+		}
 	}
-	changed, err := writeSnapshotEntries(ctx, tx, user, date, entries, true)
-	if err != nil {
+	if _, err = writeDatedEntries(ctx, tx, user, initial, false); err != nil {
 		return err
 	}
-	if changed {
-		_, err = repository.RecountSnapshot(ctx, tx, user, date)
+	changed, err := writeDatedEntries(ctx, tx, user, supplemental, true)
+	if err != nil || len(changed) == 0 {
+		return err
 	}
-	return err
+	return repository.RecountSettlementDates(ctx, tx, user, changed)
+}
+
+func writeDatedEntries(ctx context.Context, tx pgx.Tx, user string, entries []repository.DatedSnapshotEntry, supplemental bool) ([]string, error) {
+	changed := map[string]bool{}
+	for chunk := range slices.Chunk(entries, 500) {
+		dates, err := repository.InsertDatedSnapshotEntries(ctx, tx, user, chunk, supplemental)
+		if err != nil {
+			return nil, err
+		}
+		for _, date := range dates {
+			changed[date] = true
+		}
+	}
+	return slices.Collect(maps.Keys(changed)), nil
 }

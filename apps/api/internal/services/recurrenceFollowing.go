@@ -101,12 +101,11 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		return Task{}, Invalid("This and following cannot move repetitions into the past")
 	}
 	// A protected selected task cannot represent an edit which leaves it unchanged.
-	var selectedProtected bool
-	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM focus_sessions WHERE user_id=$1 AND task_id=$2)`, user, selected.ID).Scan(&selectedProtected)
+	states, err := tailEditStates(ctx, tx, user, sr.ID, cutoff)
 	if err != nil {
 		return Task{}, err
 	}
-	if selected.Status == "complete" || selectedProtected {
+	if selected.Status == "complete" || states[selected.ID].protected {
 		return Task{}, Invalid("Completed or focused occurrences can only be edited individually")
 	}
 	template := applyFields(sr.Task, in, fields)
@@ -201,73 +200,49 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 	if _, err = repository.ClearShiftedInvalidTimeExceptions(ctx, tx, user, newID, offset, today); err != nil {
 		return Task{}, err
 	}
-	for _, old := range affected {
-		old = projectTask(old, zone)
-		before := old
+	reparented := make([]taskChange, 0, len(affected))
+	var excluded, restore, editable []Task
+	for _, original := range affected {
+		before := projectTask(original, zone)
+		old := before
 		old.SeriesID = &newID
 		old.Revision++
-		// Ownership changes are journaled even for protected/deleted tasks;
-		// they do not revise accepted historical snapshots.
-		if err = Event(ctx, tx, user, zone, "series_reparented", now, &before, old); err != nil {
-			return Task{}, err
-		}
-		if old.Status == "complete" || old.ScheduledDate == nil || *old.ScheduledDate < today {
+		reparented = append(reparented, taskChange{Before: &before, After: old, Kind: "series_reparented", Zone: zone, At: now, AdjustHistory: true})
+		state := states[old.ID]
+		if old.Status == "complete" || old.ScheduledDate == nil || *old.ScheduledDate < today || state.protected {
 			continue
 		}
-		var protected bool
-		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM focus_sessions WHERE user_id=$1 AND task_id=$2) OR EXISTS(SELECT 1 FROM daily_plan_entries WHERE user_id=$1 AND task_id=$2)`, user, old.ID).Scan(&protected)
-		if err != nil {
-			return Task{}, err
-		}
-		if protected {
-			continue
-		}
-		restoredFromRule := false
 		matchesRule := localdate.Days(cutoff, *old.OriginalOccurrenceDate)%rule.IntervalDays == 0 &&
 			(rule.EndDate == nil || localdate.Add(*old.OriginalOccurrenceDate, offset) <= *rule.EndDate)
-		if changesRule && matchesRule && old.DeletedAt != nil && old.ScheduledDate != nil && *old.ScheduledDate >= today {
-			// Only rule-excluded slots may return automatically. Explicit user
-			// deletions remain durable across any number of splits.
-			tag, e := tx.Exec(ctx, `DELETE FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=$3 AND reason='rule_excluded'`, user, newID, old.OriginalOccurrenceDate)
-			if e != nil {
-				return Task{}, e
-			}
-			if tag.RowsAffected() > 0 {
-				restoredFromRule = true
-				old, err = RestoreTask(ctx, tx, user, zone, old.ID, now, old.Revision)
-				if err != nil {
-					return Task{}, err
-				}
-				old = projectTask(old, zone)
-			}
-		}
 		if old.DeletedAt != nil {
-			continue
-		}
-		if changesRule && !matchesRule {
-			// Explicitly moved exceptions remain accepted overrides even off cadence.
-			var moved bool
-			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=$3::date AND reason='moved')`, user, newID, old.OriginalOccurrenceDate).Scan(&moved)
-			if err != nil {
-				return Task{}, err
-			}
-			if moved {
+			// Only slots excluded by an earlier rule can return automatically.
+			if !changesRule || !matchesRule || state.exception != "rule_excluded" {
 				continue
 			}
-			if _, err = repository.SoftDeleteTask(ctx, tx, user, old.ID, now); err != nil {
-				return Task{}, err
-			}
-			after := old
-			after.Revision++
-			after.UpdatedAt = now
-			after.DeletedAt = &now
-			if err = Exception(ctx, tx, user, after, "rule_excluded", now); err != nil {
-				return Task{}, err
-			}
-			if err = Event(ctx, tx, user, zone, "rule_excluded", now, &old, after); err != nil {
-				return Task{}, err
+			restore = append(restore, old)
+		} else if changesRule && !matchesRule {
+			if state.exception != "moved" {
+				excluded = append(excluded, old)
 			}
 			continue
+		}
+		editable = append(editable, old)
+	}
+	if err = recordTaskChanges(ctx, tx, user, reparented); err != nil {
+		return Task{}, err
+	}
+	if err = deleteOccurrences(ctx, tx, user, zone, "rule_excluded", now, excluded); err != nil {
+		return Task{}, err
+	}
+	restored, err := restoreRuleOccurrences(ctx, tx, user, zone, now, restore)
+	if err != nil {
+		return Task{}, err
+	}
+	edits := make([]occurrenceEdit, 0, len(editable))
+	for _, old := range editable {
+		t, restoredFromRule := restored[old.ID]
+		if restoredFromRule {
+			old = projectTask(t, zone)
 		}
 		next := applyFields(old.TaskInput, in, fields)
 		date := localdate.Add(*old.ScheduledDate, delta)
@@ -291,16 +266,15 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		if old.ID == selected.ID {
 			selectedEndpoints = endpoints
 		}
-		if _, err = UpdateTask(ctx, tx, user, zone, now, old, next, selectedEndpoints...); err != nil {
+		edit, err := prepareOccurrenceEdit(zone, now, old, next, selectedEndpoints...)
+		if err != nil {
 			return Task{}, err
 		}
-		if restoredFromRule {
-			// Normalizing a restored slot is not an explicit user move. Do not
-			// turn it into a durable exception on the next cadence change.
-			if _, err = tx.Exec(ctx, `DELETE FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=$3 AND reason='moved'`, user, newID, old.OriginalOccurrenceDate); err != nil {
-				return Task{}, err
-			}
-		}
+		edit.restored = restoredFromRule
+		edits = append(edits, edit)
+	}
+	if _, err = saveOccurrenceEdits(ctx, tx, user, zone, now, edits, selected); err != nil {
+		return Task{}, err
 	}
 	return GetTask(ctx, tx, user, selected.ID)
 }
@@ -311,34 +285,6 @@ type tailUndo struct {
 	Kind           string           `json:"kind"`
 	PreviousCutoff *string          `json:"previousCutoff"`
 	Tasks          map[string]int64 `json:"tasks"`
-}
-
-// Use the same eligibility rules for preview and mutation. Lazy, unmaterialized
-// slots cannot be completed and need not be generated just to preview deletion.
-func deletableFollowingTasks(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time, seriesID, cutoff string) ([]Task, error) {
-	tasks, err := tailTasks(ctx, tx, user, seriesID, cutoff)
-	if err != nil {
-		return nil, err
-	}
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		return nil, err
-	}
-	today := now.In(loc).Format("2006-01-02")
-	var eligible []Task
-	for _, t := range tasks {
-		if t.DeletedAt != nil || (t.ScheduledDate != nil && *t.ScheduledDate < today) {
-			continue
-		}
-		finalized, e := repository.TaskHasHistoricalAttribution(ctx, tx, user, t.ID)
-		if e != nil {
-			return nil, e
-		}
-		if !finalized {
-			eligible = append(eligible, t)
-		}
-	}
-	return eligible, nil
 }
 
 func FollowingDeletionPreviewCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, error) {
@@ -356,15 +302,13 @@ func FollowingDeletionPreviewCommand(ctx context.Context, tx pgx.Tx, p Principal
 	if _, err = followingSeries(ctx, tx, p.ID, zone, now, selected, sr.Revision); err != nil {
 		return nil, err
 	}
-	tasks, err := deletableFollowingTasks(ctx, tx, p.ID, zone, now, sr.ID, *selected.OriginalOccurrenceDate)
+	loc, err := time.LoadLocation(zone)
 	if err != nil {
 		return nil, err
 	}
-	count := 0
-	for _, t := range tasks {
-		if t.Status == "complete" {
-			count++
-		}
+	count, err := repository.CountCompletedDeletableTail(ctx, tx, p.ID, sr.ID, *selected.OriginalOccurrenceDate, now.In(loc).Format("2006-01-02"))
+	if err != nil {
+		return nil, err
 	}
 	return map[string]any{"completedCount": count, "taskRevision": selected.Revision, "seriesRevision": sr.Revision}, nil
 }
@@ -374,7 +318,11 @@ func DeleteFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		return nil, err
 	}
 	cutoff := *selected.OriginalOccurrenceDate
-	tasks, err := deletableFollowingTasks(ctx, tx, user, zone, now, sr.ID, cutoff)
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := repository.DeletableTailTasks(ctx, tx, user, sr.ID, cutoff, now.In(loc).Format("2006-01-02"))
 	if err != nil {
 		return nil, err
 	}
@@ -387,10 +335,10 @@ func DeleteFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		if t.Status == "complete" && !confirmCompleted {
 			return nil, Invalid("Confirm deletion of completed future occurrences; their history will be retained")
 		}
-		if err = DeleteTask(ctx, tx, user, zone, now, t); err != nil {
-			return nil, err
-		}
 		undo.Tasks[t.ID] = t.Revision + 1
+	}
+	if err = deleteOccurrences(ctx, tx, user, zone, "deleted", now, tasks); err != nil {
+		return nil, err
 	}
 	raw, _ := json.Marshal(undo)
 	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,stop_undo=$4,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff, raw)

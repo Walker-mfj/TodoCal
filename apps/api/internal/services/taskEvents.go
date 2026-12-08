@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -52,31 +51,17 @@ func recordTaskEvent(ctx context.Context, tx pgx.Tx, user, zone, kind string, no
 			}
 		}
 	}
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		return err
-	}
 	after = projectTask(after, zone)
 	if before != nil {
 		projected := projectTask(*before, zone)
 		before = &projected
 	}
-	var old []byte
-	if before != nil {
-		old, err = json.Marshal(before)
-		if err != nil {
-			return err
-		}
-	}
-	next, err := json.Marshal(deletionState{Task: after, HistoricalAttribution: attribution})
+	change := taskChange{Before: before, After: after, Kind: kind, At: now, Zone: zone, AdjustHistory: adjustHistory}
+	event, err := change.eventRow(attribution)
 	if err != nil {
 		return err
 	}
-	historical := len(attribution) > 0 || (after.ScheduledDate != nil && *after.ScheduledDate < now.In(loc).Format("2006-01-02"))
-	if before != nil && before.ScheduledDate != nil && *before.ScheduledDate < now.In(loc).Format("2006-01-02") {
-		historical = true
-	}
-	_, err = repository.InsertTaskEvent(ctx, tx, user, uuid.NewString(), after.ID, kind, now, now.In(loc).Format("2006-01-02"), zone, old, next, adjustHistory && historical && kind != "group_cleared" && kind != "series_reparented")
+	_, err = repository.InsertTaskEvent(ctx, tx, user, uuid.NewString(), after.ID, kind, now, event.Date, zone, event.Before, event.After, event.Historical)
 	if err != nil {
 		return err
 	}

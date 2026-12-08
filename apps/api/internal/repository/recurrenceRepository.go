@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"focuscalendar/internal/models"
@@ -25,50 +24,6 @@ func ListMaterializableSeries(ctx context.Context, db DBTX, userID string, from 
 		return nil, err
 	}
 	return pgx.CollectRows(rows, scanMaterializableSeries)
-}
-
-// OccurrenceSlot carries both the immutable series slot and its resolved report date.
-type OccurrenceSlot struct {
-	Original string
-	Date     string
-	StartAt  *time.Time
-}
-
-// OccurrencesMaterialized preserves the scalar guard, but executes bounded sets
-// in one round trip. Callers hold the account lock and must finish one series'
-// writes before checking another: explicit creation can introduce snapshots.
-func OccurrencesMaterialized(ctx context.Context, db DBTX, user, series string, slots []OccurrenceSlot, explicit, zone string) ([]bool, error) {
-	out := make([]bool, 0, len(slots))
-	for chunk := range slices.Chunk(slots, 500) {
-		originals, dates := make([]string, len(chunk)), make([]string, len(chunk))
-		starts := make([]*time.Time, len(chunk))
-		for i, slot := range chunk {
-			originals[i], dates[i], starts[i] = slot.Original, slot.Date, slot.StartAt
-		}
-		rows, err := db.Query(ctx, `SELECT
-   EXISTS(SELECT 1 FROM recurrence_series WHERE user_id=$1 AND id=$2 AND original_cutoff <= c.original::date)
-   OR EXISTS(SELECT 1 FROM tasks WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=c.original::date)
-   OR EXISTS(SELECT 1 FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date=c.original::date)
-   OR ($2::text<>$6 AND EXISTS(SELECT 1 FROM daily_snapshots WHERE user_id=$1 AND date=c.date::date AND NOT (c.start_at IS NOT NULL AND c.start_at >= ((c.date::date+1)::timestamp AT TIME ZONE timezone) AND c.start_at < ((c.date::date+1)::timestamp AT TIME ZONE $7))))
-   FROM unnest($3::text[], $4::text[], $5::timestamptz[]) WITH ORDINALITY AS c(original,date,start_at,ordinal) ORDER BY c.ordinal`, user, series, originals, dates, starts, explicit, zone)
-		if err != nil {
-			return nil, err
-		}
-		found, err := pgx.CollectRows(rows, pgx.RowTo[bool])
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, found...)
-	}
-	return out, nil
-}
-
-func InsertInvalidTimeException(ctx context.Context, db DBTX, userID string, seriesID string, date string, now time.Time) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `INSERT INTO recurrence_exceptions(user_id,series_id,original_occurrence_date,reason,created_at) VALUES($1,$2,$3,'invalid_local_time',$4) ON CONFLICT DO NOTHING`, userID, seriesID, date, now)
-}
-
-func InsertOccurrence(ctx context.Context, db DBTX, userID string, taskID string, title string, description string, groupID *string, priority string, date string, startTime *string, endTime *string, deadline *time.Time, estimatedPomodoros *int, now time.Time, seriesID string, original string, focusMinutes *int, endDate *string, startAt, endAt *time.Time) (models.Task, error) {
-	return ScanTask(db.QueryRow(ctx, `INSERT INTO tasks(user_id,id,title,description,group_id,priority,scheduled_date,start_time,end_time,deadline,estimated_pomodoros,created_at,updated_at,series_id,original_occurrence_date,focus_minutes,scheduled_end_date,scheduled_start_at,scheduled_end_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14,$15,$16,$17,$18) RETURNING `+TaskColumns, userID, taskID, title, description, groupID, priority, date, startTime, endTime, deadline, estimatedPomodoros, now, seriesID, original, focusMinutes, endDate, startAt, endAt))
 }
 
 func ReadSeriesStopState(ctx context.Context, db DBTX, userID string, seriesID string, resultRev *int64, resultStopped **string) error {

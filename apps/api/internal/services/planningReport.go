@@ -71,12 +71,8 @@ func DayAt(ctx context.Context, tx pgx.Tx, user, zone, date string, cutoff time.
 		return out, e
 	}
 	out.Planned = len(states)
-	for _, state := range states {
-		entry, err := enrich(ctx, tx, user, projectTask(state.Task, state.Timezone))
-		if err != nil {
-			return out, err
-		}
-		entry.Timezone = state.Timezone
+	for _, entry := range states {
+		entry.Task = projectTask(entry.Task, entry.Timezone)
 		out.Entries = append(out.Entries, entry)
 		if entry.Task.Status == "complete" {
 			out.Completed++

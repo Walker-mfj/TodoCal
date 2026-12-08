@@ -20,7 +20,8 @@ func ListComparisonTaskStates(ctx context.Context, db DBTX, user, date, zone str
  LEFT JOIN daily_plan_entries p ON p.user_id=$1 AND p.task_id=l.task_id AND p.date=$2::date
  LEFT JOIN daily_snapshots s ON s.user_id=p.user_id AND s.date=p.date
  WHERE NOT EXISTS(SELECT 1 FROM daily_plan_entries other WHERE other.user_id=$1 AND other.task_id=l.task_id AND other.date<>$2::date)
- ) SELECT after_state,zone FROM attributed WHERE kind<>'deleted'
+ ) SELECT after_state,zone,g.name,g.color FROM attributed
+ LEFT JOIN groups g ON g.user_id=$1 AND g.id=(after_state->>'groupId')::uuid WHERE kind<>'deleted'
  AND COALESCE(((after_state->>'scheduledStartAt')::timestamptz AT TIME ZONE zone)::date,(after_state->>'scheduledDate')::date)=$2::date
  ORDER BY after_state->>'startTime' NULLS FIRST,task_id`, user, date, cutoff, zone)
 	if err != nil {
@@ -28,7 +29,7 @@ func ListComparisonTaskStates(ctx context.Context, db DBTX, user, date, zone str
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Entry, error) {
 		var entry models.Entry
-		err := row.Scan(&entry.Task, &entry.Timezone)
+		err := row.Scan(&entry.Task, &entry.Timezone, &entry.GroupName, &entry.GroupColor)
 		return entry, err
 	})
 }

@@ -43,6 +43,12 @@ func materializeSelected(ctx context.Context, tx pgx.Tx, user, zone, from, to st
 	if e != nil {
 		return e
 	}
+	pending := make([]materializationSlot, 0)
+	flush := func() error {
+		err := materializeSlots(ctx, tx, user, zone, pending, explicit, loc, now)
+		pending = pending[:0]
+		return err
+	}
 	for _, sr := range all {
 		seriesLoc, err := time.LoadLocation(sr.Timezone)
 		if err != nil {
@@ -62,12 +68,6 @@ func materializeSelected(ctx context.Context, tx pgx.Tx, user, zone, from, to st
 		anchor := localdate.Add(*sr.Task.ScheduledDate, sr.ScheduleOffset)
 		if remainder := localdate.Days(anchor, seriesFrom) % sr.IntervalDays; remainder != 0 {
 			seriesFrom = localdate.Add(seriesFrom, sr.IntervalDays-remainder)
-		}
-		pending := make([]materializationSlot, 0, min(500, max(0, localdate.Days(seriesFrom, seriesTo)/sr.IntervalDays+1)))
-		flush := func() error {
-			err := materializeSlots(ctx, tx, user, zone, sr, pending, explicit, loc, now)
-			pending = pending[:0]
-			return err
 		}
 		for date := seriesFrom; date < seriesTo; date = localdate.Add(date, sr.IntervalDays) {
 			original := localdate.Add(date, -sr.ScheduleOffset)
@@ -95,62 +95,77 @@ func materializeSelected(ctx context.Context, tx pgx.Tx, user, zone, from, to st
 			if startAt != nil {
 				reportDate = startAt.In(loc).Format("2006-01-02")
 			}
-			pending = append(pending, materializationSlot{OccurrenceSlot: repository.OccurrenceSlot{Original: original, Date: reportDate, StartAt: startAt}, input: in, endAt: endAt, invalid: invalid})
-			if len(pending) == 500 {
+			pending = append(pending, materializationSlot{OccurrenceSlot: repository.OccurrenceSlot{SeriesID: sr.ID, Original: original, Date: reportDate, StartAt: startAt}, input: in, endAt: endAt, invalid: invalid, seriesCreatedAt: sr.CreatedAt})
+			if len(pending) == repository.OccurrenceBatchSize {
 				if err := flush(); err != nil {
 					return err
 				}
 			}
 		}
-		if err := flush(); err != nil {
-			return err
+		// An explicit creation can finalize dates. Later series must see those
+		// snapshots when checking their slots, just as in series-by-series order.
+		if sr.ID == explicit {
+			if err := flush(); err != nil {
+				return err
+			}
 		}
 	}
-	return nil
+	return flush()
 }
 
 type materializationSlot struct {
 	repository.OccurrenceSlot
-	input   models.TaskInput
-	endAt   *time.Time
-	invalid bool
+	input           models.TaskInput
+	endAt           *time.Time
+	invalid         bool
+	seriesCreatedAt time.Time
 }
 
-func materializeSlots(ctx context.Context, tx pgx.Tx, user, zone string, sr Series, pending []materializationSlot, explicit string, loc *time.Location, now time.Time) error {
+func materializeSlots(ctx context.Context, tx pgx.Tx, user, zone string, pending []materializationSlot, explicit string, loc *time.Location, now time.Time) error {
 	slots := make([]repository.OccurrenceSlot, len(pending))
 	for i, slot := range pending {
 		slots[i] = slot.OccurrenceSlot
 	}
-	exists, err := repository.OccurrencesMaterialized(ctx, tx, user, sr.ID, slots, explicit, zone)
+	exists, err := repository.OccurrencesMaterialized(ctx, tx, user, slots, explicit, zone)
 	if err != nil {
 		return err
 	}
+	var invalid []repository.OccurrenceSlot
+	var occurrences []repository.NewOccurrence
 	for i, slot := range pending {
 		// Suppression precedes invalid-time recording, including transferred slots.
 		if exists[i] {
 			continue
 		}
 		if slot.invalid {
-			if _, err := repository.InsertInvalidTimeException(ctx, tx, user, sr.ID, slot.Original, now); err != nil {
-				return err
-			}
+			invalid = append(invalid, slot.OccurrenceSlot)
 			continue
 		}
 		effective := now
 		if start := localdate.Boundary(slot.Date, loc).UTC(); effective.After(start) {
 			effective = start
 		}
-		if effective.Before(sr.CreatedAt) {
-			effective = sr.CreatedAt
+		if effective.Before(slot.seriesCreatedAt) {
+			effective = slot.seriesCreatedAt
 		}
-		in := slot.input
-		t, err := repository.InsertOccurrence(ctx, tx, user, uuid.NewString(), in.Title, in.Description, in.GroupID, in.Priority, *in.ScheduledDate, in.StartTime, in.EndTime, in.Deadline, in.EstimatedPomodoros, effective, sr.ID, slot.Original, in.FocusMinutes, in.ScheduledEndDate, slot.StartAt, slot.endAt)
-		if err != nil {
-			return err
-		}
-		if err = recordTaskEvent(ctx, tx, user, zone, "created", effective, nil, t, explicit == sr.ID); err != nil {
-			return err
-		}
+		occurrences = append(occurrences, repository.NewOccurrence{
+			TaskInput: slot.input, ID: uuid.NewString(), SeriesID: slot.SeriesID, Original: slot.Original,
+			CreatedAt: effective.Truncate(time.Microsecond), StartAt: slot.StartAt, EndAt: slot.endAt,
+		})
 	}
-	return nil
+	if err := repository.InsertInvalidTimeExceptions(ctx, tx, user, invalid, now); err != nil {
+		return err
+	}
+	if len(occurrences) == 0 {
+		return nil
+	}
+	tasks, err := repository.InsertOccurrences(ctx, tx, user, occurrences)
+	if err != nil {
+		return err
+	}
+	changes := make([]taskChange, len(tasks))
+	for i, task := range tasks {
+		changes[i] = taskChange{After: task, Kind: "created", At: task.CreatedAt, Zone: zone, AdjustHistory: explicit == *task.SeriesID}
+	}
+	return recordTaskChanges(ctx, tx, user, changes)
 }

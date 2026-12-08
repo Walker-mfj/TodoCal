@@ -2,12 +2,15 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/localdate"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/repository"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func TestRecurrenceBatchBoundsRepeatedMaterialization(t *testing.T) {
@@ -62,12 +65,12 @@ func TestRecurrenceBatchGuardMatchesScalar(t *testing.T) {
 	}
 	late := time.Date(2030, 5, 6, 1, 0, 0, 0, time.UTC)
 	examples := []repository.OccurrenceSlot{
-		{Original: "2030-05-01", Date: "2030-05-01"},
-		{Original: "2030-05-02", Date: "2030-05-02"},
-		{Original: "2030-05-03", Date: "2030-05-03"},
-		{Original: "2030-05-05", Date: "2030-05-05"},
-		{Original: "2030-05-06", Date: "2030-05-05", StartAt: &late},
-		{Original: "2030-05-10", Date: "2030-05-10"},
+		{SeriesID: sr.ID, Original: "2030-05-01", Date: "2030-05-01"},
+		{SeriesID: sr.ID, Original: "2030-05-02", Date: "2030-05-02"},
+		{SeriesID: sr.ID, Original: "2030-05-03", Date: "2030-05-03"},
+		{SeriesID: sr.ID, Original: "2030-05-05", Date: "2030-05-05"},
+		{SeriesID: sr.ID, Original: "2030-05-06", Date: "2030-05-05", StartAt: &late},
+		{SeriesID: sr.ID, Original: "2030-05-10", Date: "2030-05-10"},
 	}
 	for _, explicit := range []string{"", sr.ID} {
 		slots := make([]repository.OccurrenceSlot, 501)
@@ -76,7 +79,7 @@ func TestRecurrenceBatchGuardMatchesScalar(t *testing.T) {
 		}
 		measured := diagnostics.WithRequest(ctx, "")
 		measured, finish := diagnostics.StartStage(measured, diagnostics.PlanningMaterialize)
-		actual, err := repository.OccurrencesMaterialized(measured, tx, user, sr.ID, slots, explicit, "America/New_York")
+		actual, err := repository.OccurrencesMaterialized(measured, tx, user, slots, explicit, "America/New_York")
 		finish()
 		if err != nil {
 			t.Fatal(err)
@@ -99,13 +102,45 @@ func TestRecurrenceBatchGuardMatchesScalar(t *testing.T) {
 			}
 		}
 	}
-	empty, err := repository.OccurrencesMaterialized(ctx, tx, user, sr.ID, nil, "", "UTC")
+	empty, err := repository.OccurrencesMaterialized(ctx, tx, user, nil, "", "UTC")
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("empty: %v %v", empty, err)
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := repository.OccurrencesMaterialized(canceled, tx, user, sr.ID, examples, "", "UTC"); err == nil {
+	if _, err := repository.OccurrencesMaterialized(canceled, tx, user, examples, "", "UTC"); err == nil {
 		t.Fatal("cancellation ignored")
+	}
+}
+
+// The explicit series can create a finalized snapshot in the middle of a
+// multi-series range. Only series evaluated after that creation see its guard.
+func TestMaterializePreservesExplicitSnapshotOrdering(t *testing.T) {
+	tx, user, now := rangeFixture(t, 0)
+	ctx := context.Background()
+	from, to := "2030-03-05", "2030-03-06"
+	template, err := json.Marshal(models.TaskInput{Title: "past", Priority: "medium", ScheduledDate: &from})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		if _, err := repository.InsertSeries(ctx, tx, user, uuid.NewString(), template, nil, &from, "daily", 1, nil, nil, nil, now, "UTC"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	series, err := repository.ListMaterializableSeries(ctx, tx, user, localdate.Add(from, -2), localdate.Add(to, 2))
+	if err != nil || len(series) != 3 {
+		t.Fatalf("series=%d err=%v", len(series), err)
+	}
+	if err := Materialize(ctx, tx, user, "UTC", from, to, now, series[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	for i, sr := range series {
+		var created, adjusted bool
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tasks WHERE user_id=$1 AND series_id=$2),
+			EXISTS(SELECT 1 FROM daily_plan_entries WHERE user_id=$1 AND task_state->'task'->>'seriesId'=$2::text)`, user, sr.ID).Scan(&created, &adjusted)
+		if err != nil || created != (i <= 1) || adjusted != (i == 1) {
+			t.Fatalf("series %d: created=%v adjusted=%v err=%v", i, created, adjusted, err)
+		}
 	}
 }

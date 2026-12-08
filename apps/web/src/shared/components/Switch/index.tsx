@@ -16,7 +16,7 @@ export function Switch({
   className,
   ...props
 }: Props) {
-  const classes = [styles.switch, className].filter(Boolean).join(" ");
+  const classes = [styles["switch"], className].filter(Boolean).join(" ");
   return (
     <Button
       {...props}
@@ -26,7 +26,7 @@ export function Switch({
       className={classes}
       onClick={() => onCheckedChange(!checked)}
     >
-      <span aria-hidden="true" className={styles.thumb} />
+      <span aria-hidden="true" className={styles["thumb"]} />
     </Button>
   );
 }

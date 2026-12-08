@@ -184,8 +184,8 @@ export function ToastNotice({
 }: {
   children: ReactNode;
   tone?: Tone;
-  duration?: number;
-  resetKey?: string;
+  duration?: number | undefined;
+  resetKey?: string | undefined;
   dismissible?: boolean;
   onDismiss?: () => void;
 }) {

@@ -34,14 +34,14 @@ export async function subscribeBrowserPush(publicKey: string) {
     });
   }
   const result = subscription.toJSON();
-  if (!result.endpoint || !result.keys?.p256dh || !result.keys.auth)
+  if (!result.endpoint || !result.keys?.["p256dh"] || !result.keys["auth"])
     throw new Error(
       "The browser did not provide a valid notification subscription.",
     );
   return {
     endpoint: result.endpoint,
     deviceName: browserDeviceName(),
-    keys: { p256dh: result.keys.p256dh, auth: result.keys.auth },
+    keys: { p256dh: result.keys["p256dh"], auth: result.keys["auth"] },
   };
 }
 

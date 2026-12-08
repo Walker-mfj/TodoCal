@@ -119,7 +119,7 @@ export function Combobox({
     }
   }, [expanded, activeIndex]);
 
-  const classes = ["control", styles.control, className]
+  const classes = ["control", styles["control"], className]
     .filter(Boolean)
     .join(" ");
   return (
@@ -184,14 +184,14 @@ export function Combobox({
         }}
       />
       {expanded && (
-        <div className={styles.dropdown}>
+        <div className={styles["dropdown"]}>
           <ul
             id={listId}
             role="listbox"
             tabIndex={-1}
             aria-label={listLabel ?? inputProps["aria-label"] ?? "Options"}
             ref={list}
-            className={styles.options}
+            className={styles["options"]}
           >
             {visible.map((option) => (
               <li
@@ -199,7 +199,9 @@ export function Combobox({
                 id={optionId(option.value)}
                 role="option"
                 aria-selected={option.value === value}
-                className={option.value === active ? styles.active : undefined}
+                className={
+                  option.value === active ? styles["active"] : undefined
+                }
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(option.value)}
               >

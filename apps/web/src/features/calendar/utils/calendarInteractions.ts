@@ -10,7 +10,7 @@ import type { CalendarDraft, CalendarSlot } from "../types/calendarTypes";
 import { scheduleFromDrop, type Schedule } from "./interactions";
 import { slotDraft } from "./slotDraft";
 type Options = {
-  draftPreview?: CalendarDraft | null;
+  draftPreview?: CalendarDraft | null | undefined;
   disabled: boolean;
   draftDisabled: boolean;
   zone?: string;
@@ -36,8 +36,8 @@ export function calendarInteractions({
     if (!draftPreview || disabled || draftDisabled) return;
     const schedule = scheduleFromDrop(
       {
-        scheduledDate: draftPreview.draft.scheduledDate,
-        scheduledEndDate: draftPreview.draft.scheduledEndDate,
+        scheduledDate: draftPreview.draft.scheduledDate ?? null,
+        scheduledEndDate: draftPreview.draft.scheduledEndDate ?? null,
         startTime: draftPreview.draft.startTime || null,
         endTime: draftPreview.draft.endTime || null,
       },
@@ -59,7 +59,7 @@ export function calendarInteractions({
   return {
     eventDrop: (arg: EventDropArg) => {
       try {
-        if (arg.oldEvent.extendedProps.draft) {
+        if (arg.oldEvent.extendedProps["draft"]) {
           const { startStr, endStr, allDay } = arg.event;
           arg.revert();
           moveDraft(
@@ -71,18 +71,18 @@ export function calendarInteractions({
           return;
         }
         if (
-          arg.oldEvent.extendedProps.historical &&
-          arg.oldEvent.extendedProps.zone &&
-          arg.oldEvent.extendedProps.zone !== zone
+          arg.oldEvent.extendedProps["historical"] &&
+          arg.oldEvent.extendedProps["zone"] &&
+          arg.oldEvent.extendedProps["zone"] !== zone
         ) {
           arg.revert();
           return;
         }
-        const task = arg.oldEvent.extendedProps.task as Task;
+        const task = arg.oldEvent.extendedProps["task"] as Task;
         const schedule = scheduleFromDrop(
           {
             ...task,
-            ...taskSchedule(task, arg.oldEvent.extendedProps.zone ?? zone),
+            ...taskSchedule(task, arg.oldEvent.extendedProps["zone"] ?? zone),
           },
           arg.event.startStr,
           arg.event.endStr || undefined,
@@ -99,25 +99,25 @@ export function calendarInteractions({
     },
     eventResize: (arg: EventResizeDoneArg) => {
       try {
-        if (arg.oldEvent.extendedProps.draft) {
+        if (arg.oldEvent.extendedProps["draft"]) {
           const { startStr, endStr, allDay } = arg.event;
           arg.revert();
           moveDraft(startStr, endStr || undefined, allDay, "resize");
           return;
         }
         if (
-          arg.oldEvent.extendedProps.historical &&
-          arg.oldEvent.extendedProps.zone &&
-          arg.oldEvent.extendedProps.zone !== zone
+          arg.oldEvent.extendedProps["historical"] &&
+          arg.oldEvent.extendedProps["zone"] &&
+          arg.oldEvent.extendedProps["zone"] !== zone
         ) {
           arg.revert();
           return;
         }
-        const task = arg.oldEvent.extendedProps.task as Task;
+        const task = arg.oldEvent.extendedProps["task"] as Task;
         const schedule = scheduleFromDrop(
           {
             ...task,
-            ...taskSchedule(task, arg.oldEvent.extendedProps.zone ?? zone),
+            ...taskSchedule(task, arg.oldEvent.extendedProps["zone"] ?? zone),
           },
           arg.event.startStr,
           arg.event.endStr || undefined,
@@ -134,7 +134,7 @@ export function calendarInteractions({
     },
     eventReceive: (arg: EventReceiveArg) => {
       try {
-        const task = arg.event.extendedProps.task as Task;
+        const task = arg.event.extendedProps["task"] as Task;
         const schedule = scheduleFromDrop(
           task,
           arg.event.startStr,

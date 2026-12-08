@@ -35,9 +35,9 @@ export function CalendarWorkspace({
   calendar: {
     error: unknown;
     refetch: () => Promise<unknown>;
-    data?: CalendarRange;
+    data?: CalendarRange | undefined;
   };
-  unscheduled: { error: unknown; data?: { items: Task[] } };
+  unscheduled: { error: unknown; data?: { items: Task[] } | undefined };
   unscheduledOpen: boolean;
   setUnscheduledOpen: (open: boolean) => void;
   allGroups: Group[];

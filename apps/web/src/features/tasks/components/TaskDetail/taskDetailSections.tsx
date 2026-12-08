@@ -17,7 +17,11 @@ export type FocusHistory = {
   actualFocusSeconds: number;
   sessions: components["schemas"]["FocusSession"][];
 };
-type QueryView<T> = { data?: T; isPending: boolean; error: unknown };
+type QueryView<T> = {
+  data?: T | undefined;
+  isPending: boolean;
+  error: unknown;
+};
 export function TaskRecurrenceDetails({
   series,
   zone,
@@ -27,7 +31,7 @@ export function TaskRecurrenceDetails({
   series: QueryView<components["schemas"]["RecurrenceSeries"]>;
   zone: string;
   stopped: boolean;
-  stopDate?: string;
+  stopDate?: string | undefined;
 }) {
   return (
     <section className={cx("series-summary")}>

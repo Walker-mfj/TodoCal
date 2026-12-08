@@ -15,7 +15,7 @@ import { AlertCircle, Trash2 } from "lucide-react";
 type Options = {
   title?: string;
   confirmLabel?: string;
-  cancelLabel?: string;
+  cancelLabel?: string | undefined;
   destructive?: boolean;
 };
 type Confirm = (message: string, options?: Options) => Promise<boolean>;
@@ -64,7 +64,7 @@ export function AppDialogProvider({ children }: { children: ReactNode }) {
           role="alertdialog"
           title={request.title || "Please confirm"}
           icon={request.destructive ? Trash2 : AlertCircle}
-          destructive={request.destructive}
+          destructive={!!request.destructive}
           description={request.message}
           cancelLabel={request.cancelLabel}
           onDismiss={() => finish(false)}

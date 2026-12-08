@@ -70,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setExpired(wasExpired);
       handleBackgroundTask(client.cancelQueries());
       client.clear();
-      document.documentElement.dataset.mode = "light";
+      document.documentElement.dataset["mode"] = "light";
     },
     [client],
   );
@@ -83,7 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         : incoming;
     current.current.session = next;
     setSession(next);
-    document.documentElement.dataset.mode = next.settings.appearance;
+    document.documentElement.dataset["mode"] = next.settings.appearance;
   }, []);
   const publishSettings = useCallback(
     (owner: string, settings: Session["settings"]) => {

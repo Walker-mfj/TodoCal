@@ -23,7 +23,9 @@ export function Collapsible({
 }: Props) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const expanded = open ?? uncontrolledOpen;
-  const classes = [styles.summary, summaryClassName].filter(Boolean).join(" ");
+  const classes = [styles["summary"], summaryClassName]
+    .filter(Boolean)
+    .join(" ");
   return (
     <details
       {...props}

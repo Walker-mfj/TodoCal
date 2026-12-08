@@ -12,7 +12,7 @@ export function RecurrenceScopeDialog({
   onDismiss,
   onSave,
 }: {
-  task?: Task;
+  task?: Task | undefined;
   draft: Draft;
   seriesRevision: number | null;
   seriesError: string;

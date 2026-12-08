@@ -24,14 +24,17 @@ export function isDeviceChange(
     Object.keys(body).every((key) =>
       ["endpoint", "keys", "deviceName"].includes(key),
     ) &&
-    typeof body.endpoint === "string" &&
-    body.endpoint.startsWith("https://") &&
-    (body.deviceName === undefined || typeof body.deviceName === "string") &&
-    isObject(body.keys) &&
-    Object.keys(body.keys).every((key) => key === "auth" || key === "p256dh") &&
-    typeof body.keys.auth === "string" &&
-    body.keys.auth.length > 0 &&
-    typeof body.keys.p256dh === "string" &&
-    body.keys.p256dh.length > 0
+    typeof body["endpoint"] === "string" &&
+    body["endpoint"].startsWith("https://") &&
+    (body["deviceName"] === undefined ||
+      typeof body["deviceName"] === "string") &&
+    isObject(body["keys"]) &&
+    Object.keys(body["keys"]).every(
+      (key) => key === "auth" || key === "p256dh",
+    ) &&
+    typeof body["keys"]["auth"] === "string" &&
+    body["keys"]["auth"].length > 0 &&
+    typeof body["keys"]["p256dh"] === "string" &&
+    body["keys"]["p256dh"].length > 0
   );
 }

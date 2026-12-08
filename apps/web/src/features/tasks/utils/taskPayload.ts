@@ -26,7 +26,7 @@ export function taskPayload(
   }: {
     unchangedSchedule?: boolean;
     editing?: boolean;
-    previousTask?: Task;
+    previousTask?: Task | undefined;
   } = {},
 ): components["schemas"]["TaskInput"] {
   if (!d.title.trim()) throw new FieldError("title", "Add a task title.");

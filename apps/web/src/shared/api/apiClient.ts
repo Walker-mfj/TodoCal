@@ -10,10 +10,10 @@ export class ApiError extends Error {
 export type RequestOptions = {
   method?: string;
   body?: unknown;
-  csrf?: string;
+  csrf?: string | undefined;
   key?: string;
   signal?: AbortSignal;
-  owner?: string;
+  owner?: string | undefined;
   // Durable mutation settlement publishes its response independently of refetch.
   backgroundInvalidation?: boolean;
   onResponse?: (response: Response) => void;
@@ -26,13 +26,13 @@ export async function apiFetch<T>(
     method: options.method || "GET",
     credentials: "same-origin",
     cache: "no-store",
-    signal: options.signal,
+    signal: options.signal ?? null,
     headers: {
       "Content-Type": "application/json",
       ...(options.csrf ? { "X-CSRF-Token": options.csrf } : {}),
       ...(options.key ? { "Idempotency-Key": options.key } : {}),
     },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.body === undefined ? null : JSON.stringify(options.body),
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));

@@ -63,11 +63,11 @@ export function useTaskSave({
   setScopePrompt,
 }: {
   owner: string;
-  task?: Task;
+  task?: Task | undefined;
   draft: Draft;
   baseline: Draft;
   zone: string;
-  baseRevision?: number;
+  baseRevision?: number | undefined;
   seriesRevision: number | null;
   seriesRule: RecurrenceRule | null;
   slot: CommandSlot;
@@ -227,10 +227,12 @@ export function useTaskSave({
               : submitted.body;
           if (snapshot.draft.deadline !== recoveryDraft.current.deadline)
             return false;
+          const draft = { ...snapshot.draft };
+          delete draft.deadline;
           const rebuilt = buildRequest(
             {
               ...snapshot,
-              draft: { ...snapshot.draft, deadline: undefined },
+              draft,
             },
             scope,
           );

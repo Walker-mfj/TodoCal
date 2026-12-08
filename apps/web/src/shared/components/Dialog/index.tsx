@@ -27,7 +27,7 @@ export function Dialog({
   children?: ReactNode;
   actions: ReactNode;
   onDismiss: () => void;
-  cancelLabel?: string;
+  cancelLabel?: string | undefined;
   busy?: boolean;
   destructive?: boolean;
   role?: "dialog" | "alertdialog";

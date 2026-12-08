@@ -27,7 +27,7 @@ export function draftEvent(
     id: "editor-draft",
     title: draft.title.trim() || "New task",
     start: date + (timed ? `T${draft.startTime}:00` : ""),
-    end: timed ? `${endDate}T${draft.endTime}:00` : undefined,
+    ...(timed ? { end: `${endDate}T${draft.endTime}:00` } : {}),
     allDay: !timed,
     editable: true,
     classNames: ["fc-event-draft"],

@@ -61,11 +61,11 @@ export default function Calendar({
   focus: FocusView;
   defaultFocusMinutes: number;
   onOpenFocus: () => void;
-  draftPreview?: CalendarDraft | null;
+  draftPreview?: CalendarDraft | null | undefined;
   draftDisabled?: boolean;
   loading?: boolean;
   days: Day[];
-  tasks?: Task[];
+  tasks?: Task[] | undefined;
   groups: Group[];
   today: string;
   timezone: string;
@@ -250,28 +250,29 @@ export default function Calendar({
         eventClick={(arg) => {
           if ((arg.jsEvent.target as HTMLElement).closest(".quick-focus"))
             return;
-          const task = arg.event.extendedProps.task as Task | undefined;
-          if (task) onTask(task, Boolean(arg.event.extendedProps.historical));
+          const task = arg.event.extendedProps["task"] as Task | undefined;
+          if (task)
+            onTask(task, Boolean(arg.event.extendedProps["historical"]));
         }}
         eventContent={(arg) => (
           <CalendarEventContent
             accessibleLabel={
-              arg.event.extendedProps.draft
+              arg.event.extendedProps["draft"]
                 ? `Unsaved draft: ${arg.event.title}, ${arg.event.startStr}`
-                : arg.event.extendedProps.task && !arg.isMirror
-                  ? `${arg.event.title}, ${priorityLabels[arg.event.extendedProps.task.priority as Task["priority"]]} priority, ${arg.event.extendedProps.task.status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`
+                : arg.event.extendedProps["task"] && !arg.isMirror
+                  ? `${arg.event.title}, ${priorityLabels[arg.event.extendedProps["task"].priority as Task["priority"]]} priority, ${arg.event.extendedProps["task"].status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`
                   : undefined
             }
-            task={arg.event.extendedProps.task}
+            task={arg.event.extendedProps["task"]}
             focus={focus}
             defaultFocusMinutes={defaultFocusMinutes}
             onOpenFocus={onOpenFocus}
             title={arg.event.title}
             timeText={arg.timeText}
             priority={
-              arg.event.extendedProps.task?.priority ??
-              (arg.event.extendedProps.draft
-                ? (arg.event.extendedProps.priority ?? "medium")
+              arg.event.extendedProps["task"]?.priority ??
+              (arg.event.extendedProps["draft"]
+                ? (arg.event.extendedProps["priority"] ?? "medium")
                 : undefined)
             }
             compact={
@@ -283,13 +284,13 @@ export default function Calendar({
                 +arg.event.end - +arg.event.start <= 1800000,
               )
             }
-            complete={arg.event.extendedProps.task?.status === "complete"}
-            draft={Boolean(arg.event.extendedProps.draft)}
-            repeating={Boolean(arg.event.extendedProps.task?.seriesId)}
+            complete={arg.event.extendedProps["task"]?.status === "complete"}
+            draft={Boolean(arg.event.extendedProps["draft"])}
+            repeating={Boolean(arg.event.extendedProps["task"]?.seriesId)}
           />
         )}
         eventDidMount={(arg) => {
-          if (arg.event.extendedProps.draft) {
+          if (arg.event.extendedProps["draft"]) {
             arg.el.setAttribute("role", "note");
             arg.el.setAttribute(
               "aria-label",
@@ -299,20 +300,20 @@ export default function Calendar({
           }
           // Selection mirrors are synthetic events with no persisted task.
           // Drag/resize mirrors must not become duplicate keyboard controls.
-          if (arg.isMirror || !arg.event.extendedProps.task) return;
+          if (arg.isMirror || !arg.event.extendedProps["task"]) return;
           arg.el.setAttribute("tabindex", "0");
           arg.el.setAttribute("role", "button");
           arg.el.setAttribute(
             "aria-label",
-            `${arg.event.title}, ${priorityLabels[arg.event.extendedProps.task.priority as Task["priority"]]} priority, ${arg.event.extendedProps.task.status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`,
+            `${arg.event.title}, ${priorityLabels[arg.event.extendedProps["task"].priority as Task["priority"]]} priority, ${arg.event.extendedProps["task"].status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`,
           );
           arg.el.onkeydown = (e) => {
             if (e.target !== arg.el) return;
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               onTask(
-                arg.event.extendedProps.task,
-                arg.event.extendedProps.historical,
+                arg.event.extendedProps["task"],
+                arg.event.extendedProps["historical"],
               );
             }
           };

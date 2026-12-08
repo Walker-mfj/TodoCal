@@ -131,7 +131,10 @@ export function TaskDetail({
   function submit(write: TaskWrite) {
     if (disabled || client.isMutating({ mutationKey: options.mutationKey }))
       return;
-    mutation.mutate(write, { onSuccess: write.onConfirmed });
+    mutation.mutate(
+      write,
+      write.onConfirmed ? { onSuccess: write.onConfirmed } : undefined,
+    );
   }
   function save(
     path: string,

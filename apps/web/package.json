@@ -2,6 +2,7 @@
   "name": "todocal-web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
@@ -51,6 +52,5 @@
     "typescript": "5.9.3",
     "vite": "8.3.4",
     "vitest": "5.0.5"
-  },
-  "type": "module"
+  }
 }

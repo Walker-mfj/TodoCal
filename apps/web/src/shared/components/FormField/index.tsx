@@ -10,7 +10,7 @@ import styles from "./index.module.css";
 type LabelProps = ComponentPropsWithRef<"label">;
 
 export function FormLabel({ className, ...props }: LabelProps) {
-  const classes = ["control", styles.label, className]
+  const classes = ["control", styles["label"], className]
     .filter(Boolean)
     .join(" ");
   return <label {...props} className={classes} />;
@@ -35,7 +35,7 @@ export function FormField({
   ...props
 }: Props) {
   const labelId = useId();
-  const classes = [layout === "checkbox" && styles.checkbox, className]
+  const classes = [layout === "checkbox" && styles["checkbox"], className]
     .filter(Boolean)
     .join(" ");
   const control =

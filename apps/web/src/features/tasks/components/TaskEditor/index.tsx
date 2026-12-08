@@ -50,13 +50,13 @@ export function TaskEditor({
   owner: string;
   zone: string;
   groups: Group[];
-  task?: Task;
-  seed?: Partial<Draft>;
+  task?: Task | undefined;
+  seed?: Partial<Draft> | undefined;
   disabled: boolean;
   execute: Execute;
   onSaved: (created?: Draft) => void;
   onClose: () => void;
-  onDraftChange?: (draft: Draft) => void;
+  onDraftChange?: ((draft: Draft) => void) | undefined;
   onStateChange?: (state: { dirty: boolean; blocked: boolean }) => void;
 }) {
   const confirm = useConfirm();

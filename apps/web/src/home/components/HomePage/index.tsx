@@ -141,24 +141,10 @@ function AccountWorkspace() {
   } = useTaskFilters();
   const editingTaskId = panel?.type === "edit" ? panel.task.id : undefined;
   const onDraftChange = useCallback(
-    ({
-      title,
-      priority,
-      scheduledDate,
-      scheduledEndDate,
-      startTime,
-      endTime,
-    }: Draft) => {
+    (draft: Draft) => {
       setDraftPreview({
-        draft: {
-          title,
-          priority,
-          scheduledDate,
-          scheduledEndDate,
-          startTime,
-          endTime,
-        },
-        taskId: editingTaskId,
+        draft,
+        ...(editingTaskId && { taskId: editingTaskId }),
       });
     },
     [editingTaskId],

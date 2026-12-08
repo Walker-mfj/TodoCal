@@ -99,8 +99,8 @@ it("shows both passes through a repeated hour without inventing a duration", () 
   });
   expect(requiredAt(events, 0).title).toContain("UTC-04:00");
   expect(requiredAt(events, 1).title).toContain("UTC-05:00");
-  expect(requiredAt(events, 0).extendedProps?.task.id).toBe(
-    requiredAt(events, 1).extendedProps?.task.id,
+  expect(requiredAt(events, 0).extendedProps?.["task"].id).toBe(
+    requiredAt(events, 1).extendedProps?.["task"].id,
   );
 });
 

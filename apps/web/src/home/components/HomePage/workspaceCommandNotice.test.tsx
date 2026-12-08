@@ -46,7 +46,7 @@ function Harness({
           if (mutation.variables)
             mutation.mutate(
               { ...mutation.variables, retry: true },
-              { onSuccess },
+              onSuccess ? { onSuccess } : undefined,
             );
         }}
         onDismiss={() => {}}

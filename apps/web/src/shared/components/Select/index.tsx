@@ -6,7 +6,7 @@ type Props = ComponentPropsWithRef<"select"> & {
 };
 
 export function Select({ className, wrapperClassName, ...props }: Props) {
-  const classes = ["control", styles.select, className]
+  const classes = ["control", styles["select"], className]
     .filter(Boolean)
     .join(" ");
   const wrapperStyle = styles["select-wrap"];

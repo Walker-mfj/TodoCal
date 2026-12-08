@@ -50,10 +50,8 @@ func Stop(ctx context.Context, tx pgx.Tx, user, zone, id string, now time.Time, 
 	if e != nil {
 		return nil, e
 	}
-	for _, t := range affected {
-		if e = DeleteTask(ctx, tx, user, zone, now, t); e != nil {
-			return nil, e
-		}
+	if e = deleteOccurrences(ctx, tx, user, zone, "deleted", now, affected); e != nil {
+		return nil, e
 	}
 	undo := map[string]int64{}
 	for _, t := range affected {
@@ -96,16 +94,8 @@ func RestoreStop(ctx context.Context, tx pgx.Tx, user, zone, id string, now time
 	} else if err = json.Unmarshal(raw, &affected); err != nil {
 		return sr, err
 	}
-	for taskID, rev := range affected {
-		t, e := GetDeleted(ctx, tx, user, taskID)
-		if e != nil || t.Revision != rev {
-			return sr, Conflict()
-		}
-	}
-	for taskID, rev := range affected {
-		if _, err = RestoreTask(ctx, tx, user, zone, taskID, now, rev); err != nil {
-			return sr, err
-		}
+	if _, err = restoreOccurrences(ctx, tx, user, zone, now, affected); err != nil {
+		return sr, err
 	}
 	if envelope.Kind == "following" {
 		_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,stop_undo=NULL,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, envelope.PreviousCutoff)

@@ -89,7 +89,7 @@ func UpdateFromTask(ctx context.Context, tx pgx.Tx, user, zone string, now time.
 	if err != nil {
 		return Task{}, err
 	}
-	result := selected
+	edits := make([]occurrenceEdit, 0, len(affected))
 	for _, old := range affected {
 		old = projectTask(old, zone)
 		next := applyFields(old.TaskInput, in, fields)
@@ -113,13 +113,15 @@ func UpdateFromTask(ctx context.Context, tx pgx.Tx, user, zone string, now time.
 		if validation := Validate(&next, zone, now, &validationOld); validation != nil {
 			return Task{}, Invalid("Cannot update occurrence on " + date + ": " + validation.Error())
 		}
-		updated, e := UpdateTask(ctx, tx, user, zone, now, old, next, selectedEndpoints...)
+		edit, e := prepareOccurrenceEdit(zone, now, old, next, selectedEndpoints...)
 		if e != nil {
 			return Task{}, e
 		}
-		if old.ID == selected.ID {
-			result = updated
-		}
+		edits = append(edits, edit)
+	}
+	result, err := saveOccurrenceEdits(ctx, tx, user, zone, now, edits, selected)
+	if err != nil {
+		return Task{}, err
 	}
 	// Keep the cadence anchor fixed; the offset shifts each generated occurrence.
 	var anchor string

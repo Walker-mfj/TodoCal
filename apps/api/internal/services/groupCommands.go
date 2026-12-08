@@ -111,14 +111,16 @@ func DeleteGroupCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string
 	if e != nil {
 		return nil, 0, e
 	}
+	changes := make([]taskChange, 0, len(affected))
 	for _, old := range affected {
 		next := old
 		next.GroupID = nil
 		next.Revision++
 		next.UpdatedAt = now
-		if e = Event(ctx, tx, p.ID, zone, "group_cleared", now, &old, next); e != nil {
-			return nil, 0, e
-		}
+		changes = append(changes, taskChange{Before: &old, After: next, Kind: "group_cleared", Zone: zone, At: now, AdjustHistory: true})
+	}
+	if e = recordTaskChanges(ctx, tx, p.ID, changes); e != nil {
+		return nil, 0, e
 	}
 	_, e = repository.UnlinkGroupSeries(ctx, tx, p.ID, g.ID)
 	if e != nil {

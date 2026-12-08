@@ -177,8 +177,6 @@ func sanitize(e *sentry.Event, source, release string) *sentry.Event {
 	return out
 }
 
-func (r *Reporter) Capture(err error) { r.CaptureContext(err, nil) }
-
 func (r *Reporter) CaptureContext(err error, fields map[string]string) {
 	if r == nil {
 		return
@@ -188,8 +186,6 @@ func (r *Reporter) CaptureContext(err error, fields map[string]string) {
 	e.Tags = diagnostics.FilterContext(fields)
 	r.Report(e, "api")
 }
-func (r *Reporter) Panic() { r.PanicContext(nil) }
-
 func (r *Reporter) PanicContext(fields map[string]string) {
 	if r == nil {
 		return

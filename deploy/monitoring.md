@@ -6,7 +6,7 @@ Monitors: https://incidents.betterstack.com/team/t622845/monitors
 
 ## What is collected
 
-Browser unhandled errors, React error boundaries, Go internal errors and panics. Events contain error types, scrubbed stack frames, service name and build revision. Raw error messages, cookies, request bodies, user identities, breadcrumbs, source locals and headers are removed. Source maps are uploaded privately with owner approval; they contain frontend source code. No general log stream, replay, analytics or tracing is enabled.
+Browser unhandled errors, React error boundaries, Go internal errors and panics. Events contain error types, scrubbed stack frames, service name and build revision. Raw error messages, cookies, request bodies, user identities, breadcrumbs, source locals and headers are removed. Source maps are uploaded privately with owner approval; they contain frontend source code. The Errors integration does not enable general log export, replay, analytics or tracing; request diagnostics and opt-in exporters are configured separately below.
 
 ## Limits
 
@@ -92,13 +92,87 @@ Stage 2 adds a single direct Go → Better Stack log pipeline and the official O
 
 URLs with user credentials, query strings or fragments are rejected. Invalid settings disable the affected exporter; they do not prevent API startup. Store credentials only in root-managed Lightsail api.env. No provider resources are provisioned automatically.
 
-Log export accepts only allowlisted request completions and pool summaries, samples successful completions at 1/100, and retains failures subject to a 10,000-record UTC-day send-attempt limit. Queue capacity is 64 records, record size at most 8 KiB, timeout 2 seconds, no retries or redirects. `telemetry_dropped_total` includes queue, budget, serialization and delivery failures. Shutdown cancels pending work and may discard buffered records. Stdout remains available during export outages.
+Individual-log export accepts only allowlisted request completions, pool summaries and scheduled-operation failures. It samples successful completions and expected cancellations at 1/100. Routine records may use at most 1,000 of the shared 10,000-record UTC-day send-attempt budget, preserving capacity for failures. Queue capacity is 64 records, record size at most 8 KiB, timeout 2 seconds, no retries or redirects. `telemetry_dropped_total` includes queue, budget, serialization and delivery failures. Shutdown cancels pending work and may discard buffered records. Stdout remains available during export outages. The fixed-cadence aggregate summary below has a separate delivery path and does not consume these budgets.
 
 Tracing samples 5% of server requests, at most 1,000 sampled roots per UTC day per process, with up to 8 named DB spans per request on calendar/day details/period report/tasks list/auth-me operations. Spans contain route, status and sanitized error categories, never raw exceptions, SQL, parameters or headers. Query spans include row consumption. Queue capacity is 128 spans, batches at most 32, timeout 2 seconds, no retries, shutdown at most 3 seconds. Export failures increment `trace_export_errors_total` in local pool summaries; SDK queue overflow may also drop spans. Head sampling cannot retain every error.
 
 Incoming valid W3C traceparent is retained as a link to a new locally sampled root, not as the parent: this prevents both sampled-bit and caller-selected trace-ID sampling bypass. Baggage is not extracted. Go→DB parentage is preserved. The existing Cloudflare proxy already forwards trace headers; malformed values are ignored at Go ingress. Browser instrumentation remains optional and is not added here.
 
 These budgets are **per process and reset on restart**, not durable account-wide billing caps. Before enabling, configure provider retention/quota and account for instance count and restarts. Start with a synthetic failed request in a controlled environment, match its request ID across the active API container and the log source, then verify a sampled trace and parentage. Alert routing/thresholds should be configured after measuring traffic; existing Errors quota and alert integration remain unchanged. Disable either exporter flag independently to roll back.
+
+### Operation summaries and trace correlation
+
+Fixed operation summaries are constructed even for unsampled requests; individual
+exported logs remain sampled and budgeted. Query/acquire counts and timings belong
+exclusively to the innermost operation. Operation elapsed durations include nested
+work: **do not sum stage durations to infer request latency**. The
+`account.lock_acquire` duration covers the full settings-lock SQL round trip, not
+exact PostgreSQL lock wait. `account.lock_hold` includes the callback and
+commit/rollback after acquisition. Repeated settlement batches aggregate into the
+fixed summaries. Stage spans have a separate limit of 16 per request, in addition
+to the eight DB spans.
+
+Exported logs retain top-level trace/span IDs and derive nested `span.trace_id`
+and `span.span_id` only from validated IDs. A DB error translated into an expected
+HTTP response, such as a unique constraint mapped to 409, is not itself an
+unhandled request failure. Keep its DB diagnostics for investigation; explicit
+boundary errors, 5xx, panics and incomplete/failed response writes remain failures.
+
+In Better Stack Telemetry Live tail:
+
+1. Select the API LOGS source and an interval around the occurrence time. Use the
+   main Search field, separately from the source-picker search, with
+   `request_id="<request-id>"` or `trace_id="<trace-id>"`.
+2. Select the API SPANS source for the same interval and search
+   `span.trace_id="<trace-id>"`. Root duration is elapsed HTTP processing time;
+   child spans are not a complete query accounting.
+3. Use the trace's Logs & events view when available, or search LOGS by the
+   top-level trace ID. Check actual JSON fields if ingestion transforms changed.
+4. If no result appears, check timezone, source, retention, sampling, exporter
+   configuration and dropped counters. An error event may outlive its logs or
+   trace. A sampled trace need not have an exported log, and vice versa. Use
+   staging with controlled sampling for deterministic verification.
+
+Useful LOGS filters include `status_code>=500`,
+`error_category="request_cancelled"`,
+`route="GET /api/v1/calendar" AND duration_ms>500` and `db_query_count>100`.
+These are [Live tail search expressions](https://betterstack.com/docs/logs/using-logtail/live-tail-query-language/),
+not SQL. Historical incident timings are not controlled before/after benchmarks.
+
+### Aggregate telemetry coverage
+
+When log export is enabled, `request_telemetry_summary` is sent approximately once
+per minute and once on clean shutdown (bounded to two seconds). It bypasses
+individual-log sampling, queue capacity and daily log budgets, adding about 1,440
+small records/day/process plus shutdown records. It contains no user/route labels
+or request payloads; include its volume when assessing exporter quotas.
+
+- `requests_total`, `requests_completed_total`, `requests_canceled_total` and
+  `requests_failed_total` count HTTP completions before sampling and probe-log
+  suppression. They include health/readiness and monitoring requests, so they
+  measure process-wide outcomes, not Calendar-only rates.
+- Calculate cancellation rate as
+  `sum(delta(requests_canceled_total)) / sum(delta(requests_total))` over matching
+  intervals, taking deltas within each `instance_id` first. Never sum cumulative
+  snapshots or average instance percentages. A new UUID and `process_started_at`
+  identify each process lifetime and counter reset. A zero denominator is
+  unavailable, not a zero rate.
+- Apply the same delta calculation to `traces_sampled_total` and
+  `traces_started_total` for head-sampling coverage. Sampling does not establish
+  successful export.
+- `log_records_seen_total`, `log_sampled_out_total`, `log_budget_dropped_total`,
+  `log_queue_dropped_total` and `log_exported_total` describe individual-log
+  coverage. Budget drops include rejected oversized payloads.
+  `telemetry_export_failures_total` includes failed log and summary sends;
+  `trace_export_errors_total` records trace-export failures separately. These
+  atomic observations are not a transactional queue balance.
+
+Failed summary sends are not retried; a later successful cumulative snapshot
+recovers totals over the gap only while the same process survives. Crashes can
+lose the unexported tail, and shutdown delivery is best effort. Check freshness
+and instance continuity before interpreting rates: missing data means unknown
+coverage, not zero cancellations. Exact interval boundaries require matching
+snapshots. This summary does not collect host RAM, disk or inode usage.
 
 ## Implementation status and remaining release checks
 
@@ -115,6 +189,13 @@ provider verification has passed. When enabling or changing telemetry:
   parentage; confirm there is no duplicate forwarding pipeline.
 - Confirm exporter interruption and quota exhaustion do not block business requests.
 - Tune alert thresholds from measured traffic; keep request IDs out of grouping.
+- Verify cancellation propagation through the deployed browser/PWA, Worker,
+  tunnel/proxy and API path, distinguishing cancellation from actual failures.
+  Check response completion, lock/connection cleanup and scheduler behavior.
+- Compare aggregate failure/cancellation rates, latency, query counts and
+  pool/lock pressure by release, accounting for summary freshness and sampling.
+  Check redaction and exporter overhead; roll back on correctness or stability
+  regressions. Do not generate synthetic production load for performance tests.
 
 Browser instrumentation and tail sampling remain optional future work, not missing
 parts of the delivered server-side implementation. Do not mark live acceptance
@@ -175,4 +256,6 @@ See the [RAM/disk alert audit](lightsail/resourceAlerts.md) for the verified Bet
 Stack configuration, deployment-only resource guards, the remaining host/AWS
 verification gap and proposed runtime alerts. Uptime and backup heartbeats do not
 replace RAM headroom, filesystem capacity or inode alerts. No host collector or
-resource alert is activated by the performance regression PR.
+resource alert is activated by the performance regression PR. Additional host
+collection/dashboard work is deferred; it is not a requirement for completing
+the performance testing infrastructure.

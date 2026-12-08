@@ -49,14 +49,6 @@ func snapshotEntries(ctx context.Context, tx pgx.Tx, user, zone string, tasks []
 	return entries, nil
 }
 
-func Finalize(ctx context.Context, tx pgx.Tx, user, zone, date string, now time.Time) error {
-	loc, err := time.LoadLocation(zone)
-	if err != nil {
-		return err
-	}
-	return finalizeRange(ctx, tx, user, zone, date, localdate.Add(date, 1), now, loc, nil)
-}
-
 // Ordinary dates use their own next local midnight, including DST changes.
 // A forward zone change instead seals every crossed date at the command time.
 func finalizeRange(ctx context.Context, tx pgx.Tx, user, zone, from, to string, now time.Time, loc *time.Location, fixedCutoff *time.Time) error {

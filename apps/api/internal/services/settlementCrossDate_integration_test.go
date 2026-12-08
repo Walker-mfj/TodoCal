@@ -139,7 +139,7 @@ func TestSettlementCrossDateCutoffsAndQueryBudget(t *testing.T) {
 					}
 					if reopened && i%2 == 0 {
 						expected.zone, expected.finalized = "Asia/Tokyo", created
-						if _, err := repository.InsertSnapshot(ctx, tx, user, date, expected.zone, 0, 0, created); err != nil {
+						if err := repository.InsertSettlementHeaders(ctx, tx, user, expected.zone, created, []string{date}, []int{0}, []int{0}, false); err != nil {
 							t.Fatal(err)
 						}
 					}

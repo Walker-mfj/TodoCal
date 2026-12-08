@@ -94,22 +94,22 @@ func rangeFixture(t testing.TB, size int) (pgx.Tx, string, time.Time) {
 	}
 	for date, entries := range saved {
 		completed := 0
+		rows := make([]repository.DatedSnapshotEntry, 0, len(entries))
 		for _, entry := range entries {
 			if entry.Task.Status == "complete" {
 				completed++
 			}
-		}
-		if _, err = repository.InsertSnapshot(ctx, tx, user, date, "Asia/Tokyo", len(entries), completed, now); err != nil {
-			t.Fatal(err)
-		}
-		for _, entry := range entries {
 			raw, err := json.Marshal(entry)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = repository.InsertSnapshotEntry(ctx, tx, user, date, entry.Task.ID, raw); err != nil {
-				t.Fatal(err)
-			}
+			rows = append(rows, repository.DatedSnapshotEntry{Date: date, TaskID: entry.Task.ID, State: string(raw)})
+		}
+		if err := repository.InsertSettlementHeaders(ctx, tx, user, "Asia/Tokyo", now, []string{date}, []int{len(entries)}, []int{completed}, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repository.InsertDatedSnapshotEntries(ctx, tx, user, rows, false); err != nil {
+			t.Fatal(err)
 		}
 	}
 	exec(`UPDATE tasks SET revision=revision+1,deleted_at=CASE WHEN title='task 0' THEN $2::timestamptz ELSE NULL END WHERE user_id=$1`, user, now)

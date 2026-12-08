@@ -2,19 +2,10 @@ package repository
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
-
-func InsertSnapshot(ctx context.Context, db DBTX, userID string, date string, zone string, planned int, completed int, now time.Time) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `INSERT INTO daily_snapshots(user_id,date,timezone,planned,completed,finalized_at) VALUES($1,$2,$3,$4,$5,$6)`, userID, date, zone, planned, completed, now)
-}
-
-func InsertSnapshotEntry(ctx context.Context, db DBTX, userID string, date string, taskID string, state []byte) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `INSERT INTO daily_plan_entries(user_id,date,task_id,task_state) VALUES($1,$2,$3,$4)`, userID, date, taskID, state)
-}
 
 func ReadPlanningCursor(ctx context.Context, db DBTX, userID string, resultThrough **string) error {
 	return db.QueryRow(ctx, `SELECT caught_up_through::text FROM planning_state WHERE user_id=$1`, userID).Scan(resultThrough)
@@ -32,10 +23,6 @@ func FindFirstUnsettledDate(ctx context.Context, db DBTX, userID string, today s
 
 func AdvancePlanningCursor(ctx context.Context, db DBTX, userID string, through string) (pgconn.CommandTag, error) {
 	return db.Exec(ctx, `INSERT INTO planning_state(user_id,caught_up_through) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET caught_up_through=GREATEST(planning_state.caught_up_through,EXCLUDED.caught_up_through)`, userID, through)
-}
-
-func ClearInvalidTimeExceptions(ctx context.Context, db DBTX, userID string, today string) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `DELETE FROM recurrence_exceptions e WHERE e.user_id=$1 AND e.reason='invalid_local_time' AND e.original_occurrence_date >= $2::date AND NOT EXISTS(SELECT 1 FROM daily_snapshots s WHERE s.user_id=e.user_id AND s.date=e.original_occurrence_date)`, userID, today)
 }
 
 // Historical overnight events retain their saved zone even when their reporting

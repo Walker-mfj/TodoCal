@@ -44,7 +44,7 @@ func TestOccurrenceLifecyclePreservesHistoryOnDeleteAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	const acceptedDate = "2030-03-21"
-	if _, err = repository.InsertSnapshot(ctx, tx, user, acceptedDate, "Europe/Paris", 2, 1, created); err != nil {
+	if err = repository.InsertSettlementHeaders(ctx, tx, user, "Europe/Paris", created, []string{acceptedDate}, []int{2}, []int{1}, false); err != nil {
 		t.Fatal(err)
 	}
 	for i, savedZone := range []string{"Asia/Tokyo", commandZone} {

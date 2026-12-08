@@ -26,14 +26,6 @@ func percentage(planned, completed int) *float64 {
 	return &v
 }
 
-func DayReport(ctx context.Context, tx pgx.Tx, user, zone, date string, now time.Time) (Day, error) {
-	reports, err := LoadDayReports(ctx, tx, user, zone, []string{date}, now)
-	if err != nil {
-		return Day{}, err
-	}
-	return reports[date], nil
-}
-
 // DayAt reconstructs a partial historical comparison without changing its snapshot.
 func DayAt(ctx context.Context, tx pgx.Tx, user, zone, date string, cutoff time.Time) (Day, error) {
 	out := Day{Date: date, Timezone: zone, Finalized: true, Entries: []Entry{}}

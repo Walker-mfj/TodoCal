@@ -16,7 +16,7 @@ import (
 func TestSettlementBatchEntriesAndQueryBudget(t *testing.T) {
 	tx, user, now := rangeFixture(t, 0)
 	ctx := context.Background()
-	date := "2030-03-01"
+	date, nextDate := "2030-03-01", "2030-03-02"
 	created := time.Date(2030, 3, 1, 12, 0, 0, 0, time.UTC)
 	group := uuid.NewSHA1(uuid.NameSpaceOID, []byte("range-group")).String()
 	tasks := make([]Task, 0, 1001)
@@ -67,7 +67,7 @@ func TestSettlementBatchEntriesAndQueryBudget(t *testing.T) {
 			}
 			if supplement {
 				want.zone, want.finalized, want.revision = "Asia/Tokyo", created, 2
-				if _, err := repository.InsertSnapshot(ctx, batch, user, date, want.zone, 1, 0, created); err != nil {
+				if err := repository.InsertSettlementHeaders(ctx, batch, user, want.zone, created, []string{date}, []int{1}, []int{0}, false); err != nil {
 					t.Fatal(err)
 				}
 				// The live row is now complete and grouped. Its originally
@@ -79,7 +79,8 @@ func TestSettlementBatchEntriesAndQueryBudget(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := repository.InsertSnapshotEntry(ctx, batch, user, date, accepted.Task.ID, raw); err != nil {
+				rows := []repository.DatedSnapshotEntry{{Date: date, TaskID: accepted.Task.ID, State: string(raw)}}
+				if _, err := repository.InsertDatedSnapshotEntries(ctx, batch, user, rows, false); err != nil {
 					t.Fatal(err)
 				}
 				want.entries[accepted.Task.ID] = accepted
@@ -87,7 +88,7 @@ func TestSettlementBatchEntriesAndQueryBudget(t *testing.T) {
 
 			measured := diagnostics.WithRequest(ctx, "")
 			measured, finish := diagnostics.StartStage(measured, diagnostics.PlanningSettle)
-			err = Finalize(measured, batch, user, "UTC", date, now)
+			err = finalizeRange(measured, batch, user, "UTC", date, nextDate, now, time.UTC, nil)
 			finish()
 			if err != nil {
 				t.Fatal(err)
@@ -96,7 +97,7 @@ func TestSettlementBatchEntriesAndQueryBudget(t *testing.T) {
 				t.Fatalf("1001-task fixture used %d queries, want 1–8", queries)
 			}
 			assertSettlementDays(t, batch, user, []expectedSettlementDay{want})
-			if err := Finalize(ctx, batch, user, "UTC", date, now.Add(time.Hour)); err != nil {
+			if err := finalizeRange(ctx, batch, user, "UTC", date, nextDate, now.Add(time.Hour), time.UTC, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertSettlementDays(t, batch, user, []expectedSettlementDay{want})
@@ -108,7 +109,7 @@ func TestSettlementBatchRollbackAndConflictPolicy(t *testing.T) {
 	tx, user, now := rangeFixture(t, 1001)
 	ctx := context.Background()
 	date := "2031-01-01"
-	if _, err := repository.InsertSnapshot(ctx, tx, user, date, "UTC", 0, 0, now); err != nil {
+	if err := repository.InsertSettlementHeaders(ctx, tx, user, "UTC", now, []string{date}, []int{0}, []int{0}, false); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := tx.Query(ctx, `SELECT id::text FROM tasks WHERE user_id=$1 ORDER BY id`, user)

@@ -286,21 +286,15 @@ func TestLateCreatedTaskCatchupBeyondOneBatch(t *testing.T) {
 			clock := func() time.Time { batches++; return now }
 			for i := 0; i < 2; i++ {
 				err := services.WithTx(ctx, pool, user, clock, func(tx pgx.Tx, zone string, at time.Time) error {
-					day, err := services.DayReport(ctx, tx, user, zone, "2030-12-01", at)
+					days, err := services.LoadDayReports(ctx, tx, user, zone, []string{"2030-12-01", "2031-01-05"}, at)
 					if err != nil {
 						return err
 					}
-					if day.Planned != 1 || len(day.Entries) != 1 || day.Entries[0].Task.ID != task["id"] {
+					if day := days["2030-12-01"]; day.Planned != 1 || len(day.Entries) != 1 || day.Entries[0].Task.ID != task["id"] {
 						return fmt.Errorf("lost or duplicate contribution: %+v", day)
 					}
-					if recurring {
-						later, err := services.DayReport(ctx, tx, user, zone, "2031-01-05", at)
-						if err != nil {
-							return err
-						}
-						if later.Planned != 1 {
-							return fmt.Errorf("later batch not reconstructed: %+v", later)
-						}
+					if later := days["2031-01-05"]; recurring && later.Planned != 1 {
+						return fmt.Errorf("later batch not reconstructed: %+v", later)
 					}
 					return nil
 				})

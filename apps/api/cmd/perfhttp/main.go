@@ -92,7 +92,8 @@ func run() error {
 		return validate(ctx, pool, m, expected)
 	}
 	// Acquire the fixed listener before mutating the disposable fixture.
-	ln, err := net.Listen("tcp", address)
+	var listenConfig net.ListenConfig
+	ln, err := listenConfig.Listen(ctx, "tcp", address)
 	if err != nil {
 		return errors.New("local performance listener unavailable")
 	}

@@ -26,7 +26,7 @@ func TestCanceledResponseWriteKeepsWrittenStatus(t *testing.T) {
 		cancel()
 		_, _ = w.Write([]byte("response lost after commit"))
 	})), slog.New(slog.NewJSONHandler(&log, nil)))
-	handler.ServeHTTP(brokenResponse{httptest.NewRecorder()}, httptest.NewRequest("GET", "/", nil).WithContext(ctx))
+	handler.ServeHTTP(brokenResponse{httptest.NewRecorder()}, httptest.NewRequestWithContext(ctx, "GET", "/", nil))
 	var got map[string]any
 	if err := json.Unmarshal(log.Bytes(), &got); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestInternalFailureAfterFlushDoesNotAppendJSON(t *testing.T) {
 	var aborted any
 	func() {
 		defer func() { aborted = recover() }()
-		handler.ServeHTTP(recorder, httptest.NewRequest("GET", "/", nil))
+		handler.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), "GET", "/", nil))
 	}()
 	if aborted != http.ErrAbortHandler || recorder.Body.Len() != 0 {
 		t.Fatalf("appended error after flush: %v %s", aborted, recorder.Body.String())

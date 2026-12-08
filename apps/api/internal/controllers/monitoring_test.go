@@ -87,7 +87,10 @@ func TestPanicRecoveryDoesNotReturnPartialSuccess(t *testing.T) {
 			}))
 			w := httptest.NewRecorder()
 			var recovered any
-			func() { defer func() { recovered = recover() }(); h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil)) }()
+			func() {
+				defer func() { recovered = recover() }()
+				h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), "GET", "/", nil))
+			}()
 			if started {
 				if recovered != http.ErrAbortHandler {
 					t.Fatal("must abort partial response", recovered)
@@ -106,7 +109,19 @@ func TestAbortHandlerPreserved(t *testing.T) {
 			t.Fatal("abort swallowed")
 		}
 	}()
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), "GET", "/", nil))
+}
+
+func TestWrappedAbortHandlerProducesServerError(t *testing.T) {
+	s := New(nil, "", false)
+	h := s.observe(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic(fmt.Errorf("unexpected failure: %w", http.ErrAbortHandler))
+	}))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), "GET", "/", nil))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("wrapped abort returned status %d", w.Code)
+	}
 }
 
 func TestMonitoringIngestValidatesOriginAndPayload(t *testing.T) {
@@ -130,7 +145,7 @@ func TestMonitoringIngestValidatesOriginAndPayload(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()
-			r := httptest.NewRequest("POST", "/api/v1/monitoring/errors", strings.NewReader(tc.body))
+			r := httptest.NewRequestWithContext(t.Context(), "POST", "/api/v1/monitoring/errors", strings.NewReader(tc.body))
 			r.Header.Set("Origin", tc.origin)
 			r.Header.Set("Content-Type", "application/json")
 			s.Handler().ServeHTTP(w, r)

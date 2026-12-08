@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"syscall"
 )
 
@@ -20,11 +21,11 @@ func CleanupContext(ctx context.Context) context.Context {
 // cancellationOnly rejects joined independent failures. A canceled request
 // must not hide a timeout, a PostgreSQL error, or another concurrent failure.
 func cancellationOnly(err error) bool {
-	return onlyErrors(err, func(err error) bool { return err == context.Canceled })
+	return onlyErrors(err, context.Canceled)
 }
 
-func onlyErrors(err error, allowed func(error) bool) bool {
-	if allowed(err) {
+func onlyErrors(err error, allowed ...error) bool {
+	if slices.Contains(allowed, err) {
 		return true
 	}
 	if joined, ok := err.(interface{ Unwrap() []error }); ok {
@@ -33,14 +34,14 @@ func onlyErrors(err error, allowed func(error) bool) bool {
 			return false
 		}
 		for _, child := range children {
-			if !onlyErrors(child, allowed) {
+			if !onlyErrors(child, allowed...) {
 				return false
 			}
 		}
 		return true
 	}
 	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
-		return onlyErrors(wrapped.Unwrap(), allowed)
+		return onlyErrors(wrapped.Unwrap(), allowed...)
 	}
 	return false
 }
@@ -69,9 +70,7 @@ func RecordWriteFailure(ctx context.Context, err error) bool {
 	}
 	// Closed-pipe/reset errors are expected only at the response transport
 	// boundary and only with a canceled incoming request, never for DB failures.
-	expected := onlyErrors(err, func(err error) bool {
-		return err == context.Canceled || err == io.ErrClosedPipe || err == net.ErrClosed || err == syscall.EPIPE || err == syscall.ECONNRESET
-	}) && CancelRequest(ctx, context.Canceled)
+	expected := onlyErrors(err, context.Canceled, io.ErrClosedPipe, net.ErrClosed, syscall.EPIPE, syscall.ECONNRESET) && CancelRequest(ctx, context.Canceled)
 	if !expected {
 		RecordError(ctx, err)
 	}

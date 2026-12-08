@@ -53,7 +53,7 @@ func TestCanceledAccountLockWaitReleasesConnection(t *testing.T) {
 	done := make(chan any, 1)
 	go func() {
 		defer func() { done <- recover() }()
-		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil).WithContext(requestCtx))
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(requestCtx, "GET", "/", nil))
 	}()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
@@ -106,7 +106,7 @@ func TestDuplicateRegistrationIsCompletedDomainResponse(t *testing.T) {
 	register(t, s, "existing@example.com")
 	var logs bytes.Buffer
 	handler := diagnostics.HTTP(s.Handler(), slog.New(slog.NewJSONHandler(&logs, nil)))
-	r := httptest.NewRequest("POST", "/api/v1/auth/register", bytes.NewBufferString(`{"email":"existing@example.com","password":"correct horse battery","timezone":"UTC"}`))
+	r := httptest.NewRequestWithContext(t.Context(), "POST", "/api/v1/auth/register", bytes.NewBufferString(`{"email":"existing@example.com","password":"correct horse battery","timezone":"UTC"}`))
 	r.Header.Set("Origin", "http://localhost:3000")
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -135,7 +135,7 @@ func TestDuplicateRegistrationCanceledResponse(t *testing.T) {
 	defer cancel()
 	var logs bytes.Buffer
 	handler := diagnostics.HTTP(s.Handler(), slog.New(slog.NewJSONHandler(&logs, nil)))
-	r := httptest.NewRequest("POST", "/api/v1/auth/register", bytes.NewBufferString(`{"email":"canceled-duplicate@example.com","password":"correct horse battery","timezone":"UTC"}`)).WithContext(ctx)
+	r := httptest.NewRequestWithContext(ctx, "POST", "/api/v1/auth/register", bytes.NewBufferString(`{"email":"canceled-duplicate@example.com","password":"correct horse battery","timezone":"UTC"}`))
 	r.Header.Set("Origin", "http://localhost:3000")
 	r.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(canceledPipeWriter{httptest.NewRecorder(), cancel}, r)

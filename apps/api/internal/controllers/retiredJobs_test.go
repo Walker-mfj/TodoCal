@@ -9,7 +9,7 @@ import (
 
 func TestLegacyJobsEndpointIsNotRegistered(t *testing.T) {
 	s := New(nil, "https://app.example.com", true)
-	r := httptest.NewRequest(http.MethodPost, "/internal/jobs", strings.NewReader("{}"))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/internal/jobs", strings.NewReader("{}"))
 	r.Header.Set("Origin", "https://app.example.com")
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Authorization", "Bearer "+strings.Repeat("x", 32))

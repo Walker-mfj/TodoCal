@@ -4,9 +4,17 @@ linters:
   enable:
     - bodyclose
     - nilerr
+    - noctx
     - nolintlint
     - sqlclosecheck
     - depguard
+    - errorlint
+  exclusions:
+    rules:
+      # net/http checks the exact recovered panic value, including in our tests.
+      - linters: [errorlint]
+        path: ^internal/(controllers|diagnostics)/
+        source: '(==|!=) http\.ErrAbortHandler\b'
   settings:
     depguard:
       # Match each package and its children at a full path boundary.

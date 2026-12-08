@@ -64,7 +64,7 @@ func TestDisposableHTTPAuthentication(t *testing.T) {
 	}()
 	app := controllers.New(pool, origin, false).Handler()
 	body, _ := json.Marshal(map[string]string{"email": m.Accounts[0].Email, "password": password})
-	request := httptest.NewRequest("POST", origin+"/api/v1/auth/login", bytes.NewReader(body))
+	request := httptest.NewRequestWithContext(t.Context(), "POST", origin+"/api/v1/auth/login", bytes.NewReader(body))
 	request.Header.Set("Origin", origin)
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -81,7 +81,7 @@ func TestDisposableHTTPAuthentication(t *testing.T) {
 	if session.CSRF == "" {
 		t.Fatal("missing real CSRF token")
 	}
-	request = httptest.NewRequest("GET", origin+"/api/v1/tasks/"+m.Accounts[1].TaskID, nil)
+	request = httptest.NewRequestWithContext(t.Context(), "GET", origin+"/api/v1/tasks/"+m.Accounts[1].TaskID, nil)
 	for _, c := range response.Result().Cookies() {
 		request.AddCookie(c)
 	}

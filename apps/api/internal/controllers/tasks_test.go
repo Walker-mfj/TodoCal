@@ -14,7 +14,7 @@ import (
 
 func command(s *Server, method, path string, body any, c *http.Cookie, csrf, key string) *httptest.ResponseRecorder {
 	b, _ := json.Marshal(body)
-	r := httptest.NewRequest(method, path, bytes.NewReader(b))
+	r := httptest.NewRequestWithContext(context.Background(), method, path, bytes.NewReader(b))
 	r.Header.Set("Origin", "http://localhost:3000")
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-CSRF-Token", csrf)

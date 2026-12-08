@@ -41,7 +41,7 @@ func testServer(t *testing.T) (*Server, *pgxpool.Pool) {
 }
 func req(s *Server, method, path string, body any, cookie *http.Cookie, csrf string) *httptest.ResponseRecorder {
 	b, _ := json.Marshal(body)
-	r := httptest.NewRequest(method, path, bytes.NewReader(b))
+	r := httptest.NewRequestWithContext(context.Background(), method, path, bytes.NewReader(b))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Origin", "http://localhost:3000")
 	r.Header.Set("X-CSRF-Token", csrf)
@@ -118,7 +118,7 @@ func TestAuthValidationAndOrigin(t *testing.T) {
 	if w := req(s, "POST", "/api/v1/auth/register", map[string]string{"email": "FIRST@example.com", "password": "correct horse battery"}, nil, ""); w.Code != 409 {
 		t.Fatal(w.Code)
 	}
-	r := httptest.NewRequest("POST", "/api/v1/auth/login", bytes.NewBufferString(`{}`))
+	r := httptest.NewRequestWithContext(t.Context(), "POST", "/api/v1/auth/login", bytes.NewBufferString(`{}`))
 	r.Header.Set("Origin", "https://evil.example")
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, r)

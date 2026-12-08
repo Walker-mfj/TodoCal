@@ -45,7 +45,7 @@ func TestPGTracerCanceledAcquireAndPrivacy(t *testing.T) {
 		tr.TraceQueryEnd(q, nil, pgx.TraceQueryEndData{Err: errors.New("secret db failure")})
 		w.WriteHeader(500)
 	}), slog.New(slog.NewJSONHandler(&b, nil)))
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), "GET", "/", nil))
 	for _, want := range []string{`"db_stage":"query"`, `"error_category":"internal"`, `"db_context_already_done":true`} {
 		if !strings.Contains(b.String(), want) {
 			t.Fatal(b.String())

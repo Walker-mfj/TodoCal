@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { remainingSeconds } from "../utils/clock";
 import type { FocusState } from "./useFocus";
 
@@ -13,17 +13,15 @@ export function useRemaining(
   active: ActiveSession | null | undefined,
   receivedAt: number,
 ): number {
-  const [tick, setTick] = useState(performance.now());
+  const [tick, setTick] = useState(receivedAt);
   const running = active?.status === "running";
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!running) return;
-    const id = setInterval(() => setTick(performance.now()), 250);
+    const update = () => setTick(performance.now());
+    update();
+    const id = setInterval(update, 250);
     return () => clearInterval(id);
-  }, [running, active?.id]);
+  }, [running, active?.id, receivedAt]);
   if (!active) return 0;
-  return remainingSeconds(
-    active,
-    receivedAt,
-    Math.max(tick, performance.now(), receivedAt),
-  );
+  return remainingSeconds(active, receivedAt, tick);
 }

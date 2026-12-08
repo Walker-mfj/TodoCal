@@ -29,10 +29,8 @@ func MaterializeSeriesReminderHorizon(ctx context.Context, tx pgx.Tx, user, zone
 		return nil
 	}
 	from, to := localdate.Add(today, -*offset-2), localdate.Add(today, -*offset+3)
-	if _, err = localdate.Parse(from); err != nil {
-		return nil
-	}
-	if _, err = localdate.Parse(to); err != nil {
+	// An offset can put this extra window outside the supported calendar.
+	if !localdate.Valid(from) || !localdate.Valid(to) {
 		return nil
 	}
 	return materializeSelected(ctx, tx, user, zone, from, to, now, series)

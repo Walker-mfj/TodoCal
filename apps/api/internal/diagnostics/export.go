@@ -107,13 +107,19 @@ func (s *logSender) send(ctx context.Context, client *http.Client, endpoint, tok
 	return true
 }
 func (s *logSender) Write(p []byte) (int, error) {
+	// Export is best effort. Filtering or dropping a record consumes the write.
+	s.enqueue(p)
+	return len(p), nil
+}
+
+func (s *logSender) enqueue(p []byte) {
 	var fields map[string]any
 	if json.Unmarshal(p, &fields) != nil {
-		return len(p), nil
+		return
 	}
 	fields = safeLog(fields)
 	if len(fields) == 0 {
-		return len(p), nil
+		return
 	}
 	s.seen.Add(1)
 	// Routine traffic may use at most 10% of the total daily budget.
@@ -133,20 +139,20 @@ func (s *logSender) Write(p []byte) (int, error) {
 		}
 		if !critical && s.sample.Add(1)%100 != 0 {
 			s.sampledOut.Add(1)
-			return len(p), nil
+			return
 		}
 	}
 	if !critical && !s.routineBudget.allow() {
 		s.budgetDropped.Add(1)
 		s.dropped.Add(1)
-		return len(p), nil
+		return
 	}
 	fields["telemetry_dropped_total"] = s.dropped.Load()
 	b, e := json.Marshal(fields)
 	if e != nil || len(b) > 8192 || !s.budget.allow() {
 		s.budgetDropped.Add(1)
 		s.dropped.Add(1)
-		return len(p), nil
+		return
 	}
 	select {
 	case s.queue <- b:
@@ -154,7 +160,6 @@ func (s *logSender) Write(p []byte) (int, error) {
 		s.queueDropped.Add(1)
 		s.dropped.Add(1)
 	}
-	return len(p), nil
 }
 func (s *logSender) Close() { s.cancel(); <-s.done }
 func safeLog(in map[string]any) map[string]any {

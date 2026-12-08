@@ -2,17 +2,28 @@
 import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask";
 import { playTimerSound } from "../utils/timerSound";
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useOwnedQuery } from "../../auth";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { mappedOwnedQueryOptions } from "../../auth";
 import { useSession } from "../../auth";
 import { useDurableMutation } from "../../../shared/hooks/useDurableMutation";
 import { isTimerCommand } from "../utils/timerCommand";
 import type { components } from "../../../shared/api/apiTypes.generated";
 export type FocusState = components["schemas"]["FocusState"];
 export type FocusKind = components["schemas"]["FocusSession"]["kind"];
+function focusSnapshot(state: FocusState) {
+  return { ...state, receivedAt: performance.now() };
+}
 export function useFocus() {
-  const { session, execute, connected } = useSession();
-  const query = useOwnedQuery<FocusState>("focus", "/focus");
+  const { session, execute, read, connected } = useSession();
+  const query = useQuery(
+    mappedOwnedQueryOptions(
+      session!.user.id,
+      "focus",
+      "/focus",
+      read,
+      focusSnapshot,
+    ),
+  );
   const client = useQueryClient();
   const owner = session!.user.id;
   const command = useDurableMutation({
@@ -39,19 +50,7 @@ export function useFocus() {
   );
   const { data: state, dataUpdatedAt, refetch } = query;
   const active = state?.active;
-  // Anchor each server snapshot once in the shared controller. Newly mounted
-  // displays must not restart the countdown from the old elapsedSeconds.
-  const received = useRef({
-    version: dataUpdatedAt,
-    at: performance.now(),
-  });
-  if (received.current.version !== dataUpdatedAt) {
-    received.current = {
-      version: dataUpdatedAt,
-      at: performance.now(),
-    };
-  }
-  const receivedAt = received.current.at;
+  const receivedAt = state?.receivedAt ?? 0;
   // No tick at this level anymore: schedule a single refetch for the moment
   // the running session expires, so the server can confirm completion.
   useEffect(() => {

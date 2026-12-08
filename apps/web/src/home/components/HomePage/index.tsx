@@ -106,7 +106,11 @@ function AccountWorkspace() {
   const [focusTask, setFocusTask] = useState<Task | null>(null);
   const date = useToday(account.settings.timezone);
   useDayRollover(account.user.id, date);
-  const [panel, updatePanel] = useState<Panel>(null);
+  const [panel, updatePanel] = useState<Panel>(() =>
+    sessionStore.getItem(`focus:draft:${account.user.id}:new`)
+      ? { type: "new" }
+      : null,
+  );
   const pendingTaskRead = useRef<Promise<Task> | null>(null);
   const setPanel = useCallback((next: Panel) => {
     pendingTaskRead.current = null;
@@ -179,19 +183,17 @@ function AccountWorkspace() {
     `/reports/period?period=${period}&date=${periodDate}`,
     page === "progress",
   );
-  useEffect(() => {
-    if (
-      selectedReportDate &&
-      (selectedReportDate < reportFrom || selectedReportDate >= reportTo)
-    )
-      setSelectedReportDate(reportFrom);
-    if (
-      page === "progress" &&
-      panel?.type === "day" &&
-      (panel.date < reportFrom || panel.date >= reportTo)
-    )
-      setPanel({ type: "day", date: reportFrom });
-  }, [page, reportFrom, reportTo, panel, selectedReportDate, setPanel]);
+  if (
+    selectedReportDate &&
+    (selectedReportDate < reportFrom || selectedReportDate >= reportTo)
+  )
+    setSelectedReportDate(reportFrom);
+  if (
+    page === "progress" &&
+    panel?.type === "day" &&
+    (panel.date < reportFrom || panel.date >= reportTo)
+  )
+    updatePanel({ type: "day", date: reportFrom });
   const calendar = useOwnedQuery<CalendarRange>(
     "calendar",
     `/calendar?from=${page === "progress" ? reportFrom : range.from}&to=${page === "progress" ? reportTo : range.to}`,
@@ -220,10 +222,6 @@ function AccountWorkspace() {
   const unconfirmed =
     completion.isError && !isDefinitiveRejection(completion.error);
   const scheduling = useSchedule();
-  useEffect(() => {
-    if (sessionStore.getItem(`focus:draft:${account.user.id}:new`))
-      setPanel({ type: "new" });
-  }, [account.user.id, setPanel]);
   const setRangeStable = useCallback(
     (from: string, to: string) =>
       setRange((r) => (r.from === from && r.to === to ? r : { from, to })),
@@ -487,8 +485,8 @@ function AccountWorkspace() {
           mutation={completion}
           connected={connected}
           onRetry={() => {
-            if (unconfirmed)
-              return submitCompletion({ ...completion.variables, retry: true });
+            if (!unconfirmed) return;
+            return submitCompletion({ ...completion.variables, retry: true });
           }}
           onDismiss={() => {
             setMessage("");
@@ -501,7 +499,8 @@ function AccountWorkspace() {
             <Button
               onClick={() => {
                 const id = restoredDrafts[0].split(":").pop();
-                if (id) return openCurrent(id, "edit");
+                if (!id) return;
+                return openCurrent(id, "edit");
               }}
             >
               Resume draft

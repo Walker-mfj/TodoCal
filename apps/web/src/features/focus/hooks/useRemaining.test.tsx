@@ -44,8 +44,9 @@ it("does not tick while paused", async () => {
       status: "paused" as const,
       elapsedSeconds: 60,
     };
+    const receivedAt = performance.now();
     function PausedClock() {
-      const remaining = useRemaining(paused as any, performance.now());
+      const remaining = useRemaining(paused as any, receivedAt);
       return <span>{timerLabel(remaining)}</span>;
     }
     const view = render(<PausedClock />);

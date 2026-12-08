@@ -9,6 +9,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -72,30 +73,44 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
-function ToastCard({ entry }: { entry: Entry }) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const paused = hovered || focused;
-  const remaining = useRef(entry.duration);
-  const [milliseconds, setMilliseconds] = useState(entry.duration);
-  const close = useRef(entry.close);
-  close.current = entry.close;
+function ToastCountdown({
+  duration,
+  paused,
+  onClose,
+}: {
+  duration: number;
+  paused: boolean;
+  onClose: () => void;
+}) {
+  const remaining = useRef(duration);
+  const [milliseconds, setMilliseconds] = useState(duration);
+  const close = useEffectEvent(onClose);
   useEffect(() => {
-    remaining.current = entry.duration;
-    setMilliseconds(entry.duration);
-  }, [entry.duration]);
-  useEffect(() => {
-    if (!entry.duration || paused) return;
+    if (paused) return;
     const deadline = Date.now() + remaining.current;
     const update = () => setMilliseconds(Math.max(0, deadline - Date.now()));
     const tick = setInterval(update, 50);
-    const timer = setTimeout(() => close.current(), remaining.current);
+    const timer = setTimeout(() => close(), remaining.current);
     return () => {
       remaining.current = Math.max(0, deadline - Date.now());
       clearInterval(tick);
       clearTimeout(timer);
     };
-  }, [entry.duration, paused]);
+  }, [paused]);
+  return (
+    <div className={cx("toast-countdown")} aria-hidden="true">
+      <span
+        style={{
+          transform: `scaleX(${Math.max(0, Math.min(1, milliseconds / duration))})`,
+        }}
+      />
+    </div>
+  );
+}
+function ToastCard({ entry }: { entry: Entry }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
   const Icon = {
     success: CheckCircle2,
     warning: AlertTriangle,
@@ -117,13 +132,12 @@ function ToastCard({ entry }: { entry: Entry }) {
       }}
     >
       {entry.duration > 0 && (
-        <div className={cx("toast-countdown")} aria-hidden="true">
-          <span
-            style={{
-              transform: `scaleX(${Math.max(0, Math.min(1, milliseconds / entry.duration))})`,
-            }}
-          />
-        </div>
+        <ToastCountdown
+          key={entry.duration}
+          duration={entry.duration}
+          paused={paused}
+          onClose={entry.close}
+        />
       )}
       <Icon className={cx("toast-icon")} size={20} aria-hidden="true" />
       <div className={cx("toast-content")}>{entry.children}</div>

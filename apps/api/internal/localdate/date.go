@@ -13,6 +13,12 @@ func Parse(s string) (time.Time, error) {
 	}
 	return t, nil
 }
+
+func Valid(s string) bool {
+	_, err := Parse(s)
+	return err == nil
+}
+
 func Add(s string, days int) string {
 	t, _ := Parse(s)
 	return t.AddDate(0, 0, days).Format("2006-01-02")

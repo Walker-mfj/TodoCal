@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { sessionStore } from "../../../shared/utils/sessionStorage";
 import { draftFromTask } from "../utils/taskPayload";
 import type { Draft } from "../types/taskTypes";
@@ -86,51 +86,46 @@ export function useTaskDraft({
   seed?: Partial<Draft>;
   defaultFocusMinutes: number;
 }) {
-  const [seriesRevision, setSeriesRevision] = useState<number | null>(null);
-  const initial = useRef<Draft>(
-    task
-      ? {
-          ...draftFromTask(task, zone),
-          ...(task.estimatedPomodoros && !task.focusMinutes
-            ? { focusMinutes: String(defaultFocusMinutes) }
-            : {}),
-        }
-      : { title: "", ...seed },
-  );
-  const [baseline, setBaseline] = useState(initial.current);
   const storageKey = `focus:draft:${owner}:${task?.id || "new"}`;
-  const [draft, setDraft] = useState(initial.current);
-  const [planFocus, setPlanFocus] = useState(
-    !!(task?.estimatedPomodoros || seed?.estimatedPomodoros),
-  );
-  const [ready, setReady] = useState(false);
-  const [baseRevision, setBaseRevision] = useState(task?.revision);
-  const restore = useEffectEvent((key: string) => {
+  const [saved] = useState(() => {
     try {
-      const parsed = storedDraft(key);
-      if (parsed) {
-        setDraft(
-          !task && seed && !parsed.pending
-            ? {
-                ...parsed.draft,
-                scheduledDate: seed.scheduledDate || "",
-                scheduledEndDate: seed.scheduledEndDate || "",
-                startTime: seed.startTime || "",
-                endTime: seed.endTime || "",
-              }
-            : parsed.draft,
-        );
-        setPlanFocus(!!parsed.draft.estimatedPomodoros);
-        setBaseline(parsed.baseline || initial.current);
-        setSeriesRevision(parsed.seriesRevision ?? null);
-        setBaseRevision(parsed.baseRevision ?? task?.revision);
-      }
-    } catch {}
-    setReady(true);
+      return storedDraft(storageKey);
+    } catch {
+      return null;
+    }
   });
-  useEffect(() => {
-    restore(storageKey);
-  }, [storageKey]);
+  const [baseline, setBaseline] = useState<Draft>(
+    () =>
+      saved?.baseline ??
+      (task
+        ? {
+            ...draftFromTask(task, zone),
+            ...(task.estimatedPomodoros && !task.focusMinutes
+              ? { focusMinutes: String(defaultFocusMinutes) }
+              : {}),
+          }
+        : { title: "", ...seed }),
+  );
+  const [draft, setDraft] = useState<Draft>(() => {
+    if (!saved?.draft) return baseline;
+    if (task || !seed || saved.pending) return saved.draft;
+    return {
+      ...saved.draft,
+      scheduledDate: seed.scheduledDate || "",
+      scheduledEndDate: seed.scheduledEndDate || "",
+      startTime: seed.startTime || "",
+      endTime: seed.endTime || "",
+    };
+  });
+  const [planFocus, setPlanFocus] = useState(
+    saved?.draft
+      ? Boolean(saved.draft.estimatedPomodoros)
+      : Boolean(task?.estimatedPomodoros || seed?.estimatedPomodoros),
+  );
+  const [baseRevision] = useState(saved?.baseRevision ?? task?.revision);
+  const [seriesRevision, setSeriesRevision] = useState<number | null>(
+    saved?.seriesRevision ?? null,
+  );
   const dirty = fingerprint(draft) !== fingerprint(baseline);
   const slot = draftCommandSlot(storageKey, {
     draft,
@@ -139,7 +134,6 @@ export function useTaskDraft({
     seriesRevision,
   });
   useEffect(() => {
-    if (!ready) return;
     // Keep the exact submitted input. A conflict still allows editing the
     // draft while its command stays available for explicit discard.
     let current;
@@ -182,7 +176,7 @@ export function useTaskDraft({
         seriesRevision,
       }),
     );
-  }, [draft, baseRevision, baseline, ready, storageKey, dirty, seriesRevision]);
+  }, [draft, baseRevision, baseline, storageKey, dirty, seriesRevision]);
 
   return {
     draft,
@@ -191,7 +185,7 @@ export function useTaskDraft({
     setBaseline,
     planFocus,
     setPlanFocus,
-    ready,
+
     baseRevision,
     slot,
     seriesRevision,

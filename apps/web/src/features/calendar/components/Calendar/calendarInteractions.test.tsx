@@ -22,28 +22,31 @@ function calendar(overrides: Record<string, unknown> = {}) {
   const onCreate = vi.fn(),
     onSchedule = vi.fn(),
     onScheduleError = vi.fn();
-  render(
-    <Calendar
-      {...{
-        days: [],
-        groups: [],
-        today: "2030-03-10",
-        timezone: "Asia/Tokyo",
-        onRange: vi.fn(),
-        onTask: vi.fn(),
-        onCreate,
-        filter: () => true,
-        disabled: false,
-        onSchedule,
-        onScheduleError,
-        focus: {} as any,
-        defaultFocusMinutes: 25,
-        onOpenFocus: vi.fn(),
-        ...overrides,
-      }}
-    />,
-  );
-  return { onCreate, onSchedule, onScheduleError };
+  const props = {
+    days: [],
+    groups: [],
+    today: "2030-03-10",
+    timezone: "Asia/Tokyo",
+    onRange: vi.fn(),
+    onTask: vi.fn(),
+    onCreate,
+    filter: () => true,
+    disabled: false,
+    onSchedule,
+    onScheduleError,
+    focus: {} as any,
+    defaultFocusMinutes: 25,
+    onOpenFocus: vi.fn(),
+    ...overrides,
+  };
+  const view = render(<Calendar {...props} />);
+  return {
+    onCreate,
+    onSchedule,
+    onScheduleError,
+    setTimezone: (timezone: string) =>
+      view.rerender(<Calendar {...props} timezone={timezone} />),
+  };
 }
 it("keeps fifteen-minute snapping and wall-clock slots across the DST date", () => {
   const { onCreate } = calendar();
@@ -121,9 +124,20 @@ it("resizes previews through the draft callback without persisting them", () => 
 });
 
 it("uses the account wall clock for the current-time indicator", () => {
-  calendar();
-  expect(capture.props.now).toBeTypeOf("function");
-  expect(capture.props.nowIndicator).toBe(true);
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2030-03-10T20:00:00Z"));
+    const { setTimezone } = calendar();
+    const now = capture.props.now;
+    if (typeof now !== "function") throw Error("Expected a calendar clock");
+    const readTime: () => unknown = now;
+    expect(capture.props.nowIndicator).toBe(true);
+    expect(readTime()).toBe("2030-03-11T05:00:00Z");
+    setTimezone("America/New_York");
+    expect(readTime()).toBe("2030-03-10T16:00:00Z");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it.each(["eventDrop", "eventResize"] as const)(

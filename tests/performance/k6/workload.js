@@ -44,7 +44,6 @@ function login(account, name = 'login') {
   assert(result.user.id === account.id && typeof result.csrfToken === 'string', 'real login identity');
   csrf = result.csrfToken;
 }
-function uuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.floor(Math.random()*16); return (c === 'x' ? r : ((r & 3)|8)).toString(16); }); }
 export default function () {
   try { iteration(); } catch (error) {
     businessFailures.add(true);
@@ -67,19 +66,19 @@ function iteration() {
   const foreign = fixture.accounts[__VU % fixture.accounts.length];
   request('GET', '/api/v1/tasks/' + foreign.taskId, undefined, 'foreign_task_denied', 404);
   if (scenario !== 'read') {
-    const key = uuid();
+    const key = crypto.randomUUID();
     const input = { title: `k6:${account.id}:${__VU}:${__ITER}` };
     const created = request('POST', '/api/v1/tasks', input, 'create_task', 201, key).json();
     assert(created.title === input.title && created.revision === 1, 'created task state');
     const replay = request('POST', '/api/v1/tasks', input, 'replay_create', 201, key).json();
     assert(replay.id === created.id && replay.revision === 1, 'idempotent create');
-    const completionKey = uuid();
+    const completionKey = crypto.randomUUID();
     const completion = { complete: true, expectedRevision: created.revision };
     const completed = request('POST', '/api/v1/tasks/' + created.id + '/completion', completion, 'complete_task', 200, completionKey).json();
     assert(completed.id === created.id && completed.status === 'complete' && completed.revision === 2, 'completed task state');
     const replayed = request('POST', '/api/v1/tasks/' + created.id + '/completion', completion, 'replay_completion', 200, completionKey).json();
     assert(replayed.revision === completed.revision && replayed.id === completed.id, 'idempotent completion');
-    request('PATCH', '/api/v1/tasks/' + created.id, { title: 'stale', expectedRevision: 1 }, 'stale_revision_denied', 409, uuid());
+    request('PATCH', '/api/v1/tasks/' + created.id, { title: 'stale', expectedRevision: 1 }, 'stale_revision_denied', 409, crypto.randomUUID());
     const persisted = request('GET', '/api/v1/tasks/' + created.id, undefined, 'verify_task').json();
     assert(persisted.title === input.title && persisted.revision === 2 && persisted.status === 'complete', 'persisted task correctness');
     successfulMutations.add(1, { account: account.id });

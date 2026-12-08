@@ -57,8 +57,8 @@ lint-go: $(GO_LINT_BIN)
 	cd apps/api && ../../$(GO_LINT_BIN) run ./...
 format-go-check:
 	cd apps/api && unformatted=$$(gofmt -l .) && { test -z "$$unformatted" || { echo "$$unformatted"; exit 1; }; }
-check-go-architecture:
-	python3 -B scripts/checkGoArchitecture.py
-	python3 -B scripts/testGoArchitecture.py
+check-go-architecture: $(GO_LINT_BIN)
+	cd apps/api && ../../$(GO_LINT_BIN) run --enable-only depguard ./...
+	python3 -B scripts/testGoArchitecture.py $(GO_LINT_BIN)
 check-web-architecture:
 	cd apps/web && npm run check:architecture

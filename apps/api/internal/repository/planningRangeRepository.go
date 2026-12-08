@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	"focuscalendar/internal/models"
 	"github.com/jackc/pgx/v5"
 )
@@ -14,7 +13,7 @@ func ListSnapshotSummaries(ctx context.Context, db DBTX, user string, dates []st
 	if err != nil {
 		return nil, err
 	}
-	days, err := collect(rows, func(row pgx.Row) (models.Day, error) {
+	days, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Day, error) {
 		var day models.Day
 		err := row.Scan(&day.Date, &day.Timezone, &day.Planned, &day.Completed)
 		return day, err
@@ -38,12 +37,8 @@ func ListDateSnapshotEntries(ctx context.Context, db DBTX, user string, dates []
 	out := make(map[string][]models.Entry)
 	for rows.Next() {
 		var date string
-		var raw []byte
 		var entry models.Entry
-		if err = rows.Scan(&date, &raw); err != nil {
-			return nil, err
-		}
-		if err = json.Unmarshal(raw, &entry); err != nil {
+		if err = rows.Scan(&date, &entry); err != nil {
 			return nil, err
 		}
 		out[date] = append(out[date], entry)
@@ -56,7 +51,7 @@ func ListDateScheduledTasks(ctx context.Context, db DBTX, user string, dates []s
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, ScanTask)
+	return collectTasks(rows)
 }
 
 func ListCurrentTasks(ctx context.Context, db DBTX, user string, ids []string) ([]models.Task, error) {
@@ -64,7 +59,7 @@ func ListCurrentTasks(ctx context.Context, db DBTX, user string, ids []string) (
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, ScanTask)
+	return collectTasks(rows)
 }
 
 // Preserve requested UUID spelling as the lookup key, including historical JSON.
@@ -73,5 +68,5 @@ func ListGroupPresentations(ctx context.Context, db DBTX, user string, ids []str
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, scanGroup)
+	return pgx.CollectRows(rows, scanGroup)
 }

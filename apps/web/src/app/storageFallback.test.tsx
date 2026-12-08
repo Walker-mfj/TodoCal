@@ -1,6 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryProvider } from "../shared/components/QueryProvider";
+import { Providers } from "./providers";
 import { Groups, TaskEditor } from "../features/tasks";
 
 function groupEditor(owner: string) {
@@ -33,6 +34,12 @@ it("does not turn successful saves into failures when storage removal is denied"
   vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
     throw new DOMException("Denied", "SecurityError");
   });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      user: { id: "remove-owner" },
+      settings: { timezone: "UTC", appearance: "light", revision: 1 },
+    }),
+  );
   const execute = vi.fn().mockResolvedValue({});
   const saved = vi.fn();
   render(
@@ -45,6 +52,7 @@ it("does not turn successful saves into failures when storage removal is denied"
       onSaved={saved}
       onClose={() => {}}
     />,
+    { wrapper: Providers },
   );
   fireEvent.change(screen.getByLabelText("Task title"), {
     target: { value: "Save me" },

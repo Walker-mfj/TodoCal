@@ -1,17 +1,15 @@
 "use client";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { hashKey } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   errorMessage,
   type Execute,
 } from "../../../shared/api/apiClient";
-import { sessionStore } from "../../../shared/utils/sessionStorage";
+import {
+  useDurableMutation,
+  type CommandSlot,
+} from "../../../shared/hooks/useDurableMutation";
 import {
   FieldError,
   sameDraftSchedule,
@@ -19,222 +17,298 @@ import {
 } from "../utils/taskPayload";
 import type { Draft } from "../types/taskTypes";
 import type { Task, RecurrenceRule } from "../../../shared/api/domainTypes";
-import type { Pending } from "./useTaskDraft";
+import { sessionStore } from "../../../shared/utils/sessionStorage";
+import { finishSubmittedDraft, type DraftSnapshot } from "./useTaskDraft";
+
+function serverFieldError(error: unknown) {
+  if (!(error instanceof ApiError) || error.status !== 422) return null;
+  const message = error.message;
+  const field = /title/i.test(message)
+    ? "title"
+    : /description/i.test(message)
+      ? "description"
+      : /priority/i.test(message)
+        ? "priority"
+        : /focus.*minutes|focus duration/i.test(message)
+          ? "focusMinutes"
+          : /pomodoro/i.test(message)
+            ? "estimatedPomodoros"
+            : /deadline/i.test(message)
+              ? "deadline"
+              : /scheduled end date/i.test(message)
+                ? "scheduledEndDate"
+                : /end time|end must|both start/i.test(message)
+                  ? "endTime"
+                  : /local time|HH:mm/i.test(message)
+                    ? "startTime"
+                    : /date|daily plan/i.test(message)
+                      ? "scheduledDate"
+                      : null;
+
+  return field ? new FieldError(field, message) : null;
+}
 
 export function useTaskSave({
+  owner,
   task,
   draft,
   baseline,
   zone,
-  pending,
-  setPending,
   baseRevision,
   seriesRevision,
   seriesRule,
-  storageKey,
+  slot,
   execute,
   onSaved,
   setScopePrompt,
 }: {
+  owner: string;
   task?: Task;
   draft: Draft;
   baseline: Draft;
   zone: string;
-  pending: Pending | null;
-  setPending: Dispatch<SetStateAction<Pending | null>>;
   baseRevision?: number;
   seriesRevision: number | null;
   seriesRule: RecurrenceRule | null;
-  storageKey: string;
+  slot: CommandSlot;
   execute: Execute;
   onSaved: (created?: Draft) => void;
   setScopePrompt: (open: boolean) => void;
 }) {
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const [activeSave, setActiveSave] = useState<"save" | "retry" | null>(null);
-  const busy = activeSave !== null;
-  const retrying = activeSave === "retry" || (!busy && !!pending);
-  const [error, setError] = useState("");
-  const [conflict, setConflict] = useState(false);
-  const [fieldError, setFieldError] = useState<FieldError | null>(null);
-  const save = async (scope: "one" | "following" = "one") => {
-    setScopePrompt(false);
-    setError("");
-    setFieldError(null);
-    setActiveSave(pending ? "retry" : "save");
-    try {
-      let command = pending;
-      if (!command) {
-        const scheduleUnchanged = !!task && sameDraftSchedule(draft, baseline);
-        const input = taskPayload(draft, zone, {
-          unchangedSchedule: scheduleUnchanged,
-          editing: !!task,
-          previousTask: task,
-        });
-        const {
-          scheduledDate,
-          scheduledEndDate,
-          startTime,
-          endTime,
-          ...content
-        } = input;
-        // Following edits are patches: unchanged form values must not overwrite
-        // individually customized sibling occurrences.
-        const original =
-          task && scope === "following"
-            ? taskPayload(baseline, zone, {
-                unchangedSchedule: true,
-                editing: true,
-                previousTask: task,
-              })
-            : null;
-        const patch = original
-          ? Object.fromEntries(
-              Object.entries(input).filter(
-                ([key, value]) =>
-                  value !== original[key as keyof typeof original] ||
-                  (key === "scheduledEndDate" &&
-                    !!scheduledEndDate &&
-                    scheduledDate !== original.scheduledDate),
-              ),
-            )
-          : scheduleUnchanged
-            ? content
-            : {
-                ...content,
-                scheduledDate,
-                scheduledEndDate,
-                startTime,
-                endTime,
-              };
-        if (task && draft.deadline === baseline.deadline) delete patch.deadline;
-        const repeating = !task && draft.cadence && draft.cadence !== "none";
-        command = {
-          path: task ? `/tasks/${task.id}` : repeating ? "/series" : "/tasks",
-          options: {
-            method: task ? "PATCH" : "POST",
-            key: crypto.randomUUID(),
-            body: task
+  const recoveryDraft = useRef(draft);
+  const [localError, setLocalError] = useState("");
+  const [localField, setFieldError] = useState<FieldError | null>(null);
+  function buildRequest(
+    {
+      draft,
+      baseline: originalBaseline,
+      baseRevision,
+      seriesRevision,
+    }: DraftSnapshot,
+    scope: "one" | "following",
+  ) {
+    const baseline = originalBaseline ?? draft;
+    const scheduleUnchanged = !!task && sameDraftSchedule(draft, baseline);
+    const input = taskPayload(draft, zone, {
+      unchangedSchedule: scheduleUnchanged,
+      editing: !!task,
+      previousTask: task,
+    });
+    const { scheduledDate, scheduledEndDate, startTime, endTime, ...content } =
+      input;
+    // Following edits are patches: unchanged form values must not overwrite
+    // individually customized sibling occurrences.
+    const original =
+      task && scope === "following"
+        ? taskPayload(baseline, zone, {
+            unchangedSchedule: true,
+            editing: true,
+            previousTask: task,
+          })
+        : null;
+    const patch = original
+      ? Object.fromEntries(
+          Object.entries(input).filter(
+            ([key, value]) =>
+              value !== original[key as keyof typeof original] ||
+              (key === "scheduledEndDate" &&
+                !!scheduledEndDate &&
+                scheduledDate !== original.scheduledDate),
+          ),
+        )
+      : scheduleUnchanged
+        ? content
+        : {
+            ...content,
+            scheduledDate,
+            scheduledEndDate,
+            startTime,
+            endTime,
+          };
+    if (task && draft.deadline === baseline.deadline) delete patch.deadline;
+    const repeating = !task && draft.cadence && draft.cadence !== "none";
+    return {
+      path: task ? `/tasks/${task.id}` : repeating ? "/series" : "/tasks",
+      method: task ? "PATCH" : "POST",
+      body: task
+        ? {
+            ...patch,
+            expectedRevision: baseRevision,
+            ...(task.seriesId
               ? {
-                  ...patch,
-                  expectedRevision: baseRevision,
-                  ...(task.seriesId
+                  scope,
+                  ...(scope === "following"
                     ? {
-                        scope,
-                        ...(scope === "following"
+                        expectedSeriesRevision: seriesRevision,
+                        ...(draft.cadence
                           ? {
-                              expectedSeriesRevision: seriesRevision,
-                              ...(draft.cadence
-                                ? {
-                                    recurrence: {
-                                      cadence: draft.cadence,
-                                      intervalDays:
-                                        draft.cadence === "weekly"
-                                          ? 7
-                                          : draft.cadence === "daily"
-                                            ? 1
-                                            : draft.intervalDays ||
-                                              seriesRule?.intervalDays ||
-                                              2,
-                                      endDate:
-                                        draft.endDate === undefined
-                                          ? (seriesRule?.endDate ?? null)
-                                          : draft.endDate || null,
-                                    },
-                                  }
-                                : {}),
+                              recurrence: {
+                                cadence: draft.cadence,
+                                intervalDays:
+                                  draft.cadence === "weekly"
+                                    ? 7
+                                    : draft.cadence === "daily"
+                                      ? 1
+                                      : draft.intervalDays ||
+                                        seriesRule?.intervalDays ||
+                                        2,
+                                endDate:
+                                  draft.endDate === undefined
+                                    ? (seriesRule?.endDate ?? null)
+                                    : draft.endDate || null,
+                              },
                             }
                           : {}),
                       }
                     : {}),
                 }
-              : repeating
-                ? {
-                    task: input,
-                    cadence: draft.cadence,
-                    intervalDays:
-                      draft.cadence === "interval"
-                        ? draft.intervalDays
-                        : draft.cadence === "weekly"
-                          ? 7
-                          : 1,
-                    endDate: draft.endDate || null,
-                  }
-                : input,
-          },
-        };
-        setPending(command);
-        sessionStore.setItem(
-          storageKey,
-          JSON.stringify({
-            draft,
-            pending: command,
-            baseRevision,
-            baseline,
-            seriesRevision,
-          }),
+              : {}),
+          }
+        : repeating
+          ? {
+              task: input,
+              cadence: draft.cadence,
+              intervalDays:
+                draft.cadence === "interval"
+                  ? draft.intervalDays
+                  : draft.cadence === "weekly"
+                    ? 7
+                    : 1,
+              endDate: draft.endDate || null,
+            }
+          : input,
+    };
+  }
+  const command = useDurableMutation({
+    owner,
+    operation: `task-save:${task?.id ?? "new"}`,
+    slot,
+    execute,
+    backgroundInvalidation: false,
+    validate: (path, method, body): body is object => {
+      if (!body || typeof body !== "object" || Array.isArray(body))
+        return false;
+      if (task)
+        return (
+          path === `/tasks/${task.id}` &&
+          method === "PATCH" &&
+          "expectedRevision" in body &&
+          Number.isInteger(body.expectedRevision)
         );
-      }
-      await execute(command.path, command.options);
-      // Navigation can unmount this editor while saving. Clear only this command,
-      // never a newer draft opened in the meantime.
-      try {
-        const stored = JSON.parse(sessionStore.getItem(storageKey) || "null");
-        if (stored?.pending?.options?.key === command.options.key)
-          sessionStore.removeItem(storageKey);
-      } catch {}
-      if (!mounted.current) return;
+      if (method !== "POST") return false;
+      if (path === "/tasks")
+        return "title" in body && typeof body.title === "string";
+      return (
+        path === "/series" &&
+        "task" in body &&
+        !!body.task &&
+        typeof body.task === "object" &&
+        "title" in body.task &&
+        typeof body.task.title === "string" &&
+        "cadence" in body &&
+        typeof body.cadence === "string"
+      );
+    },
+    publish: (_result, submitted) =>
+      finishSubmittedDraft(slot.key, (snapshot) => {
+        // Older drafts have no submission marker. Rebuild the request from the
+        // stored form before clearing it, even when recovery was explicitly retried.
+        try {
+          const scope =
+            "scope" in submitted.body && submitted.body.scope === "following"
+              ? "following"
+              : "one";
+          // Legacy records lack a submission fingerprint and timezone. Compare
+          // their local deadline with the recovered form, and retain the exact
+          // deadline already serialized in the request.
+          const body =
+            submitted.path === "/series"
+              ? (submitted.body as { task: object }).task
+              : submitted.body;
+          if (snapshot.draft.deadline !== recoveryDraft.current.deadline)
+            return false;
+          const rebuilt = buildRequest(
+            {
+              ...snapshot,
+              draft: { ...snapshot.draft, deadline: undefined },
+            },
+            scope,
+          );
+          const rebuiltBody =
+            submitted.path === "/series"
+              ? (rebuilt.body as { task: object }).task
+              : rebuilt.body;
+          if ("deadline" in body)
+            Object.assign(rebuiltBody, { deadline: body.deadline });
+          return (
+            hashKey([rebuilt]) ===
+            hashKey([
+              {
+                path: submitted.path,
+                method: submitted.method,
+                body: submitted.body,
+              },
+            ])
+          );
+        } catch {
+          return false;
+        }
+      }),
+  });
+  // A reopened editor can attach to a command already running in the same
+  // QueryClient. Its original observer unmounted, so only this editor can close.
+  const [inherited, setInherited] = useState(() =>
+    command.busy ? command.record?.command.key : undefined,
+  );
+  useEffect(() => {
+    if (!inherited || command.lastConfirmedKey !== inherited) return;
+    setInherited(undefined);
+    if (sessionStore.getItem(slot.key) === null)
       onSaved(task ? undefined : draft);
-    } catch (e) {
-      if (e instanceof FieldError) setFieldError(e);
-      else if (e instanceof ApiError && e.status === 422) {
-        const field = /title/i.test(e.message)
-          ? "title"
-          : /description/i.test(e.message)
-            ? "description"
-            : /priority/i.test(e.message)
-              ? "priority"
-              : /focus.*minutes|focus duration/i.test(e.message)
-                ? "focusMinutes"
-                : /pomodoro/i.test(e.message)
-                  ? "estimatedPomodoros"
-                  : /deadline/i.test(e.message)
-                    ? "deadline"
-                    : /scheduled end date/i.test(e.message)
-                      ? "scheduledEndDate"
-                      : /end time|end must|both start/i.test(e.message)
-                        ? "endTime"
-                        : /local time|HH:mm/i.test(e.message)
-                          ? "startTime"
-                          : /date|daily plan/i.test(e.message)
-                            ? "scheduledDate"
-                            : null;
-        if (field) setFieldError(new FieldError(field, e.message));
-        else setError(errorMessage(e));
-      } else setError(errorMessage(e));
-      if (e instanceof ApiError && e.status !== 401 && e.status < 500) {
-        setPending(null);
-        if (e.status === 409) setConflict(true);
-      } else if (!(e instanceof ApiError) && !(e instanceof TypeError)) {
-        setPending(null);
-      }
-    } finally {
-      setActiveSave(null);
+  }, [inherited, command.lastConfirmedKey, slot.key, onSaved, task, draft]);
+  const pending = command.record?.status === "unresolved";
+  const serverField = useMemo(
+    () => serverFieldError(command.cause),
+    [command.cause],
+  );
+  const fieldError = localField ?? serverField;
+  function setError(message: string) {
+    setLocalError(message);
+    if (command.record?.status === "rejected") command.dismiss();
+  }
+  const save = async (scope: "one" | "following" = "one") => {
+    setInherited(undefined);
+    setScopePrompt(false);
+    setLocalError("");
+    setFieldError(null);
+    const saved = () => {
+      if (sessionStore.getItem(slot.key) === null)
+        onSaved(task ? undefined : draft);
+    };
+    if (pending) {
+      recoveryDraft.current = draft;
+      return command.retry(saved);
+    }
+    try {
+      const request = buildRequest(
+        { draft, baseline, baseRevision, seriesRevision },
+        scope,
+      );
+      await command.run(request.path, request.method, request.body, saved);
+    } catch (error) {
+      if (error instanceof FieldError) setFieldError(error);
+      else setLocalError(errorMessage(error));
     }
   };
   return {
     save,
-    busy,
-    retrying,
-    error,
+    busy: command.busy,
+    pending,
+    unreadable: command.blocked,
+    retrying: command.retrying || command.uncertain,
+    error: localError || (fieldError ? "" : command.error),
     setError,
-    conflict,
+    conflict: command.conflict || command.blocked,
     fieldError,
     setFieldError,
   };

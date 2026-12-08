@@ -50,18 +50,19 @@ Avoid duplicating exhaustive dependency-version lists in this document. Review t
 **Data and request rules:**
 - Use the existing `shared/api/apiClient.ts` and authenticated session/command/query abstractions. Do not create a second `fetch` wrapper for each feature.
 - Server writes use the established **CSRF**, **Idempotency-Key**, ownership and `expectedRevision` contract. Keep exact request/key on uncertain retries.
+- Use `useOwnedQuery` for subscribed API reads and `queryClient.fetchQuery` with `ownedQueryOptions` for user-triggered reads. Both use the same account-scoped TanStack Query cache. Day reports and recurrence series each have one query key per account and resource.
 - Authenticated cached data and drafts must remain account-isolated and cleared appropriately on logout/switch.
 - Separate reusable UI **mechanisms** in `shared` from feature-specific domain behavior; see [folder ownership](folderStructure.md).
 
 ### Mutation ownership and recovery
 
-Settings, Groups, notification devices and the Focus timer use `useDurableMutation`. Before dispatch, it stores the owner, operation, path, method, body and idempotency key in one versioned sessionStorage record. A matching pending mutation in TanStack's cache lets another view observe the request. After a page reload, or after an ambiguous response, the user can explicitly retry that same request. The adapter also accepts validated commands from the previous app version. Unreadable records require explicit discard. The existing session storage warning applies when browser storage falls back to memory.
+Settings, Groups, notification devices, the Focus timer, task editor saves and calendar schedule/Undo use `useDurableMutation`. Before dispatch, it stores the owner, operation, path, method, body and idempotency key in one versioned sessionStorage record. A matching pending mutation in TanStack's cache lets another view observe the request. After a page reload, or after an ambiguous response, the user can explicitly retry that same request. The adapter also accepts validated commands from the previous app version. Unreadable records require explicit discard. The existing session storage warning applies when browser storage falls back to memory.
 
 On a confirmed response, the mutation publishes the result even if the editor has closed. Session settings and notification preferences each preserve their highest observed revision. Device lists refresh independently. Settings, Groups and device writes invalidate other affected reads in the background. A timer transition waits for the active Focus query to refresh because the next action needs the resulting session ID and revision. A failed read can be retried independently of the committed write.
 
 Revision conflicts and definitive rejections retain the submitted input in the tab across navigation and reload until the user resolves or corrects it, signs out, or the tab's session storage expires. Unused settled mutations are eligible for garbage collection after one minute. Session expiry clears runtime entries so only an explicit retry in the original account can resume unresolved work. Explicit logout also clears that owner's stored data. Late completions require both the original live mutation and its matching stored record before publishing or clearing anything.
 
-Workspace task completion, task-detail writes and deletion Undo use TanStack Query’s `useMutation` directly. Explicit retries reuse the original request variables and key while the view is open. The task editor keeps its own task-specific draft and command handling. Groups retain ordinary drafts per account and tag submitted drafts with the real command key so completion clears the matching form.
+Workspace task completion, task-detail writes and deletion Undo use TanStack Query’s `useMutation` directly. Explicit retries reuse the original request variables and key while the view is open. The task editor keeps its draft and submitted command together under the account and task’s existing draft key. Calendar Undo uses the server’s expiry and response time. Groups retain ordinary drafts per account and tag submitted drafts with the real command key so completion clears the matching form.
 
 ## 3. Backend technologies
 

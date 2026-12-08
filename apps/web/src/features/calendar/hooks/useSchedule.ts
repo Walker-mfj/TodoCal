@@ -1,182 +1,180 @@
 "use client";
-import { sessionStore } from "../../../shared/utils/sessionStorage";
+
 import { useEffect, useRef, useState } from "react";
-import { useSession } from "../../auth";
-import {
-  ApiError,
-  errorMessage,
-  type RequestOptions,
-} from "../../../shared/api/apiClient";
+import { useQueryClient } from "@tanstack/react-query";
+import { ownedQueryOptions, useSession } from "../../auth";
+import { errorMessage } from "../../../shared/api/apiClient";
 import type { Task } from "../../../shared/api/domainTypes";
 import type { components } from "../../../shared/api/apiTypes.generated";
+import { useDurableMutation } from "../../../shared/hooks/useDurableMutation";
 import type { Schedule } from "../utils/interactions";
-type Command = {
-  path: string;
-  options: RequestOptions;
-  kind: "schedule" | "undo";
-  label: string;
-};
+
+type ScheduleBody = Record<string, unknown>;
+function validCalendarCommand(
+  path: string,
+  method: string,
+  body: unknown,
+): body is ScheduleBody {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  if (/^\/undo\/[\w-]+$/.test(path))
+    return method === "POST" && !Object.keys(body).length;
+  if (!("expectedRevision" in body) || !Number.isInteger(body.expectedRevision))
+    return false;
+  const following = method === "PATCH" && /^\/tasks\/[\w-]+$/.test(path);
+  if (
+    !(
+      following ||
+      (method === "POST" && /^\/tasks\/[\w-]+\/schedule$/.test(path))
+    )
+  )
+    return false;
+  if (
+    following &&
+    (!("scope" in body) ||
+      body.scope !== "following" ||
+      !("expectedSeriesRevision" in body) ||
+      !Number.isInteger(body.expectedSeriesRevision))
+  )
+    return false;
+  const fields = ["scheduledDate", "startTime", "endTime"];
+  return (
+    fields.every((field) => Object.hasOwn(body, field)) &&
+    Object.entries(body).every(
+      ([field, value]) =>
+        field === "expectedRevision" ||
+        (following && ["scope", "expectedSeriesRevision"].includes(field)) ||
+        ([
+          ...fields,
+          "scheduledEndDate",
+          "scheduledStartAt",
+          "scheduledEndAt",
+        ].includes(field) &&
+          (value === null || typeof value === "string")),
+    )
+  );
+}
+
 type Toast = { label: string; id: string; deadline: number };
+type Reply = components["schemas"]["ScheduledTask"] | Task;
 export function useSchedule() {
   const { session, execute, read, connected } = useSession();
-  const key = `focus:command:${session!.user.id}:schedule`;
+  const owner = session!.user.id;
+  const client = useQueryClient();
   const [choice, setChoice] = useState<{ task: Task; value: Schedule } | null>(
     null,
   );
   const [choosing, setChoosing] = useState(false);
-  const [pending, setPending] = useState<Command | null>(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [toast, setToast] = useState<Toast | null>(null);
-  const mounted = useRef(false),
-    inFlight = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    try {
-      const saved = sessionStore.getItem(key);
-      if (saved) {
-        setPending(JSON.parse(saved));
-        setError(
-          "A calendar change is unconfirmed. Retry to check its result.",
-        );
-      }
-    } catch {}
-    return () => {
-      mounted.current = false;
-    };
-  }, [key]);
-  async function run(command: Command) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError("");
-    setPending(command);
-    sessionStore.setItem(key, JSON.stringify(command));
-    let responseTime = Date.now();
-    let receivedAt = performance.now();
-    try {
-      const result = await execute<
-        components["schemas"]["ScheduledTask"] | Task
-      >(command.path, {
-        ...command.options,
+  const lookup = useRef<AbortController | null>(null);
+  useEffect(() => () => lookup.current?.abort(), [owner]);
+  const [error, setError] = useState("");
+  const [toast, setToast] = useState<Toast | null>(null);
+  const command = useDurableMutation({
+    owner,
+    operation: "schedule",
+    validate: validCalendarCommand,
+    backgroundInvalidation: false,
+    execute: async (path, options) => {
+      let receivedAt = performance.now();
+      let responseTime = Date.now();
+      const result = await execute<Reply>(path, {
+        ...options,
         onResponse: (response) => {
           receivedAt = performance.now();
-          responseTime = Date.now();
-          const date = response.headers.get("Date");
-          if (date) responseTime = Date.parse(date) + 1000;
+          const date = Date.parse(response.headers.get("Date") ?? "");
+          // HTTP Date has one-second precision. Use its latest possible time.
+          responseTime = Number.isFinite(date) ? date + 1000 : Date.now();
         },
       });
-      if (!mounted.current) return;
-      sessionStore.removeItem(key);
-      setPending(null);
-      if (command.kind === "schedule" && "undo" in result) {
-        const remaining = Math.min(
-          10_000,
-          Date.parse(result.undo.expiresAt) -
-            responseTime -
-            (performance.now() - receivedAt),
-        );
-        setToast(
-          remaining > 0
-            ? {
-                label: command.label,
-                id: result.undo.id,
-                deadline: performance.now() + remaining,
-              }
-            : null,
-        );
-      } else setToast(null);
-    } catch (e) {
-      if (!mounted.current) return;
-      setError(errorMessage(e));
-      if (e instanceof ApiError && e.status !== 401 && e.status < 500) {
-        sessionStore.removeItem(key);
-        setPending(null);
-        if (command.kind === "undo") setToast(null);
-      }
-    } finally {
-      inFlight.current = false;
-      if (mounted.current) setBusy(false);
-    }
+      if (!("undo" in result)) return null;
+      const deadline =
+        receivedAt +
+        Math.min(10_000, Date.parse(result.undo.expiresAt) - responseTime);
+      return { id: result.undo.id, deadline };
+    },
+  });
+  const feedback = (label: string) => (undo: Omit<Toast, "label"> | null) =>
+    setToast(
+      undo && undo.deadline > performance.now() ? { ...undo, label } : null,
+    );
+  const pending = command.record?.status === "unresolved";
+  const locked = command.busy || pending || command.blocked || command.conflict;
+  function scheduleOne(task: Task, value: Schedule) {
+    return command.run(
+      `/tasks/${task.id}/schedule`,
+      "POST",
+      { ...value, expectedRevision: task.revision },
+      feedback(task.title),
+      task.title,
+    );
   }
   function schedule(task: Task, value: Schedule) {
-    if (pending || inFlight.current || !connected || choice) return;
+    if (locked || lookup.current || !connected || choice) return;
     setToast(null);
     setError("");
     if (task.seriesId) {
       setChoice({ task, value });
       return;
     }
-    scheduleOne(task, value);
-  }
-  function scheduleOne(task: Task, value: Schedule) {
-    return run({
-      path: `/tasks/${task.id}/schedule`,
-      options: {
-        method: "POST",
-        key: crypto.randomUUID(),
-        body: { ...value, expectedRevision: task.revision },
-      },
-      kind: "schedule",
-      label: task.title,
-    });
+    void scheduleOne(task, value);
   }
   async function chooseScope(scope: "one" | "following") {
-    if (!choice || inFlight.current || pending || !connected) return;
+    if (!choice || lookup.current || locked || !connected) return;
     const { task, value } = choice;
     if (scope === "one") {
       setChoice(null);
       await scheduleOne(task, value);
       return;
     }
-    inFlight.current = true;
+    const controller = new AbortController();
+    lookup.current = controller;
     setChoosing(true);
     setError("");
     try {
-      const series = await read<{ revision: number }>(
-        `/series/${task.seriesId}`,
-      );
-      if (!mounted.current) return;
-      setChoice(null);
-      inFlight.current = false;
-      await run({
-        path: `/tasks/${task.id}`,
-        options: {
-          method: "PATCH",
-          key: crypto.randomUUID(),
-          body: {
-            ...value,
-            scope: "following",
-            expectedRevision: task.revision,
-            expectedSeriesRevision: series.revision,
-          },
-        },
-        kind: "schedule",
-        label: task.title,
+      const series = await client.fetchQuery({
+        ...ownedQueryOptions<components["schemas"]["RecurrenceSeries"]>(
+          owner,
+          "series",
+          `/series/${task.seriesId}`,
+          read,
+        ),
+        staleTime: 0,
       });
+      if (controller.signal.aborted) return;
+      setChoice(null);
+      await command.run(
+        `/tasks/${task.id}`,
+        "PATCH",
+        {
+          ...value,
+          scope: "following",
+          expectedRevision: task.revision,
+          expectedSeriesRevision: series.revision,
+        },
+        feedback(task.title),
+        task.title,
+      );
     } catch (e) {
-      if (mounted.current) setError(errorMessage(e));
+      if (!controller.signal.aborted) setError(errorMessage(e));
     } finally {
-      inFlight.current = false;
-      if (mounted.current) setChoosing(false);
+      if (lookup.current === controller) lookup.current = null;
+      if (!controller.signal.aborted) setChoosing(false);
     }
   }
   function undo() {
-    if (
-      !toast ||
-      performance.now() >= toast.deadline ||
-      inFlight.current ||
-      pending ||
-      !connected
-    )
+    if (!toast || performance.now() >= toast.deadline || locked || !connected)
       return;
-    void run({
-      path: `/undo/${toast.id}`,
-      options: { method: "POST", key: crypto.randomUUID(), body: {} },
-      kind: "undo",
-      label: toast.label,
-    });
+    void command.run(
+      `/undo/${toast.id}`,
+      "POST",
+      {},
+      feedback(toast.label),
+      toast.label,
+    );
   }
+  const rejectedUndo =
+    command.record &&
+    !pending &&
+    command.record.command.path.startsWith("/undo/");
   return {
     schedule,
     choice,
@@ -189,17 +187,32 @@ export function useSchedule() {
       }
     },
     undo,
-    retry: () => {
-      if (pending) void run(pending);
-    },
-    busy,
-    error,
-    toast,
+    retry: () =>
+      command.retry(feedback(command.record?.command.label ?? "Task")),
+    busy: command.busy,
+    error:
+      error ||
+      command.error ||
+      (command.conflict
+        ? "This calendar change conflicts with the latest task."
+        : "") ||
+      (command.uncertain
+        ? "A calendar change is unconfirmed. Retry to check its result."
+        : ""),
+    toast: rejectedUndo ? null : toast,
     pending,
-    blocked: busy || !!pending || !!choice || choosing,
+    needsRecovery: pending || command.blocked || command.conflict,
+    discardLabel: command.blocked
+      ? "Discard unreadable calendar request"
+      : command.conflict
+        ? "Discard conflicting calendar change"
+        : "Dismiss",
+    blocked: locked || !!choice || choosing,
     reportError: (e: unknown) => setError(errorMessage(e)),
     dismiss: () => {
-      if (!pending) setError("");
+      if (rejectedUndo) setToast(null);
+      command.dismiss();
+      setError("");
     },
     expire: () => setToast(null),
   };

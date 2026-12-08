@@ -2,7 +2,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { AppDialogProvider } from "../../../../shared/components/AppDialog";
+import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { TaskEditor } from "./index";
+vi.mock("../../../auth", () => ({
+  useOwnedQuery: () => ({ data: undefined, error: null }),
+}));
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
@@ -39,12 +43,12 @@ function Harness({ execute = vi.fn().mockResolvedValue({}) }) {
   );
 }
 it("closes a clean editor with Escape", async () => {
-  render(<Harness />);
+  render(<Harness />, { wrapper: QueryProvider });
   fireEvent.keyDown(screen.getByLabelText("Task title"), { key: "Escape" });
   expect(await screen.findByText("Editor closed")).toBeVisible();
 });
 it("preserves a dirty draft on cancellation and only discards after confirmation", async () => {
-  render(<Harness />);
+  render(<Harness />, { wrapper: QueryProvider });
   const title = screen.getByLabelText("Task title");
   fireEvent.change(title, { target: { value: "Keep this draft" } });
   fireEvent.keyDown(title, { key: "Escape" });
@@ -65,7 +69,7 @@ it("preserves a dirty draft on cancellation and only discards after confirmation
 });
 it("does not close while saving or consume a select's Escape", async () => {
   const execute = vi.fn(() => new Promise(() => {}));
-  render(<Harness execute={execute} />);
+  render(<Harness execute={execute} />, { wrapper: QueryProvider });
   fireEvent.keyDown(screen.getByLabelText("Priority"), { key: "Escape" });
   expect(screen.getByLabelText("Task title")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Task title"), {

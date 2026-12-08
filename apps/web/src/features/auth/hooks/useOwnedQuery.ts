@@ -1,17 +1,30 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { Execute } from "../../../shared/api/apiClient";
 import { useSession } from "../components/SessionProvider";
-export function useOwnedQuery<T>(name: string, path: string, enabled = true) {
-  const { session, read } = useSession();
-  return useQuery({
-    queryKey: [session?.user.id, name, path],
+
+export function ownedQueryOptions<T>(
+  owner: string | undefined,
+  name: string,
+  path: string,
+  read: Execute,
+) {
+  return queryOptions({
+    queryKey: [owner, name, path],
     queryFn: async ({ signal }) => {
       // Strict Mode can unsubscribe synchronously during its mount check.
       // Let that cancellation settle before starting network work.
       await Promise.resolve();
       signal.throwIfAborted();
-      return read<T>(path, { signal, owner: session?.user.id });
+      return read<T>(path, { signal, owner });
     },
+  });
+}
+
+export function useOwnedQuery<T>(name: string, path: string, enabled = true) {
+  const { session, read } = useSession();
+  return useQuery({
+    ...ownedQueryOptions<T>(session?.user.id, name, path, read),
     enabled: !!session && enabled,
   });
 }

@@ -25,6 +25,8 @@ import {
 } from "../../../../shared/utils/timezone";
 import { useState } from "react";
 import { SidebarPanel } from "../../../../shared/components/SidebarPanel";
+import { useTaskSeries } from "../../hooks/useTaskSeries";
+import { useDayReport } from "../../../analytics";
 import { useOwnedQuery } from "../../../auth";
 import {
   errorMessage,
@@ -45,11 +47,7 @@ import {
   TaskFocusHistory,
   type FocusHistory,
 } from "./taskDetailSections";
-import {
-  type Task,
-  type Group,
-  type Day,
-} from "../../../../shared/api/domainTypes";
+import { type Task, type Group } from "../../../../shared/api/domainTypes";
 import type { components } from "../../../../shared/api/apiTypes.generated";
 
 export function TaskDetail({
@@ -94,20 +92,12 @@ export function TaskDetail({
   );
   const needsCompletedConfirmation =
     (deletionPreview.data?.completedCount ?? 0) > 0;
-  const series = useOwnedQuery<components["schemas"]["RecurrenceSeries"]>(
-    "series",
-    `/series/${task.seriesId}`,
-    !!task.seriesId,
-  );
+  const series = useTaskSeries(task.seriesId);
   const focus = useOwnedQuery<FocusHistory>(
     "task-focus",
     `/tasks/${task.id}/focus`,
   );
-  const historicalDay = useOwnedQuery<Day>(
-    "historical-day",
-    `/reports/days/${task.scheduledDate}`,
-    historical && !!task.scheduledDate,
-  );
+  const historicalDay = useDayReport(historical ? task.scheduledDate : null);
   const historicalEntry = historicalDay.data?.entries.find(
     (entry) => entry.task.id === task.id,
   );

@@ -5,7 +5,7 @@ import { TaskDetail } from "./index";
 vi.mock("../../../auth", () => ({
   useOwnedQuery: (name: string) => ({
     data:
-      name === "historical-day"
+      name === "day"
         ? { entries: [{ task: { id: "one" }, groupName: "Original group" }] }
         : undefined,
     isPending: false,

@@ -19,7 +19,7 @@ func ListScheduledTasks(ctx context.Context, db DBTX, userID string, date string
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return ScanTask(row) })
+	return collectTasks(rows)
 }
 
 func ListHistoricalTaskStates(ctx context.Context, db DBTX, userID string, date string, cutoff time.Time, zone string) ([]models.Task, error) {
@@ -27,7 +27,7 @@ func ListHistoricalTaskStates(ctx context.Context, db DBTX, userID string, date 
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return scanHistoricalTask(row) })
+	return pgx.CollectRows(rows, pgx.RowTo[models.Task])
 }
 
 func SnapshotExists(ctx context.Context, db DBTX, userID string, date string, resultExists *bool) error {
@@ -96,7 +96,7 @@ func ListSnapshotEntries(ctx context.Context, db DBTX, userID string, date strin
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Entry, error) { return scanSnapshotEntry(row) })
+	return pgx.CollectRows(rows, pgx.RowTo[models.Entry])
 }
 
 func ClearInvalidTimeExceptions(ctx context.Context, db DBTX, userID string, today string) (pgconn.CommandTag, error) {
@@ -110,11 +110,7 @@ func ListOverlappingHistoricalDates(ctx context.Context, db DBTX, user, from str
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (string, error) {
-		var date string
-		err := row.Scan(&date)
-		return date, err
-	})
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // Supplemental contributions are accepted live state, not a reconstruction
@@ -124,5 +120,5 @@ func ListUnattributedTasks(ctx context.Context, db DBTX, user, date string) ([]m
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return ScanTask(row) })
+	return collectTasks(rows)
 }

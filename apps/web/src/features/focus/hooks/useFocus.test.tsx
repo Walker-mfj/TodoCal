@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../tests/requiredAt";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -138,7 +139,7 @@ it("supersedes a cold Focus read started before a replay committed", async () =>
     commit.resolve(reply({}));
   });
   await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
-  expect(read.mock.calls[1][0].aborted).toBe(true);
+  expect(requiredAt(read.mock.calls, 1)[0].aborted).toBe(true);
   await act(async () => {
     stale.resolve(reply(idle));
     await refetch;
@@ -220,5 +221,7 @@ it("lets the user dismiss a revision conflict and issue a new action at the refr
     { expectedRevision: 2 },
     { expectedRevision: 3 },
   ]);
-  expect(writes.mock.calls[1][2]).not.toBe(writes.mock.calls[0][2]);
+  expect(requiredAt(writes.mock.calls, 1)[2]).not.toBe(
+    requiredAt(writes.mock.calls, 0)[2],
+  );
 });

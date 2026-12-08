@@ -15,13 +15,13 @@ export function calendarEvents({
   zone = "UTC",
   draftPreview,
 }: {
-  tasks?: Task[];
+  tasks?: Task[] | undefined;
   days: Day[];
   groups: Group[];
   filter: (task: Task) => boolean;
   disabled: boolean;
   zone?: string;
-  draftPreview?: CalendarDraft | null;
+  draftPreview?: CalendarDraft | null | undefined;
 }): EventInput[] {
   const entries = new Map(
     tasks.map((task) => [
@@ -72,7 +72,7 @@ export function calendarEvents({
           ? task.title
           : `${task.title} · Saved schedule (${eventZone}); update your browser`,
         start,
-        end,
+        ...(end ? { end } : {}),
         allDay: !schedule.startTime,
         editable:
           !!compatibleZone && !disabled && !(historical && eventZone !== zone),

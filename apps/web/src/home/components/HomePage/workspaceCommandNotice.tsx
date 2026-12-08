@@ -21,7 +21,7 @@ export function WorkspaceCommandNotice({
   onRetry: () => void | Promise<unknown>;
   onDismiss: () => void;
 }) {
-  const retrying = mutation.isPending && mutation.variables.retry;
+  const retrying = mutation.isPending && !!mutation.variables.retry;
   const uncertain = mutation.isError && !isDefinitiveRejection(mutation.error);
   const error = mutation.isError ? errorMessage(mutation.error) : "";
   if (!retrying && !message && !error) return null;

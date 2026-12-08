@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../../tests/requiredAt";
 import { beforeAll, it, expect, vi } from "vitest";
 import {
   act,
@@ -59,7 +60,9 @@ it("preserves group draft and retry key only for its owner after expiration", as
   expect(screen.getByLabelText("Group name")).toHaveValue("Private group");
   fireEvent.click(screen.getByRole("button", { name: "Retry request" }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-  expect(execute.mock.calls[1][1]).toEqual(execute.mock.calls[0][1]);
+  expect(requiredAt(execute.mock.calls, 1)[1]).toEqual(
+    requiredAt(execute.mock.calls, 0)[1],
+  );
 });
 
 it.each([true, false])(
@@ -139,17 +142,19 @@ it("distinguishes initial group loading, empty data and cached data", () => {
   ];
   rerender(<Groups {...props} groups={groups} loading />);
   expect(screen.queryByRole("status")).toBeNull();
-  expect(screen.getByText(groups[0].name)).toBeInTheDocument();
+  expect(screen.getByText(requiredAt(groups, 0).name)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
   rerender(<Groups {...props} groups={groups} />);
   fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-  expect(screen.getByLabelText("Group name")).toHaveValue(groups[0].name);
+  expect(screen.getByLabelText("Group name")).toHaveValue(
+    requiredAt(groups, 0).name,
+  );
   expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
 
   rerender(
     <Groups {...props} groups={groups} error={new Error("Refresh failed")} />,
   );
-  expect(screen.getByText(groups[0].name)).toBeInTheDocument();
+  expect(screen.getByText(requiredAt(groups, 0).name)).toBeInTheDocument();
   expect(screen.getByText("Refresh failed")).toBeInTheDocument();
 });
 
@@ -283,7 +288,7 @@ it("retries the original delete without clearing an unrelated draft", async () =
     ).toBeNull(),
   );
   expect(execute).toHaveBeenCalledTimes(2);
-  expect(execute.mock.calls[0]).toEqual([
+  expect(requiredAt(execute.mock.calls, 0)).toEqual([
     "/groups/45a5d777-959c-491d-bce0-140229c69581",
     expect.objectContaining({
       method: "DELETE",
@@ -291,7 +296,9 @@ it("retries the original delete without clearing an unrelated draft", async () =
       key: expect.any(String),
     }),
   ]);
-  expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+  expect(requiredAt(execute.mock.calls, 1)).toEqual(
+    requiredAt(execute.mock.calls, 0),
+  );
   expect(screen.getByLabelText("Group name")).toHaveValue("Unrelated group");
 });
 
@@ -348,8 +355,10 @@ it("restores a conflict after navigation and reapplies using the latest revision
   expect(execute).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Save group" }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-  expect(execute.mock.calls[1][1].key).not.toBe(execute.mock.calls[0][1].key);
-  expect(execute.mock.calls[1][1].body).toEqual({
+  expect(requiredAt(execute.mock.calls, 1)[1].key).not.toBe(
+    requiredAt(execute.mock.calls, 0)[1].key,
+  );
+  expect(requiredAt(execute.mock.calls, 1)[1].body).toEqual({
     name: "Mine",
     color: "#112233",
     expectedRevision: 3,
@@ -421,11 +430,13 @@ it("restores a rejected create from its envelope and saves the corrected input w
   });
   fireEvent.click(screen.getByRole("button", { name: "Create group" }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
-  expect(execute.mock.calls[0][1].body).toEqual({
+  expect(requiredAt(execute.mock.calls, 0)[1].body).toEqual({
     ...body,
     name: "Fixed group",
   });
-  expect(execute.mock.calls[0][1].key).not.toBe("rejected-group-key-0a1b");
+  expect(requiredAt(execute.mock.calls, 0)[1].key).not.toBe(
+    "rejected-group-key-0a1b",
+  );
 });
 
 it("closes a pending confirmation with its Groups view and clears an older edit of a deleted group", async () => {

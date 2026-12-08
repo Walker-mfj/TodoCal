@@ -143,7 +143,9 @@ test("real service worker displays injected Push after the app tab closes and ro
     page.getByText("Notifications enabled on this device"),
   ).toBeVisible();
   await expect.poll(() => registrationId).not.toBe("");
-  const worker = context.serviceWorkers()[0];
+  const worker =
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker"));
   expect(worker.url()).toBe(origin + "/sw.js");
   await page.close();
   await cdp.send("ServiceWorker.deliverPushMessage", {

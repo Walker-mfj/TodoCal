@@ -45,21 +45,28 @@ test("future completion preserves schedule and deleted task can be restored", as
 
 test("historical task journey: create in Calendar, complete, edit and reconcile analytics", async ({
   page,
+  auth,
 }) => {
-  const { date, task } =
+  const date = DateTime.fromISO(auth.today)
+    .minus({ months: 1 })
+    .set({ day: 15 })
+    .toISODate()!;
+  const task =
     await test.step("Create in a past month without shifting layout", async () => {
       await page.getByRole("button", { name: "Month", exact: true }).click();
       await page.getByRole("button", { name: "Previous", exact: true }).click();
+      const cell = page.locator(`.fc-daygrid-day[data-date="${date}"]`);
+      // The grid renders before the month's data enables task creation.
+      await expect(
+        cell.getByRole("button", { name: `No plan, daily progress ${date}` }),
+      ).toBeVisible();
       const before = await page.locator(".calendar-card").boundingBox();
-      await page
-        .locator(".fc-day-past .fc-daygrid-day-frame")
-        .first()
-        .click({ position: { x: 15, y: 50 } });
+      await cell.locator(".fc-daygrid-day-events").click();
       await expect(page.getByLabel("Task title")).toBeVisible();
       const after = await page.locator(".calendar-card").boundingBox();
       expect(after!.y).toBe(before!.y);
       expect(after!.height).toBe(before!.height);
-      const date = await page.getByLabel("Scheduled date").inputValue();
+      await expect(page.getByLabel("Scheduled date")).toHaveValue(date);
       await page.getByLabel("Task title").fill("Historical task");
       await page
         .getByRole("button", { name: "Create task", exact: true })
@@ -69,10 +76,7 @@ test("historical task journey: create in Calendar, complete, edit and reconcile 
         page.locator(".fc-event").filter({ hasText: "Historical task" }),
       ).toBeVisible();
 
-      return {
-        date,
-        task: (await (await page.request.get("/api/v1/tasks")).json()).items[0],
-      };
+      return (await (await page.request.get("/api/v1/tasks")).json()).items[0];
     });
   await test.step("Complete and revise historical daily analytics", async () => {
     await page.getByRole("button", { name: "Tasks", exact: true }).click();

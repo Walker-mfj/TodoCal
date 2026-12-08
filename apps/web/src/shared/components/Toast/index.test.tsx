@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../tests/requiredAt";
 import {
   act,
   fireEvent,
@@ -42,7 +43,10 @@ test("queues beyond three notifications and reveals next when dismissed", () => 
   ).toHaveLength(3);
   expect(screen.queryByText("Four")).toBeNull();
   fireEvent.click(
-    screen.getAllByRole("button", { name: "Dismiss notification" })[0],
+    requiredAt(
+      screen.getAllByRole("button", { name: "Dismiss notification" }),
+      0,
+    ),
   );
   expect(screen.getByText("Four")).toBeTruthy();
 });
@@ -92,13 +96,19 @@ test("countdown shrinks, retains remaining time, and waits for both hover and fo
   expect(bar.style.transform).toBe("scaleX(0.5)");
   fireEvent.mouseEnter(toast);
   fireEvent.focus(
-    screen.getAllByRole("button", { name: "Dismiss notification" })[0],
+    requiredAt(
+      screen.getAllByRole("button", { name: "Dismiss notification" }),
+      0,
+    ),
   );
   fireEvent.mouseLeave(toast);
   await act(() => vi.advanceTimersByTime(5000));
   expect(bar.style.transform).toBe("scaleX(0.5)");
   fireEvent.blur(
-    screen.getAllByRole("button", { name: "Dismiss notification" })[0],
+    requiredAt(
+      screen.getAllByRole("button", { name: "Dismiss notification" }),
+      0,
+    ),
   );
   await act(() => vi.advanceTimersByTime(1450));
   expect(screen.getByText("Timed")).toBeTruthy();

@@ -27,7 +27,7 @@ export function Dialog({
   children?: ReactNode;
   actions: ReactNode;
   onDismiss: () => void;
-  cancelLabel?: string;
+  cancelLabel?: string | undefined;
   busy?: boolean;
   destructive?: boolean;
   role?: "dialog" | "alertdialog";
@@ -115,7 +115,7 @@ export function Dialog({
               : 0
             : (current + (event.shiftKey ? -1 : 1) + controls.length) %
               controls.length;
-        controls[next].focus();
+        controls[next]?.focus();
       }}
     >
       <DialogHeading

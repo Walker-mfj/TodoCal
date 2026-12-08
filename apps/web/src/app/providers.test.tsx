@@ -1,3 +1,4 @@
+import { requiredAt } from "../../tests/requiredAt";
 import { Button } from "../shared/components/Button";
 import { it, expect, vi } from "vitest";
 import {
@@ -72,7 +73,7 @@ it("registers, loads account theme, and clears private data on logout/account sw
   });
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   await screen.findByText("Private one");
-  expect(document.documentElement.dataset.mode).toBe("dark");
+  expect(document.documentElement.dataset["mode"]).toBe("dark");
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   await screen.findByLabelText("Email");
   expect(screen.queryByText("Private one")).not.toBeInTheDocument();
@@ -313,7 +314,7 @@ it("keeps newer settings through session refresh and CSRF renewal, and replays w
   });
   expect(view.result.current.session?.csrfToken).toBe("new");
   expect(view.result.current.session?.settings).toEqual(newer);
-  expect(document.documentElement.dataset.mode).toBe("light");
+  expect(document.documentElement.dataset["mode"]).toBe("light");
 });
 
 it("isolates a late group response from a new login by the same owner", async () => {
@@ -370,13 +371,13 @@ it("isolates a late group response from a new login by the same owner", async ()
   });
   await waitFor(() => expect(replies).toHaveLength(2));
   await act(async () => {
-    replies[0](ok({}));
+    requiredAt(replies, 0)(ok({}));
     await old;
   });
   expect(view.result.current.command.record?.command.body).toBe("new");
   expect(publish).not.toHaveBeenCalled();
   await act(async () => {
-    replies[1](ok({}));
+    requiredAt(replies, 1)(ok({}));
     await fresh;
   });
   expect(publish).toHaveBeenCalledTimes(1);

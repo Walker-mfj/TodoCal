@@ -28,7 +28,7 @@ export function DayDetailPanel({
   onClose,
   onTask,
 }: {
-  day: { data?: AnalyticsDay; isPending: boolean; error: unknown };
+  day: { data?: AnalyticsDay | undefined; isPending: boolean; error: unknown };
   selectedDate: string;
   date: string;
   onClose: () => void;

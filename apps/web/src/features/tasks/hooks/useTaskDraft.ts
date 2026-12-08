@@ -8,7 +8,7 @@ import type { CommandSlot } from "../../../shared/hooks/useDurableMutation";
 export type DraftSnapshot = {
   draft: Draft;
   baseline: Draft;
-  baseRevision?: number;
+  baseRevision?: number | undefined;
   seriesRevision: number | null;
 };
 type StoredDraft = DraftSnapshot & { pending?: unknown; submitted?: string };
@@ -81,9 +81,9 @@ export function useTaskDraft({
   defaultFocusMinutes,
 }: {
   owner: string;
-  task?: Task;
+  task?: Task | undefined;
   zone: string;
-  seed?: Partial<Draft>;
+  seed?: Partial<Draft> | undefined;
   defaultFocusMinutes: number;
 }) {
   const storageKey = `focus:draft:${owner}:${task?.id || "new"}`;

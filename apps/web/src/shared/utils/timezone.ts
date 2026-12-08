@@ -1,13 +1,13 @@
 import aliases from "./timezoneAliases.json";
 
+const aliasLookup = new Map(Object.entries(aliases));
+
 export function canonicalTimezone(zone: string): string {
-  return Object.hasOwn(aliases, zone)
-    ? (aliases as Record<string, string>)[zone]
-    : zone;
+  return aliasLookup.get(zone) ?? zone;
 }
 
 const aliasesByZone = new Map<string, string[]>();
-for (const [alias, zone] of Object.entries(aliases)) {
+for (const [alias, zone] of aliasLookup) {
   aliasesByZone.set(zone, [...(aliasesByZone.get(zone) ?? []), alias]);
 }
 

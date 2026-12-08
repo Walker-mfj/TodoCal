@@ -44,27 +44,27 @@ export function validWorkspaceBody(
         "expectedRevision",
       ].includes(key),
     ) &&
-    typeof settings.timezone === "string" &&
-    (settings.appearance === "light" || settings.appearance === "dark") &&
-    Number.isSafeInteger(settings.focusMinutes) &&
-    Number.isSafeInteger(settings.shortBreakMinutes) &&
-    Number.isSafeInteger(settings.longBreakMinutes) &&
-    typeof settings.sound === "boolean" &&
-    (settings.timerSound === undefined ||
-      timerSounds.some((sound) => sound.value === settings.timerSound)) &&
-    (settings.soundVolume === undefined ||
-      Number.isSafeInteger(settings.soundVolume)) &&
-    Number.isSafeInteger(settings.expectedRevision) &&
+    typeof settings["timezone"] === "string" &&
+    (settings["appearance"] === "light" || settings["appearance"] === "dark") &&
+    Number.isSafeInteger(settings["focusMinutes"]) &&
+    Number.isSafeInteger(settings["shortBreakMinutes"]) &&
+    Number.isSafeInteger(settings["longBreakMinutes"]) &&
+    typeof settings["sound"] === "boolean" &&
+    (settings["timerSound"] === undefined ||
+      timerSounds.some((sound) => sound.value === settings["timerSound"])) &&
+    (settings["soundVolume"] === undefined ||
+      Number.isSafeInteger(settings["soundVolume"])) &&
+    Number.isSafeInteger(settings["expectedRevision"]) &&
     object(notifications) &&
     Object.keys(notifications).length === 8 &&
-    typeof notifications.taskStart === "boolean" &&
-    typeof notifications.deadline === "boolean" &&
-    typeof notifications.focusComplete === "boolean" &&
-    typeof notifications.breakComplete === "boolean" &&
-    Number.isSafeInteger(notifications.leadMinutes) &&
-    typeof notifications.quietStart === "string" &&
-    typeof notifications.quietEnd === "string" &&
-    Number.isSafeInteger(notifications.expectedRevision)
+    typeof notifications["taskStart"] === "boolean" &&
+    typeof notifications["deadline"] === "boolean" &&
+    typeof notifications["focusComplete"] === "boolean" &&
+    typeof notifications["breakComplete"] === "boolean" &&
+    Number.isSafeInteger(notifications["leadMinutes"]) &&
+    typeof notifications["quietStart"] === "string" &&
+    typeof notifications["quietEnd"] === "string" &&
+    Number.isSafeInteger(notifications["expectedRevision"])
   );
 }
 

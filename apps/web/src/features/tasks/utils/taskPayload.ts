@@ -26,7 +26,7 @@ export function taskPayload(
   }: {
     unchangedSchedule?: boolean;
     editing?: boolean;
-    previousTask?: Task;
+    previousTask?: Task | undefined;
   } = {},
 ): components["schemas"]["TaskInput"] {
   if (!d.title.trim()) throw new FieldError("title", "Add a task title.");
@@ -112,11 +112,14 @@ export function taskPayload(
         "deadline",
         "This deadline does not exist in your timezone.",
       );
-    deadline = local
+    const earliest = local
       .getPossibleOffsets()
-      .sort((a, b) => a.toMillis() - b.toMillis())[0]
-      .toUTC()
-      .toISO();
+      .reduce(
+        (first, candidate) =>
+          candidate.toMillis() < first.toMillis() ? candidate : first,
+        local,
+      );
+    deadline = earliest.toUTC().toISO();
   }
   return {
     title: d.title.trim(),

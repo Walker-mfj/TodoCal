@@ -1,11 +1,11 @@
 type Frame = {
   filename: string;
   function: string;
-  lineno?: number;
-  colno?: number;
+  lineno?: number | undefined;
+  colno?: number | undefined;
 };
 type Report = {
-  release?: string;
+  release?: string | undefined;
   exception: {
     values: { type: string; value: string; stacktrace: { frames: Frame[] } }[];
   };
@@ -34,7 +34,7 @@ export function createErrorReporter(
   return (input: unknown) => {
     try {
       const raw = input as {
-        release?: string;
+        release?: string | undefined;
         exception?: {
           values?: {
             type?: unknown;
@@ -54,8 +54,8 @@ export function createErrorReporter(
             value: "Error details removed for privacy",
             stacktrace: {
               frames: (ex.stacktrace?.frames || []).slice(-30).flatMap((f) => {
-                if (typeof f.filename !== "string") return [];
-                const url = new URL(f.filename, "https://local.invalid");
+                if (typeof f["filename"] !== "string") return [];
+                const url = new URL(f["filename"], "https://local.invalid");
                 if (
                   !url.pathname.startsWith("/_next/static/") ||
                   url.pathname.length > 250
@@ -64,9 +64,9 @@ export function createErrorReporter(
                 return [
                   {
                     filename: url.pathname,
-                    function: symbol(f.function),
-                    lineno: position(f.lineno),
-                    colno: position(f.colno),
+                    function: symbol(f["function"]),
+                    lineno: position(f["lineno"]),
+                    colno: position(f["colno"]),
                   },
                 ];
               }),

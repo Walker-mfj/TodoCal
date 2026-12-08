@@ -26,12 +26,12 @@ export function SkeletonStack({
   gap?: "sm" | "md" | "lg";
 }) {
   return (
-    <span className={styles.stack} style={{ gap: `var(--space-${gap})` }}>
+    <span className={styles["stack"]} style={{ gap: `var(--space-${gap})` }}>
       {children}
     </span>
   );
 }
 
 export function SkeletonRow({ children }: { children: ReactNode }) {
-  return <span className={styles.row}>{children}</span>;
+  return <span className={styles["row"]}>{children}</span>;
 }

@@ -140,7 +140,7 @@ export function TaskRecurrenceFields({
   change,
   task,
   seriesRule,
-}: Fields & { task?: Task; seriesRule: RecurrenceRule | null }) {
+}: Fields & { task?: Task | undefined; seriesRule: RecurrenceRule | null }) {
   return (
     <>
       {" "}

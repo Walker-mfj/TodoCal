@@ -21,7 +21,7 @@ export function DailyProgress({
   onOpen,
   error,
 }: {
-  day?: Day;
+  day?: Day | undefined;
   error?: unknown;
   onOpen: (date: string) => void;
 }) {
@@ -96,7 +96,7 @@ export function ProgressLegend() {
     </div>
   );
 }
-function MonthHeading({ firstDate }: { firstDate?: string }) {
+function MonthHeading({ firstDate }: { firstDate?: string | undefined }) {
   return (
     <>
       {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
@@ -148,7 +148,7 @@ export function DayStrip({
 }: {
   days: Day[];
   month?: boolean;
-  selectedDate?: string;
+  selectedDate?: string | undefined;
   onOpen: (date: string) => void;
 }) {
   return (

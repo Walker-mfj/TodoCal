@@ -41,11 +41,11 @@ export function isTimerCommand(
     parts.length === 4 &&
     parts[0] === "" &&
     parts[1] === "focus" &&
-    uuid.test(parts[2]) &&
-    ["pause", "resume", "end"].includes(parts[3]) &&
+    uuid.test(parts[2] ?? "") &&
+    ["pause", "resume", "end"].includes(parts[3] ?? "") &&
     Object.keys(input).length === 1 &&
-    typeof input.expectedRevision === "number" &&
-    Number.isSafeInteger(input.expectedRevision) &&
-    input.expectedRevision >= 1
+    typeof input["expectedRevision"] === "number" &&
+    Number.isSafeInteger(input["expectedRevision"]) &&
+    input["expectedRevision"] >= 1
   );
 }

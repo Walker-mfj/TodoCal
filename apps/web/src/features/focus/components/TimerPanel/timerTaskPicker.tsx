@@ -21,7 +21,7 @@ export function TimerTaskPicker({
 }: {
   task: Task | null;
   choices: ReturnType<typeof useFocusTasks>;
-  selectedTask?: Task;
+  selectedTask?: Task | undefined;
   blocked: boolean;
   focusDate: string;
   onChoose: (id: string, task?: Task) => void;

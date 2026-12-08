@@ -6,7 +6,7 @@ export function LoadingPage({
   label?: string;
 }) {
   return (
-    <main className={styles.page}>
+    <main className={styles["page"]}>
       <span aria-busy="true">
         <LoadingIndicator size={32} />
       </span>

@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../tests/requiredAt";
 import { it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryProvider } from "../../../shared/components/QueryProvider";
@@ -66,13 +67,13 @@ it("dispatches and retries scheduling when storage writes and deletion fail", as
     ),
   );
   expect(first.result.current.busy).toBe(false);
-  const call = mocks.execute.mock.calls[0];
+  const call = requiredAt(mocks.execute.mock.calls, 0);
   first.unmount();
   const second = renderHook(() => useSchedule(), { wrapper: QueryProvider });
   await act(async () => second.result.current.retry());
-  expect(mocks.execute.mock.calls[1][0]).toBe(call[0]);
-  expect(mocks.execute.mock.calls[1][1].key).toBe(call[1].key);
-  expect(mocks.execute.mock.calls[1][1].body).toEqual(call[1].body);
+  expect(requiredAt(mocks.execute.mock.calls, 1)[0]).toBe(call[0]);
+  expect(requiredAt(mocks.execute.mock.calls, 1)[1].key).toBe(call[1].key);
+  expect(requiredAt(mocks.execute.mock.calls, 1)[1].body).toEqual(call[1].body);
   expect(second.result.current.busy).toBe(false);
   expect(second.result.current.blocked).toBe(false);
 });
@@ -106,8 +107,12 @@ it("keeps the existing single-occurrence schedule and Undo path", async () => {
     ),
   );
   await act(async () => result.current.chooseScope("one"));
-  expect(mocks.execute.mock.calls[0][0]).toBe("/tasks/repeat/schedule");
-  expect(mocks.execute.mock.calls[0][1].body.expectedRevision).toBe(2);
+  expect(requiredAt(mocks.execute.mock.calls, 0)[0]).toBe(
+    "/tasks/repeat/schedule",
+  );
+  expect(requiredAt(mocks.execute.mock.calls, 0)[1].body.expectedRevision).toBe(
+    2,
+  );
 });
 
 it("sends only schedule fields for following occurrences and retains scope on retry", async () => {
@@ -137,17 +142,17 @@ it("sends only schedule fields for following occurrences and retains scope on re
     ),
   );
   await act(async () => result.current.chooseScope("following"));
-  expect(mocks.execute.mock.calls[0][0]).toBe("/tasks/repeat");
-  expect(mocks.execute.mock.calls[0][1].body).toEqual({
+  expect(requiredAt(mocks.execute.mock.calls, 0)[0]).toBe("/tasks/repeat");
+  expect(requiredAt(mocks.execute.mock.calls, 0)[1].body).toEqual({
     ...schedule,
     scope: "following",
     expectedRevision: 2,
     expectedSeriesRevision: 4,
   });
-  const first = mocks.execute.mock.calls[0][1];
+  const first = requiredAt(mocks.execute.mock.calls, 0)[1];
   await act(async () => result.current.retry());
-  expect(mocks.execute.mock.calls[1][1].key).toBe(first.key);
-  expect(mocks.execute.mock.calls[1][1].body).toEqual(first.body);
+  expect(requiredAt(mocks.execute.mock.calls, 1)[1].key).toBe(first.key);
+  expect(requiredAt(mocks.execute.mock.calls, 1)[1].body).toEqual(first.body);
 });
 
 it.each([false, true])(

@@ -33,7 +33,7 @@ export function CalendarEventContent({
   onOpenFocus,
 }: {
   title: string;
-  accessibleLabel?: string;
+  accessibleLabel?: string | undefined;
   timeText: string;
   priority?: Task["priority"];
   compact: boolean;

@@ -27,7 +27,7 @@ export function Button({
   className,
   ...props
 }: Props) {
-  const classes = ["control", styles.button, className]
+  const classes = ["control", styles["button"], className]
     .filter(Boolean)
     .join(" ");
   const hasLoadingContent = loading !== undefined || icon !== undefined;

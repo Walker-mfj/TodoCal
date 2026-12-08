@@ -225,7 +225,10 @@ function SettingsEditor({
     setEdits(
       !settingsEdit && !notificationEdit
         ? null
-        : { settings: settingsEdit, notifications: notificationEdit },
+        : {
+            ...(settingsEdit && { settings: settingsEdit }),
+            ...(notificationEdit && { notifications: notificationEdit }),
+          },
     );
   const combined = submitted ?? {
     settings: settingsEdit ?? settings,
@@ -236,12 +239,12 @@ function SettingsEditor({
   function edit(next: WorkspaceDraft) {
     if (command.record?.status === "rejected") command.dismiss();
     setEdits({
-      settings: sameSettings(next.settings, settings)
-        ? undefined
-        : next.settings,
-      notifications: sameNotifications(next.notifications, state.preferences)
-        ? undefined
-        : next.notifications,
+      ...(!sameSettings(next.settings, settings) && {
+        settings: next.settings,
+      }),
+      ...(!sameNotifications(next.notifications, state.preferences) && {
+        notifications: next.notifications,
+      }),
     });
   }
   const setNotifications = (notifications: NotificationPreferences) =>

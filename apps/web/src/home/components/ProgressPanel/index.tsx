@@ -33,14 +33,18 @@ export function ProgressPanel({
   date,
   onDay,
 }: {
-  report: { data?: PeriodReport; error: unknown; isPending: boolean };
+  report: {
+    data?: PeriodReport | undefined;
+    error: unknown;
+    isPending: boolean;
+  };
   reportFrom: string;
   reportTo: string;
   period: "week" | "month";
   setPeriod: (value: "week" | "month") => void;
   periodDate: string;
   setPeriodDate: (value: string) => void;
-  selectedReportDate?: string;
+  selectedReportDate?: string | undefined;
   date: string;
   onDay: (date: string) => void;
 }) {

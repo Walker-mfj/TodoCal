@@ -33,17 +33,17 @@ export function Alert({
   const Icon = icons[tone];
   const classes = [
     variant !== "plain" && (tone === "error" ? "error" : "notice"),
-    variant !== "plain" && styles.surface,
+    variant !== "plain" && styles["surface"],
     variant !== "plain" && styles[tone],
     variant === "field" && "field-error",
-    variant === "field" && styles.field,
+    variant === "field" && styles["field"],
     className,
   ]
     .filter(Boolean)
     .join(" ");
   const content = showIcon ? (
     <>
-      <Icon size={14} className={styles.icon} aria-hidden="true" />
+      <Icon size={14} className={styles["icon"]} aria-hidden="true" />
       {children}
     </>
   ) : (

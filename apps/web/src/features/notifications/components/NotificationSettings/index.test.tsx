@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../../tests/requiredAt";
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { cloneElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -202,7 +203,7 @@ it("observes a sent enrollment after remount and retries its exact request witho
     await screen.findByRole("button", { name: "Enable on this device" }),
   );
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
-  const first = execute.mock.calls[0];
+  const first = requiredAt(execute.mock.calls, 0);
   expect(first).toEqual([
     "/notifications/subscriptions",
     expect.objectContaining({
@@ -227,7 +228,7 @@ it("observes a sent enrollment after remount and retries its exact request witho
   reopen();
   fireEvent.click(await screen.findByRole("button", { name: retryLabel }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-  expect(execute.mock.calls[1]).toEqual(first);
+  expect(requiredAt(execute.mock.calls, 1)).toEqual(first);
   expect(subscribeBrowserPush).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(onPendingChange).toHaveBeenLastCalledWith(false));
   expect(screen.getByLabelText("Scheduled task reminders")).toBeEnabled();
@@ -363,9 +364,9 @@ it("invalidates the absent device list after a same-account renewal replays the 
   await screen.findByText("Notifications enabled on this device");
   fireEvent.click(screen.getByRole("button", { name: /Revoke notifications/ }));
   await waitFor(() => expect(writes).toHaveLength(2));
-  expect(writes[1].body).toBe(writes[0].body);
-  const original = new Headers(writes[0].headers);
-  const renewed = new Headers(writes[1].headers);
+  expect(requiredAt(writes, 1).body).toBe(requiredAt(writes, 0).body);
+  const original = new Headers(requiredAt(writes, 0).headers);
+  const renewed = new Headers(requiredAt(writes, 1).headers);
   expect(original.get("Idempotency-Key")).toBeTruthy();
   expect(renewed.get("Idempotency-Key")).toBe(original.get("Idempotency-Key"));
   expect(renewed.get("X-CSRF-Token")).toBe("renewed");

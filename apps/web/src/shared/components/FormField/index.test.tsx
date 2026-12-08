@@ -21,6 +21,7 @@ it("associates a native control with a stable, unique caption", () => {
   const [first, second] = screen.getAllByRole("textbox", {
     name: "Task title",
   });
+  if (!first || !second) throw new Error("Expected both task title fields");
   expect(ref.current).toBe(first);
   expect(first).toHaveAttribute("id", "title");
   const id = first.getAttribute("aria-labelledby");

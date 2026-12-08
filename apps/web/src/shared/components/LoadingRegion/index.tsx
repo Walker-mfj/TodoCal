@@ -12,10 +12,10 @@ export function LoadingRegion({
   layout?: "inline" | "block";
 }) {
   return (
-    <span className={layout === "block" ? styles.block : undefined}>
+    <span className={layout === "block" ? styles["block"] : undefined}>
       <span
         aria-busy="true"
-        className={layout === "block" ? styles.block : undefined}
+        className={layout === "block" ? styles["block"] : undefined}
       >
         {children}
       </span>

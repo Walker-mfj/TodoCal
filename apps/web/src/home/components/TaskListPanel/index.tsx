@@ -30,7 +30,7 @@ export function TaskListPanel({
   setCursor,
 }: {
   tasks: {
-    data?: { items: Task[]; nextCursor: string | null };
+    data?: { items: Task[]; nextCursor: string | null } | undefined;
     isPending: boolean;
     error: unknown;
   };

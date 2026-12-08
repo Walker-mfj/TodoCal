@@ -64,6 +64,7 @@ export function Combobox({
   const query = expanded ? (search ?? "") : "";
   const visible = options.filter((option) => filterOption(option, query));
   const activeIndex = visible.findIndex((option) => option.value === active);
+  const activeOption = visible[activeIndex];
   const optionId = (value: string) =>
     `${listId}-option-${encodeURIComponent(value)}`;
   const close = useCallback(() => {
@@ -118,7 +119,7 @@ export function Combobox({
     }
   }, [expanded, activeIndex]);
 
-  const classes = ["control", styles.control, className]
+  const classes = ["control", styles["control"], className]
     .filter(Boolean)
     .join(" ");
   return (
@@ -133,9 +134,7 @@ export function Combobox({
         aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined}
         aria-activedescendant={
-          expanded && activeIndex >= 0
-            ? optionId(visible[activeIndex].value)
-            : undefined
+          expanded && activeOption ? optionId(activeOption.value) : undefined
         }
         autoComplete="off"
         value={
@@ -171,11 +170,12 @@ export function Combobox({
                   ? 0
                   : visible.length - 1
                 : (activeIndex + step + visible.length) % visible.length;
-            setActive(visible[index].value);
+            setActive(visible[index]?.value ?? null);
           } else if (event.key === "Enter" && expanded) {
             event.preventDefault();
-            if (activeIndex >= 0) choose(visible[activeIndex].value);
-            else if (visible.length === 1) choose(visible[0].value);
+            const option =
+              activeOption ?? (visible.length === 1 ? visible[0] : undefined);
+            if (option) choose(option.value);
           } else if (event.key === "Escape" && expanded) {
             event.preventDefault();
             event.stopPropagation();
@@ -184,14 +184,14 @@ export function Combobox({
         }}
       />
       {expanded && (
-        <div className={styles.dropdown}>
+        <div className={styles["dropdown"]}>
           <ul
             id={listId}
             role="listbox"
             tabIndex={-1}
             aria-label={listLabel ?? inputProps["aria-label"] ?? "Options"}
             ref={list}
-            className={styles.options}
+            className={styles["options"]}
           >
             {visible.map((option) => (
               <li
@@ -199,7 +199,9 @@ export function Combobox({
                 id={optionId(option.value)}
                 role="option"
                 aria-selected={option.value === value}
-                className={option.value === active ? styles.active : undefined}
+                className={
+                  option.value === active ? styles["active"] : undefined
+                }
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(option.value)}
               >

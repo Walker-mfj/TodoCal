@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../tests/requiredAt";
 import { expect, it } from "vitest";
 import { calendarEvents } from "./calendarEvents";
 import type { Day, Task } from "../../../shared/api/domainTypes";
@@ -86,20 +87,20 @@ it("shows both passes through a repeated hour without inventing a duration", () 
     zone: "America/New_York",
   });
   expect(events).toHaveLength(2);
-  expect(events[0]).toMatchObject({
+  expect(requiredAt(events, 0)).toMatchObject({
     start: "2026-11-01T01:50:00",
     end: "2026-11-01T02:00:00",
     editable: false,
   });
-  expect(events[1]).toMatchObject({
+  expect(requiredAt(events, 1)).toMatchObject({
     start: "2026-11-01T01:00:00",
     end: "2026-11-01T01:10:00",
     editable: false,
   });
-  expect(events[0].title).toContain("UTC-04:00");
-  expect(events[1].title).toContain("UTC-05:00");
-  expect(events[0].extendedProps?.task.id).toBe(
-    events[1].extendedProps?.task.id,
+  expect(requiredAt(events, 0).title).toContain("UTC-04:00");
+  expect(requiredAt(events, 1).title).toContain("UTC-05:00");
+  expect(requiredAt(events, 0).extendedProps?.["task"].id).toBe(
+    requiredAt(events, 1).extendedProps?.["task"].id,
   );
 });
 
@@ -119,11 +120,11 @@ it("also splits a forward-looking wall interval across the repeated hour", () =>
     zone: "America/New_York",
   });
   expect(events).toHaveLength(2);
-  expect(events[0]).toMatchObject({
+  expect(requiredAt(events, 0)).toMatchObject({
     start: "2026-11-01T01:10:00",
     end: "2026-11-01T02:00:00",
   });
-  expect(events[1]).toMatchObject({
+  expect(requiredAt(events, 1)).toMatchObject({
     start: "2026-11-01T01:00:00",
     end: "2026-11-01T01:20:00",
   });
@@ -137,28 +138,35 @@ it("disables historical dragging across zones but keeps same-zone and live tasks
     disabled: false,
   };
   expect(
-    calendarEvents({ ...options, zone: "Asia/Ho_Chi_Minh" })[0].editable,
+    requiredAt(calendarEvents({ ...options, zone: "Asia/Ho_Chi_Minh" }), 0)
+      .editable,
   ).toBe(false);
-  expect(calendarEvents({ ...options, zone: "Asia/Tokyo" })[0].editable).toBe(
-    true,
-  );
   expect(
-    calendarEvents({
-      ...options,
-      days: [],
-      tasks: [task],
-      zone: "Asia/Ho_Chi_Minh",
-    })[0].editable,
+    requiredAt(calendarEvents({ ...options, zone: "Asia/Tokyo" }), 0).editable,
+  ).toBe(true);
+  expect(
+    requiredAt(
+      calendarEvents({
+        ...options,
+        days: [],
+        tasks: [task],
+        zone: "Asia/Ho_Chi_Minh",
+      }),
+      0,
+    ).editable,
   ).toBe(true);
   const supplemental = {
     ...day,
-    entries: [{ ...day.entries[0], timezone: "Asia/Ho_Chi_Minh" }],
+    entries: [{ ...requiredAt(day.entries, 0), timezone: "Asia/Ho_Chi_Minh" }],
   };
   expect(
-    calendarEvents({
-      ...options,
-      days: [supplemental],
-      zone: "Asia/Ho_Chi_Minh",
-    })[0].editable,
+    requiredAt(
+      calendarEvents({
+        ...options,
+        days: [supplemental],
+        zone: "Asia/Ho_Chi_Minh",
+      }),
+      0,
+    ).editable,
   ).toBe(true);
 });

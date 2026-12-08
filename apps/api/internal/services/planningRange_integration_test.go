@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -66,7 +66,7 @@ func rangeFixture(t testing.TB, size int) (pgx.Tx, string, time.Time) {
 	for i := range size {
 		date := localdate.Add("2030-03-01", i%42)
 		start, end := "10:00", "11:00"
-		id := uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("range-task-%d", i))).String()
+		id := rangeTaskID(i)
 		var groupID *string
 		if i%2 == 0 {
 			groupID = &group
@@ -82,9 +82,10 @@ func rangeFixture(t testing.TB, size int) (pgx.Tx, string, time.Time) {
 			}
 		}
 		if date < "2030-03-20" || (date == "2030-03-21" && i%2 == 0) {
-			entry, err := enrich(ctx, tx, user, task)
-			if err != nil {
-				t.Fatal(err)
+			entry := Entry{Task: task}
+			if groupID != nil {
+				name, color := "shared", "#112233"
+				entry.GroupName, entry.GroupColor = &name, &color
 			}
 			entry.Task.Title = "accepted " + task.Title
 			entry.Timezone = "Asia/Tokyo"
@@ -131,72 +132,148 @@ func reportDates(days int) []string {
 	return out
 }
 
-func TestRangeReportsMatchLegacyAndBoundQueries(t *testing.T) {
+func rangeTaskID(i int) string {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("range-task-%d", i))).String()
+}
+
+func TestRangeReportsReturnSavedAndLiveDaysWithinBudget(t *testing.T) {
 	tx, user, now := rangeFixture(t, 150)
-	for _, zone := range []string{"UTC", "Asia/Tokyo", "America/Los_Angeles"} {
-		if _, err := tx.Exec(context.Background(), `UPDATE settings SET timezone=$2 WHERE user_id=$1`, user, zone); err != nil {
+	for zone, liveStart := range map[string]string{"UTC": "10:00", "Asia/Tokyo": "19:00", "America/Los_Angeles": "03:00"} {
+		if _, err := tx.Exec(t.Context(), `UPDATE settings SET timezone=$2 WHERE user_id=$1`, user, zone); err != nil {
 			t.Fatal(err)
 		}
 		for _, size := range []int{1, 7, 42, 93} {
 			t.Run(fmt.Sprintf("%s/%d", zone, size), func(t *testing.T) {
-				ctx := diagnostics.WithRequest(context.Background(), "")
+				ctx := diagnostics.WithRequest(t.Context(), "")
 				dates := reportDates(size)
-				got, err := LoadDayReports(ctx, tx, user, zone, dates, now)
+				days, err := LoadDayReports(ctx, tx, user, zone, dates, now)
 				if err != nil {
 					t.Fatal(err)
 				}
-				metrics := diagnostics.StageSummary(ctx)[string(diagnostics.CalendarLoadDays)]
-				if metrics.Queries > 12 {
-					t.Fatalf("read budget exceeded: %+v", metrics)
+				if q := diagnostics.StageSummary(ctx)[string(diagnostics.CalendarLoadDays)].Queries; q > 12 {
+					t.Fatalf("read budget <=12, got %d", q)
 				}
-				baseline := diagnostics.WithRequest(context.Background(), "")
-				baseline, end := diagnostics.StartStage(baseline, diagnostics.CalendarLoadDays)
+				if len(days) != size {
+					t.Fatalf("got %d days, want %d", len(days), size)
+				}
 				for _, date := range dates {
-					want, err := legacyDayReport(baseline, tx, user, zone, date, now)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if !reflect.DeepEqual(want, got[date]) {
-						t.Fatalf("%s mismatch\nwant: %#v\ngot: %#v", date, want, got[date])
+					if day := days[date]; day.Date != date || day.Entries == nil {
+						t.Fatalf("missing day or entries for %s", date)
 					}
 				}
-				end()
-				before := diagnostics.StageSummary(baseline)[string(diagnostics.CalendarLoadDays)]
-				if size >= 42 && metrics.Queries >= before.Queries {
-					t.Fatalf("no query reduction: before=%d after=%d", before.Queries, metrics.Queries)
+				// All dates below have the same 10:00 UTC schedule. The saved
+				// presentation remains frozen while live dates follow settings.
+				for _, tc := range []struct {
+					date     string
+					tasks    []int
+					saved    bool
+					complete int
+				}{
+					{"2030-03-01", []int{0, 42, 84, 126}, true, 2},
+					{"2030-03-20", []int{19, 61, 103, 145}, false, 0},
+					{"2030-03-21", []int{20, 62, 104, 146}, true, 2},
+					{"2030-04-11", []int{41, 83, 125}, false, 0},
+					{"2030-04-12", nil, false, 0},
+				} {
+					if tc.date > dates[len(dates)-1] {
+						continue
+					}
+					day := days[tc.date]
+					wantZone, clock := zone, liveStart
+					if tc.saved {
+						wantZone, clock = "Asia/Tokyo", "10:00"
+					}
+					if day.Finalized != tc.saved || day.Timezone != wantZone || day.Planned != len(tc.tasks) || day.Completed != tc.complete || len(day.Entries) != len(tc.tasks) {
+						t.Fatalf("unexpected summary on %s: %+v", tc.date, day)
+					}
+					switch {
+					case tc.saved:
+						if day.Percentage == nil || *day.Percentage != 50 {
+							t.Fatalf("expected 50%% of the saved plan on %s", tc.date)
+						}
+					case tc.date == "2030-03-20":
+						if day.Percentage == nil || *day.Percentage != 0 {
+							t.Fatal("expected 0% completed on the current day")
+						}
+					case day.Percentage != nil:
+						t.Fatalf("unexpected percentage for future day %s", tc.date)
+					}
+					slices.SortFunc(tc.tasks, func(a, b int) int { return strings.Compare(rangeTaskID(a), rangeTaskID(b)) })
+					for j, entry := range day.Entries {
+						task := entry.Task
+						i := tc.tasks[j]
+						title := fmt.Sprintf("task %d", i)
+						if tc.saved {
+							title = "accepted " + title
+						}
+						wantRevision := int64(2)
+						if i%4 == 0 {
+							wantRevision++
+						}
+						focus := int64(30)
+						if i == 0 {
+							wantRevision, focus = 2, 0
+						} // Deleted after the snapshot.
+						if task.ID != rangeTaskID(i) || task.Title != title || task.ActualFocusSeconds != focus || task.Revision != wantRevision || task.StartTime == nil || *task.StartTime != clock {
+							t.Fatalf("unexpected entry %d on %s: %+v", j, tc.date, entry)
+						}
+						if i%2 == 0 && (entry.GroupName == nil || *entry.GroupName != "shared" || entry.GroupColor == nil || *entry.GroupColor != "#112233") {
+							t.Fatalf("wrong group for task %d: %+v", i, entry)
+						}
+						if i%2 != 0 && (entry.GroupName != nil || entry.GroupColor != nil) {
+							t.Fatalf("unexpected group for task %d", i)
+						}
+					}
 				}
-				t.Logf("days=%d tasks=150 queries before=%d after=%d; elapsed_ms before=%.3f after=%.3f (single local sample, not a latency benchmark)", size, before.Queries, metrics.Queries, before.DurationMS, metrics.DurationMS)
 			})
 		}
 	}
 }
 
-func TestRangeReportsPreserveLegacySnapshotIDs(t *testing.T) {
+func TestRangeReportsPreserveStoredSnapshotIDs(t *testing.T) {
 	tx, user, now := rangeFixture(t, 150)
-	ctx := context.Background()
+	ctx := t.Context()
 	if _, err := tx.Exec(ctx, `UPDATE daily_plan_entries SET task_state=jsonb_set(task_state,'{task,id}',to_jsonb(upper(task_state->'task'->>'id'))) WHERE user_id=$1`, user); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE daily_plan_entries SET task_state=task_state #- '{task,id}' WHERE user_id=$1 AND task_id=(SELECT id FROM tasks WHERE user_id=$1 AND title='task 2')`, user); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE daily_plan_entries SET task_state=task_state #- '{task,id}' WHERE user_id=$1 AND task_id=$2`, user, rangeTaskID(2)); err != nil {
 		t.Fatal(err)
 	}
-	dates := reportDates(42)
-	got, err := LoadDayReports(ctx, tx, user, "UTC", dates, now)
+	days, err := LoadDayReports(ctx, tx, user, "UTC", []string{"2030-03-03", "2030-03-21"}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, date := range dates {
-		want, err := legacyDayReport(ctx, tx, user, "UTC", date, now)
-		if err != nil {
-			t.Fatal(err)
+	past := days["2030-03-03"]
+	if len(past.Entries) != 4 {
+		t.Fatalf("unexpected entry count: %d", len(past.Entries))
+	}
+	missing := 0
+	for _, entry := range past.Entries {
+		task := entry.Task
+		if task.Title == "accepted task 2" {
+			missing++
+			if task.ID != "" || task.Revision != 1 || task.ActualFocusSeconds != 0 {
+				t.Fatalf("missing ID should preserve saved task: %+v", task)
+			}
+		} else if task.ID == "" || task.ID != strings.ToUpper(task.ID) || task.ActualFocusSeconds != 30 {
+			t.Fatalf("stored spelling or current focus missing: %+v", task)
 		}
-		if !reflect.DeepEqual(want, got[date]) {
-			t.Fatalf("legacy ID behavior changed on %s", date)
+	}
+	if missing != 1 {
+		t.Fatalf("got %d saved entries for task 2", missing)
+	}
+	reopened := days["2030-03-21"]
+	if reopened.Planned != 8 || reopened.Completed != 4 || len(reopened.Entries) != 8 {
+		t.Fatalf("unexpected reopened plan: %+v", reopened)
+	}
+	for i := range 4 {
+		saved, live := reopened.Entries[i], reopened.Entries[i+4]
+		if !live.Live || saved.Live || saved.Task.ID != strings.ToUpper(live.Task.ID) || live.Timezone != "UTC" {
+			t.Fatalf("expected saved and live identities, got %+v and %+v", saved, live)
 		}
 	}
 }
 
-// The legacy implementation remains in parity tests, not routine measurements.
 func BenchmarkDayReportRange(b *testing.B) {
 	for _, size := range []int{0, 150, 1000} {
 		b.Run(fmt.Sprintf("tasks_%d", size), func(b *testing.B) {

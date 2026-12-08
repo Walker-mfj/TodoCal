@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"math"
 	"time"
 
@@ -25,34 +24,6 @@ func percentage(planned, completed int) *float64 {
 		v = 99.9
 	}
 	return &v
-}
-
-func enrich(ctx context.Context, tx pgx.Tx, user string, t Task) (Entry, error) {
-	entry := Entry{Task: t}
-	if t.GroupID == nil {
-		return entry, nil
-	}
-	e := repository.ReadGroupPresentation(ctx, tx, user, t.GroupID, &entry.GroupName, &entry.GroupColor)
-	if errors.Is(e, pgx.ErrNoRows) {
-		e = nil
-	}
-	return entry, e
-}
-
-func liveEntries(ctx context.Context, tx pgx.Tx, user, date string) ([]Entry, error) {
-	list, e := repository.ListScheduledTasks(ctx, tx, user, date)
-	if e != nil {
-		return nil, e
-	}
-	entries := []Entry{}
-	for _, t := range list {
-		v, err := enrich(ctx, tx, user, t)
-		if err != nil {
-			return nil, err
-		}
-		entries = append(entries, v)
-	}
-	return entries, nil
 }
 
 func DayReport(ctx context.Context, tx pgx.Tx, user, zone, date string, now time.Time) (Day, error) {

@@ -1,24 +1,25 @@
 package services
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"focuscalendar/internal/diagnostics"
-	"focuscalendar/internal/repository"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"focuscalendar/internal/diagnostics"
+	"focuscalendar/internal/repository"
+	"github.com/google/uuid"
 )
 
-func TestSettlementBatchParityAndQueryBudget(t *testing.T) {
+func TestSettlementBatchEntriesAndQueryBudget(t *testing.T) {
 	tx, user, now := rangeFixture(t, 0)
 	ctx := context.Background()
 	date := "2030-03-01"
 	created := time.Date(2030, 3, 1, 12, 0, 0, 0, time.UTC)
 	group := uuid.NewSHA1(uuid.NameSpaceOID, []byte("range-group")).String()
+	tasks := make([]Task, 0, 1001)
 	for i := 0; i < 1001; i++ {
 		var groupID *string
 		if i%2 == 0 {
@@ -42,92 +43,63 @@ func TestSettlementBatchParityAndQueryBudget(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-	}
-	read := func(tx pgx.Tx) []byte {
-		t.Helper()
-		var raw []byte
-		err := tx.QueryRow(ctx, `SELECT jsonb_build_object('snapshots',(SELECT jsonb_agg(to_jsonb(s) ORDER BY date) FROM daily_snapshots s WHERE user_id=$1),'entries',(SELECT jsonb_agg(to_jsonb(e) ORDER BY date,task_id) FROM daily_plan_entries e WHERE user_id=$1))`, user).Scan(&raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
+		tasks = append(tasks, task)
 	}
 	for _, supplement := range []bool{false, true} {
 		t.Run(map[bool]string{false: "new", true: "supplement"}[supplement], func(t *testing.T) {
+			batch, err := tx.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = batch.Rollback(ctx) })
+
+			want := expectedSettlementDay{date: date, zone: "UTC", finalized: now, revision: 1, entries: map[string]Entry{}}
+			name, color := "shared", "#112233"
+			for _, task := range tasks {
+				entry := Entry{Task: task}
+				if task.GroupID != nil {
+					entry.GroupName, entry.GroupColor = &name, &color
+				}
+				if supplement {
+					entry.Timezone = "UTC"
+				}
+				want.entries[task.ID] = entry
+			}
 			if supplement {
-				if _, err := repository.InsertSnapshot(ctx, tx, user, date, "Asia/Tokyo", 1, 0, created); err != nil {
+				want.zone, want.finalized, want.revision = "Asia/Tokyo", created, 2
+				if _, err := repository.InsertSnapshot(ctx, batch, user, date, want.zone, 1, 0, created); err != nil {
 					t.Fatal(err)
 				}
-				// Pin an already accepted grouped task so supplementation always
-				// has 1,000 remaining tasks and 500 scalar group lookups.
-				task, err := repository.ScanTask(tx.QueryRow(ctx, repository.ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 ORDER BY (group_id IS NULL),id::text LIMIT 1`), user))
+				// The live row is now complete and grouped. Its originally
+				// accepted entry must keep its old title, status and presentation.
+				accepted := Entry{Task: tasks[0], Timezone: want.zone}
+				accepted.Task.Title, accepted.Task.Status = "accepted immutable title", "incomplete"
+				accepted.Task.CompletedAt = nil
+				raw, err := json.Marshal(accepted)
 				if err != nil {
 					t.Fatal(err)
 				}
-				task.Title = "accepted immutable title"
-				task.Status = "incomplete"
-				raw, err := json.Marshal(Entry{Task: task, Timezone: "Asia/Tokyo"})
-				if err != nil {
+				if _, err := repository.InsertSnapshotEntry(ctx, batch, user, date, accepted.Task.ID, raw); err != nil {
 					t.Fatal(err)
 				}
-				if _, err = repository.InsertSnapshotEntry(ctx, tx, user, date, task.ID, raw); err != nil {
-					t.Fatal(err)
-				}
+				want.entries[accepted.Task.ID] = accepted
 			}
-			old, err := tx.Begin(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			legacyMeasured := diagnostics.WithRequest(ctx, "")
-			legacyMeasured, finishLegacy := diagnostics.StartStage(legacyMeasured, diagnostics.PlanningSettle)
-			err = legacySettlementFinalize(legacyMeasured, old, user, "UTC", date, now)
-			finishLegacy()
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := read(old)
-			if err = old.Rollback(ctx); err != nil {
-				t.Fatal(err)
-			}
-			candidate, err := tx.Begin(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
+
 			measured := diagnostics.WithRequest(ctx, "")
 			measured, finish := diagnostics.StartStage(measured, diagnostics.PlanningSettle)
-			err = Finalize(measured, candidate, user, "UTC", date, now)
+			err = Finalize(measured, batch, user, "UTC", date, now)
 			finish()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := read(candidate); !bytes.Equal(got, want) {
-				t.Fatal("snapshot/entry parity mismatch")
+			if queries := diagnostics.StageSummary(measured)[string(diagnostics.PlanningSettle)].Queries; queries == 0 || queries > 8 {
+				t.Fatalf("1001-task fixture used %d queries, want 1–8", queries)
 			}
-			before := read(candidate)
-			if err = Finalize(ctx, candidate, user, "UTC", date, now.Add(time.Hour)); err != nil {
+			assertSettlementDays(t, batch, user, []expectedSettlementDay{want})
+			if err := Finalize(ctx, batch, user, "UTC", date, now.Add(time.Hour)); err != nil {
 				t.Fatal(err)
 			}
-			if !bytes.Equal(read(candidate), before) {
-				t.Fatal("retry changed accepted snapshot")
-			}
-			if err = candidate.Rollback(ctx); err != nil {
-				t.Fatal(err)
-			}
-			legacyQueries := diagnostics.StageSummary(legacyMeasured)[string(diagnostics.PlanningSettle)].Queries
-			queries := diagnostics.StageSummary(measured)[string(diagnostics.PlanningSettle)].Queries
-			t.Logf("same-fixture queries: scalar=%d candidate=%d", legacyQueries, queries)
-			// Exclude fixture setup, savepoints, parity reads and retries from
-			// both measurements. Guard these counts against fixture drift.
-			wantLegacy := int64(1505)
-			if supplement {
-				wantLegacy = 1503
-			}
-			if int64(legacyQueries) != wantLegacy {
-				t.Errorf("scalar baseline: got %d, want %d", legacyQueries, wantLegacy)
-			}
-			if queries > 8 {
-				t.Fatalf("1001-task fixture needs <=8 queries, got %d", queries)
-			}
+			assertSettlementDays(t, batch, user, []expectedSettlementDay{want})
 		})
 	}
 }
@@ -143,13 +115,13 @@ func TestSettlementBatchRollbackAndConflictPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries := []Entry{}
+	var entries []repository.DatedSnapshotEntry
 	for rows.Next() {
 		var id string
 		if err = rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		entries = append(entries, Entry{Task: Task{ID: id, TaskInput: TaskInput{Title: "accepted"}}})
+		entries = append(entries, repository.DatedSnapshotEntry{Date: date, TaskID: id, State: `{"task":{"title":"accepted"}}`})
 	}
 	if err = rows.Err(); err != nil {
 		t.Fatal(err)
@@ -162,7 +134,7 @@ func TestSettlementBatchRollbackAndConflictPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = writeSnapshotEntries(ctx, nested, user, date, entries, false); err == nil {
+	if _, err = writeDatedEntries(ctx, nested, user, entries, false); err == nil {
 		t.Fatal("strict write ignored duplicate")
 	}
 	if err = nested.Rollback(ctx); err != nil {
@@ -172,15 +144,15 @@ func TestSettlementBatchRollbackAndConflictPolicy(t *testing.T) {
 	if err = tx.QueryRow(ctx, `SELECT count(*) FROM daily_plan_entries WHERE user_id=$1 AND date=$2`, user, date).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("rollback count=%d err=%v", count, err)
 	}
-	changed, err := writeSnapshotEntries(ctx, tx, user, date, entries, true)
-	if err != nil || !changed {
+	changed, err := writeDatedEntries(ctx, tx, user, entries, true)
+	if err != nil || !slices.Equal(changed, []string{date}) {
 		t.Fatalf("supplement changed=%v err=%v", changed, err)
 	}
 	for i := range entries {
-		entries[i].Task.Title = "must not replace"
+		entries[i].State = `{"task":{"title":"must not replace"}}`
 	}
-	changed, err = writeSnapshotEntries(ctx, tx, user, date, entries, true)
-	if err != nil || changed {
+	changed, err = writeDatedEntries(ctx, tx, user, entries, true)
+	if err != nil || len(changed) != 0 {
 		t.Fatalf("retry changed=%v err=%v", changed, err)
 	}
 	if err = tx.QueryRow(ctx, `SELECT count(*) FROM daily_plan_entries WHERE user_id=$1 AND date=$2 AND task_state->'task'->>'title'='accepted'`, user, date).Scan(&count); err != nil || count != 1000 {
@@ -198,7 +170,7 @@ func TestSettlementBatchPreservesGroupLookupAcrossChunks(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Historical JSON may retain a valid non-canonical UUID spelling. The
-		// scalar lookup casts to uuid; batch lookup must preserve that behavior.
+		// lookup must resolve it and still match the spelling in the task state.
 		spelling := strings.ToUpper(id)
 		tasks[i] = Task{ID: uuid.NewString(), TaskInput: TaskInput{GroupID: &spelling}}
 	}

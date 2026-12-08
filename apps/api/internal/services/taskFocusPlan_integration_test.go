@@ -3,10 +3,11 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"focuscalendar/internal/models"
@@ -123,22 +124,38 @@ func TestPerformanceTaskFocusPlans(t *testing.T) {
  VALUES($1,$2,$2,'focus','completed',1500,1500000000,$3,$3)`, foreign, probe, now)
 	exec(`ANALYZE tasks, focus_sessions, daily_plan_entries`)
 
-	dates := reportDates(42)
+	// Every visible fixture task falls within the 42-day range. Read its
+	// identity and fixture category independently of the focus projection.
+	rows, err := tx.Query(ctx, `SELECT id::text, series_id IS NOT NULL FROM tasks
+ WHERE user_id=$1 AND deleted_at IS NULL ORDER BY start_time NULLS FIRST,id`, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type fixtureTask struct {
+		id        string
+		recurring bool
+	}
+	calendar, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (fixtureTask, error) {
+		var f fixtureTask
+		err := row.Scan(&f.id, &f.recurring)
+		return f, err
+	})
+	if err != nil || len(calendar) != 1099 {
+		t.Fatalf("visible fixture tasks: got %d, want 1099, err=%v", len(calendar), err)
+	}
+	page := slices.Clone(calendar)
+	slices.SortFunc(page, func(a, b fixtureTask) int { return strings.Compare(a.id, b.id) })
 	for _, tc := range []struct {
-		name     string
-		baseline string
-		args     []any
-		size     int
-		load     func(repository.DBTX) ([]models.Task, error)
+		name string
+		want []fixtureTask
+		load func(repository.DBTX) ([]models.Task, error)
 	}{
-		{"ListTasks100", legacyFocusTaskList, []any{user, "", "", "", "", "", "all", "2030-03-20", now, 100}, 100,
-			func(db repository.DBTX) ([]models.Task, error) {
-				return repository.ListTasks(ctx, db, user, "", "", "", "", "", "all", "2030-03-20", now, 100)
-			}},
-		{"ListDateScheduledTasks42", legacyFocusDateTasks, []any{user, dates}, 1099,
-			func(db repository.DBTX) ([]models.Task, error) {
-				return repository.ListDateScheduledTasks(ctx, db, user, dates)
-			}},
+		{"ListTasks100", page[:100], func(db repository.DBTX) ([]models.Task, error) {
+			return repository.ListTasks(ctx, db, user, "", "", "", "", "", "all", "2030-03-20", now, 100)
+		}},
+		{"ListDateScheduledTasks42", calendar, func(db repository.DBTX) ([]models.Task, error) {
+			return repository.ListDateScheduledTasks(ctx, db, user, reportDates(42))
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			capture := &focusQueryCapture{DBTX: tx}
@@ -149,72 +166,40 @@ func TestPerformanceTaskFocusPlans(t *testing.T) {
 			if capture.calls != 1 {
 				t.Fatalf("production read issued %d queries", capture.calls)
 			}
-			rows, err := tx.Query(ctx, tc.baseline, tc.args...)
-			if err != nil {
-				t.Fatal(err)
+			if len(got) != len(tc.want) {
+				t.Fatalf("got %d tasks, want %d", len(got), len(tc.want))
 			}
-			want, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (models.Task, error) { return repository.ScanTask(r) })
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(want) != tc.size || len(got) != tc.size {
-				t.Fatalf("row counts: before=%d after=%d expected=%d", len(want), len(got), tc.size)
-			}
-			for i := range want {
-				if !reflect.DeepEqual(got[i], want[i]) {
-					t.Fatalf("ordered task %d differs\nbefore=%+v\nafter=%+v", i, want[i], got[i])
+			for i, f := range tc.want {
+				task := got[i]
+				if task.ID != f.id {
+					t.Fatalf("row %d: got %s, want %s", i, task.ID, f.id)
 				}
-			}
-			probeIndex := slices.IndexFunc(got, func(task models.Task) bool { return task.ID == probe })
-			if probeIndex == -1 {
-				t.Fatal("missing paused-task probe")
-			}
-			if task := got[probeIndex]; task.ActualFocusSeconds != 4 || task.FocusProgress != 0 {
-				t.Fatalf("task with paused focus, break and same-ID foreign focus: %+v", task)
+				var seconds int64
+				var progress float64
+				switch {
+				case f.id == probe:
+					seconds = 4 // Paused focus contributes elapsed time only.
+				case !f.recurring && f.id[0] != '0':
+					seconds = 93 // PostgreSQL rounds 30 + 62.75 seconds.
+					progress = 30.0/1500 + 62.75/120
+				}
+				if task.ActualFocusSeconds != seconds || !(math.Abs(task.FocusProgress-progress) <= 1e-12) {
+					t.Fatalf("task %s: got (%d, %g), want (%d, %g)", f.id, task.ActualFocusSeconds, task.FocusProgress, seconds, progress)
+				}
 			}
 
-			// One unmeasured warm-up per query, then six interleaved pairs.
-			// Structural repetition is a stable gate across hosts. Latency and
-			// buffers are reported from actual plans for the current PostgreSQL.
-			var timings [2][]float64
-			for pair := -1; pair < 6; pair++ {
-				for j := range 2 {
-					side := j
-					if pair%2 == 1 {
-						side = 1 - j
-					}
-					label, query, args := "before", tc.baseline, tc.args
-					if side == 1 {
-						label, query, args = "after", capture.query, capture.args
-					}
-					p, raw := explainFocusQuery(t, tx, query, args)
-					if pair < 0 {
-						continue
-					}
-					timings[side] = append(timings[side], p.Time)
-					var stats focusPlanStats
-					stats.visit(p.Plan)
-					if side == 0 && !slices.Equal(stats.aggregates, []int{tc.size, tc.size}) {
-						t.Fatalf("baseline focus aggregates: %+v", stats)
-					}
-					if side == 1 && (!slices.Equal(stats.aggregates, []int{1}) || stats.grouped != 1 || len(stats.scans) != 1) {
-						t.Fatalf("expected one grouped focus aggregation, got %+v", stats)
-					}
-					if pair == 0 {
-						t.Logf("%s rows=%.0f shared_hits=%d shared_reads=%d focus_scan_loops=%v focus_aggregate_loops=%v grouped=%d",
-							label, p.Plan.Rows, p.Plan.SharedHits, p.Plan.SharedRead, stats.scans, stats.aggregates, stats.grouped)
-						if dir := os.Getenv("TASK_FOCUS_PLAN_DIR"); dir != "" {
-							if err := os.WriteFile(filepath.Join(dir, tc.name+"-"+label+".json"), raw, 0600); err != nil {
-								t.Fatal(err)
-							}
-						}
-					}
-				}
+			p, raw := explainFocusQuery(t, tx, capture.query, capture.args)
+			var stats focusPlanStats
+			stats.visit(p.Plan)
+			if !slices.Equal(stats.aggregates, []int{1}) || stats.grouped != 1 || len(stats.scans) != 1 {
+				t.Fatalf("expected one grouped focus aggregation, got %+v", stats)
 			}
-			for i, label := range []string{"before", "after"} {
-				samples := timings[i]
-				ordered := slices.Sorted(slices.Values(samples))
-				t.Logf("%s execution_ms=%v median_ms=%.3f", label, samples, (ordered[2]+ordered[3])/2)
+			t.Logf("rows=%.0f execution_ms=%.3f shared_hits=%d shared_reads=%d focus_scan_loops=%v",
+				p.Plan.Rows, p.Time, p.Plan.SharedHits, p.Plan.SharedRead, stats.scans)
+			if dir := os.Getenv("TASK_FOCUS_PLAN_DIR"); dir != "" {
+				if err := os.WriteFile(filepath.Join(dir, tc.name+".json"), raw, 0600); err != nil {
+					t.Fatal(err)
+				}
 			}
 		})
 	}

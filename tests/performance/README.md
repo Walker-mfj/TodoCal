@@ -1,8 +1,8 @@
 # Local performance measurements
 
-The initial performance testing implementation is complete: isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements, representative SQL plans, controlled comparisons and isolated HTTP/k6 workloads. [Deterministic regression gates](regression.md) protect all 24 transaction scenarios in ordinary CI; timing and load experiments have [conditional nightly/weekly schedules](automation.md) and manual entrypoints. This directory is the maintained reference, replacing the retired performance testing proposal.
+The initial performance testing implementation is complete: isolated PostgreSQL, deterministic domain fixtures, report correctness and query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements, representative SQL plans, controlled comparisons and isolated HTTP/k6 workloads. [Deterministic regression gates](regression.md) protect all 24 transaction scenarios in ordinary CI; timing and load experiments have [conditional nightly/weekly schedules](automation.md) and manual entrypoints. This directory is the maintained reference, replacing the retired performance testing proposal.
 
-The harness itself does not change production behavior. [Stage D/E read batching](stageDE.md) and per-day [settlement entry writes](settlementBatches.md) use it for parity and before/after verification. Completing this infrastructure does not establish production rollout acceptance or capacity. Deferred work is listed below; it is not a prerequisite for using the delivered tests.
+The harness itself does not change production behavior. [Stage D/E read batching](stageDE.md) and per-day [settlement entry writes](settlementBatches.md) used it to verify results and record before/after measurements. Completing this infrastructure does not establish production rollout acceptance or capacity. Deferred work is listed below; it is not a prerequisite for using the delivered tests.
 
 ## Requirements and safety
 
@@ -25,11 +25,11 @@ tests/performance/run.sh compare .local/performance/baseline/benchmarks.txt .loc
 
 The runner executes six independent samples of three measured iterations, fails if tests/benchmarks fail or none run, and publishes raw output and matching environment metadata together under `.local/performance/<label>/` only after success. Existing labels are rejected; choose a new one for each run. Failed runs do not publish a completed result. `bash tests/performance/run_test.sh` checks this artifact behavior without Docker. These small samples are a reproducibility starting point, not a timing gate. Increase iterations/duration on controlled hardware before drawing optimization conclusions. Keep the exact command with each report. The benchmark path requires no persistent users; if previously seeded, explicitly reset first.
 
-- `BenchmarkDayReportRange`: run the current implementation against the frozen #63 report fixture (12 cases): 0/150/1000 tasks and 1/7/42/93 days, stored snapshots, reopened dates, deletion, focus enrichment and foreign-account IDs. Its parity tests also check UTC/Tokyo/Los Angeles and a bounded read-query budget. `queries/op` counts SQL executions attributed to the report stage, not network round trips.
+- `BenchmarkDayReportRange`: run the current implementation against the frozen #63 report fixture (12 cases): 0/150/1000 tasks and 1/7/42/93 days, stored snapshots, reopened dates, deletion, focus enrichment and foreign-account IDs. Its regression tests also check UTC/Tokyo/Los Angeles and a bounded read-query budget. `queries/op` counts SQL executions attributed to the report stage, not network round trips.
 - `BenchmarkCalendarPerformance`: 150/1000 base tasks plus one bounded daily series, 1/7/42/93 days. `settled` measures CalendarCommand on pre-settled history; `unsettled` includes all bounded Settle batches followed by CalendarCommand. Every iteration restores a savepoint outside the timer, so cold work does not silently become a warm settled read. SQL result decoding and domain assembly are timed. `stage-queries/op` sums disjoint innermost operation counts; transaction/control SQL and uninstrumented work are excluded.
-- The Calendar service workload reuses an existing transaction and connection; DB cache state is not measured or flushed. It excludes pool acquisition, account lock acquisition, per-batch commits, HTTP serialization and proxy RTT. It does **not** measure the full `WithTx` request lifecycle. It has fixed UTC request semantics; the seed/parity tests cover other zones. ANALYZE runs outside the timer. Tracer overhead is included, exporters are off.
+- The Calendar service workload reuses an existing transaction and connection; DB cache state is not measured or flushed. It excludes pool acquisition, account lock acquisition, per-batch commits, HTTP serialization and proxy RTT. It does **not** measure the full `WithTx` request lifecycle. It has fixed UTC request semantics; the seed and regression tests cover other zones. ANALYZE runs outside the timer. Tracer overhead is included, exporters are off.
 
-Compare matching benchmark names between revisions. Scalar implementations remain only in behavioral parity tests. Routine benchmarks no longer emit `legacy_true` or `legacy_false` rows; rerun both revisions with the same current harness instead of mixing historical row names. Do not compare the new Calendar fixture with the different frozen report fixture. Do not extrapolate nanoseconds/op to HTTP p95/p99 or concurrent user capacity.
+Compare matching benchmark names between revisions. Routine benchmarks no longer emit `legacy_true` or `legacy_false` rows; rerun both revisions with the same current harness instead of mixing historical row names. Do not compare the new Calendar fixture with the different frozen report fixture. Do not extrapolate nanoseconds/op to HTTP p95/p99 or concurrent user capacity.
 
 ## Full transaction benchmarks
 
@@ -96,16 +96,16 @@ The manifest records profile/version/seed/clock, account IDs/zones, table counts
 
 ### Task focus totals
 
-`TestPerformanceTaskFocusPlans` compares the SQL from `e57cf1a` with the actual repository reads in one PostgreSQL transaction. It compares every task field and the order of the rows. The fixture includes 1,000 base tasks, 100 recurring occurrences, multiple focus durations, breaks, a paused session and a second account with focus on the same task ID. The test checks the plan for one grouped focus aggregation and logs timing and buffer counts.
+`TestPerformanceTaskFocusPlans` runs the current repository reads against 1,000 base tasks and 100 recurring occurrences. It checks ordered task IDs, focus seconds and progress, including breaks, paused focus, multiple target durations and two accounts sharing a task ID. Each read must issue one statement and its plan must execute a single grouped focus aggregation once.
 
-One local run on PostgreSQL 18.3 produced the following results. Execution times are medians of six alternating pairs after one warm-up per query. Shared buffer hits are from the first measured pair for the whole statement. Both statements recorded zero shared reads for that pair.
+The original comparison at `dcbac31` ran the SQL from `e57cf1a` and the optimized queries against the same transaction on local PostgreSQL 18.3. Execution times are medians of six alternating pairs after one warm-up per query. Shared buffer hits are from the first measured pair for the whole statement. Both statements recorded zero shared reads for that pair.
 
 | Query | Rows returned | Focus aggregate executions, before → after | Shared buffer hits, before → after | PostgreSQL execution ms, before → after |
 | --- | ---: | ---: | ---: | ---: |
 | Task list, first page | 100 | 200 → 1 | 13,352 → 716 | 50.627 → 2.522 |
 | Scheduled tasks, 42 days | 1,099 | 2,198 → 1 | 147,595 → 8,086 | 694.105 → 35.394 |
 
-To reproduce the comparison and save all four JSON plans from the performance suite, run from the repo root:
+To save both current JSON plans, run from the repo root:
 
 ```sh
 tests/performance/run.sh up
@@ -136,7 +136,7 @@ These are review principles, not mandatory lint IDs:
 
 The proposal is retired with the following work explicitly deferred, not marked complete:
 
-- Richer reusable and transaction fixtures for reopened history, recurrence exceptions, timezone switches, DST folds/gaps and additional focus cases. Existing #63 report parity fixtures remain in use; the new fixtures do not replace their correctness coverage.
+- Richer reusable and transaction fixtures for reopened history, recurrence exceptions, timezone switches, DST folds/gaps and additional focus cases. Existing #63 report fixtures remain in use; the new fixtures do not replace their correctness coverage.
 - Controlled historical pre-C/post-C acceptance comparisons. The current runner and baselines do not retrospectively validate the original optimization; larger generator profiles remain unvalidated until measured.
 - Stress, spike, soak, open-arrival and separate-host capacity experiments. Bounded local k6 profiles do not establish production capacity.
 - Mandatory timing regression thresholds, after runner variance and an appropriate controlled environment have been established. Scheduled experiments now collect advisory evidence.

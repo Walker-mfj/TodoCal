@@ -77,7 +77,15 @@ function AccountWorkspace() {
     dirty: false,
     blocked: false,
   });
-  const { session, connected, execute, read, refresh, logout } = useSession();
+  const {
+    session,
+    connected,
+    execute,
+    read,
+    refresh,
+    publishSettings,
+    logout,
+  } = useSession();
   const account = session!;
   const focus = useFocus();
   const {
@@ -581,9 +589,14 @@ function AccountWorkspace() {
             owner={account.user.id}
             groups={groups.data?.items}
             loading={
-              groups.isPending && connected && groups.fetchStatus !== "paused"
+              groups.data === undefined
+                ? groups.isPending &&
+                  connected &&
+                  groups.fetchStatus !== "paused"
+                : groups.fetchStatus !== "idle"
             }
             error={groups.error}
+            onRefresh={() => groups.refetch({ cancelRefetch: false })}
             execute={execute}
             disabled={!connected}
           />
@@ -596,7 +609,7 @@ function AccountWorkspace() {
               settings={account.settings}
               read={read}
               execute={execute}
-              refresh={refresh}
+              publishSettings={publishSettings}
               disabled={!connected}
             />
           </>

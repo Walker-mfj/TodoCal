@@ -7,12 +7,49 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { canonicalTimezone } from "../../../../shared/utils/timezone";
-import { SettingsForm } from "./index";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiError } from "../../../../shared/api/apiClient";
+import { SettingsForm as WorkspaceSettingsForm } from "./index";
+import type { Settings } from "../../../../shared/api/domainTypes";
+import { notificationQueryKey } from "../../../notifications";
 import { ToastProvider } from "../../../../shared/components/Toast";
 
-function render(ui: Parameters<typeof renderWithProvider>[0]) {
-  return renderWithProvider(ui, { wrapper: ToastProvider });
+function testClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+function render(
+  ui: Parameters<typeof renderWithProvider>[0],
+  client = testClient(),
+) {
+  return renderWithProvider(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ToastProvider>{children}</ToastProvider>
+      </QueryClientProvider>
+    ),
+  });
+}
+function SettingsForm(props: ComponentProps<typeof WorkspaceSettingsForm>) {
+  const [published, setPublished] = useState<Settings | null>(null);
+  return (
+    <WorkspaceSettingsForm
+      {...props}
+      settings={
+        published && published.revision >= props.settings.revision
+          ? published
+          : props.settings
+      }
+      publishSettings={(owner, saved) => {
+        setPublished((old) =>
+          old && old.revision > saved.revision ? old : saved,
+        );
+        props.publishSettings(owner, saved);
+      }}
+    />
+  );
 }
 function sectionSummary(name: string) {
   return screen
@@ -62,7 +99,7 @@ const settings = {
   soundVolume: 75,
   revision: 4,
 };
-it("replaces the persisted draft with the server response", async () => {
+it("shows the canonical response and keeps ordinary drafts out of storage", async () => {
   const saved = {
     settings: {
       ...settings,
@@ -79,7 +116,7 @@ it("replaces the persisted draft with the server response", async () => {
       settings={{ ...settings, timezone: "Asia/Saigon" }}
       read={read}
       execute={execute}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -93,29 +130,23 @@ it("replaces the persisted draft with the server response", async () => {
   await waitFor(() => expect(input).toHaveValue("Asia/Ho_Chi_Minh"));
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   expect(execute.mock.calls[0][1].body.settings.timezone).toBe("Asia/Saigon");
-  await waitFor(() =>
-    expect(
-      JSON.parse(
-        sessionStorage.getItem(
-          "focus:form:canonical-response:workspace-settings",
-        )!,
-      ),
-    ).toEqual(saved),
-  );
+  expect(
+    sessionStorage.getItem("focus:form:canonical-response:workspace-settings"),
+  ).toBeNull();
 });
 it("persists Light/Dark with the account revision", async () => {
   const save = vi.fn().mockResolvedValue({
     settings: { ...settings, appearance: "dark", revision: 5 },
     notifications: { ...notifications.preferences, revision: 3 },
   });
-  const refresh = vi.fn();
+  const publishSettings = vi.fn();
   render(
     <SettingsForm
       read={read}
       owner="owner"
       settings={settings}
       execute={save}
-      refresh={refresh}
+      publishSettings={publishSettings}
       disabled={false}
     />,
   );
@@ -133,7 +164,12 @@ it("persists Light/Dark with the account revision", async () => {
     appearance: "dark",
     expectedRevision: 4,
   });
-  await waitFor(() => expect(refresh).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(publishSettings).toHaveBeenCalledWith(
+      "owner",
+      expect.objectContaining({ appearance: "dark", revision: 5 }),
+    ),
+  );
   const toast = await screen.findByText("Changes saved.");
   expect(toast.closest('section[aria-label="Notifications"]')).not.toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
@@ -143,10 +179,11 @@ it("persists Light/Dark with the account revision", async () => {
   expect(save).toHaveBeenCalledTimes(1);
 });
 it("recovers a conflict without silently replacing the draft", async () => {
-  const { ApiError } = await import("../../../../shared/api/apiClient");
   const save = vi
     .fn()
-    .mockRejectedValueOnce(new ApiError(409, "Changed elsewhere"))
+    .mockRejectedValueOnce(
+      new ApiError(409, "Changed elsewhere", "revision_conflict"),
+    )
     .mockResolvedValue({
       settings: { ...settings, revision: 5 },
       notifications: { ...notifications.preferences, revision: 3 },
@@ -157,7 +194,7 @@ it("recovers a conflict without silently replacing the draft", async () => {
       owner="owner"
       settings={settings}
       execute={save}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -176,7 +213,7 @@ it("recovers a conflict without silently replacing the draft", async () => {
       owner="owner"
       settings={{ ...settings, revision: 5 }}
       execute={save}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -194,7 +231,6 @@ it("recovers a conflict without silently replacing the draft", async () => {
   });
 });
 it("restores settings draft and exact uncertain command for the original account", async () => {
-  const { ApiError } = await import("../../../../shared/api/apiClient");
   const save = vi
     .fn()
     .mockRejectedValueOnce(new ApiError(401, "Expired"))
@@ -208,7 +244,7 @@ it("restores settings draft and exact uncertain command for the original account
       owner="owner"
       settings={settings}
       execute={save}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -228,7 +264,7 @@ it("restores settings draft and exact uncertain command for the original account
       owner="owner"
       settings={settings}
       execute={save}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -264,7 +300,7 @@ it.each([
         owner="bounds"
         settings={settings}
         execute={save}
-        refresh={vi.fn()}
+        publishSettings={vi.fn()}
         disabled={false}
       />,
     );
@@ -292,7 +328,7 @@ it("saves the selected completion sound and disables selection when muted", asyn
       owner="sound-owner"
       settings={settings}
       execute={save}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -319,7 +355,7 @@ it("offers all eight cues and reports unavailable preview without saving", async
       owner="preview-owner"
       settings={settings}
       execute={save}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -357,7 +393,7 @@ it("saves settings and notification drafts together in one command", async () =>
       settings={settings}
       read={read}
       execute={execute}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -420,7 +456,7 @@ it("previews without saving and stops playback explicitly", async () => {
         settings={settings}
         read={read}
         execute={execute}
-        refresh={vi.fn()}
+        publishSettings={vi.fn()}
         disabled={false}
       />,
     );
@@ -460,7 +496,7 @@ it("reloads revoked devices on return without replacing unsaved preferences", as
       settings={settings}
       read={read}
       execute={vi.fn()}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -489,7 +525,7 @@ it("searches timezones, selects by keyboard, and uses the device timezone", asyn
       owner="timezone-picker"
       settings={settings}
       execute={vi.fn()}
-      refresh={vi.fn()}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -521,7 +557,6 @@ it.each([
   "Reapply draft to latest settings",
   "Discard draft and reload settings",
 ])("marks only %s busy until both recovery reads finish", async (label) => {
-  const { ApiError } = await import("../../../../shared/api/apiClient");
   let finish!: (value: unknown) => void;
   const delayed = new Promise((r) => {
     finish = r;
@@ -536,8 +571,10 @@ it.each([
       settings={settings}
       execute={vi
         .fn()
-        .mockRejectedValue(new ApiError(409, "Changed elsewhere"))}
-      refresh={vi.fn()}
+        .mockRejectedValue(
+          new ApiError(409, "Changed elsewhere", "revision_conflict"),
+        )}
+      publishSettings={vi.fn()}
       disabled={false}
     />,
   );
@@ -573,7 +610,7 @@ it("disables unchanged saves, preserves disclosure edits, and resets on remount"
     settings,
     read,
     execute,
-    refresh: vi.fn(),
+    publishSettings: vi.fn(),
     disabled: false,
   };
   const view = render(<SettingsForm {...props} />);
@@ -627,6 +664,15 @@ it.each([
     const remoteSettings = { ...settings, focusMinutes: 35, revision: 5 };
     const remoteNotifications = {
       ...notifications,
+      subscriptions: [
+        {
+          id: "remote",
+          createdAt: "2026-11-03T00:00:00Z",
+          deviceName: "Device after refetch",
+          endpointHash: "other",
+          currentDevice: false,
+        },
+      ],
       preferences: {
         ...notifications.preferences,
         leadMinutes: 10,
@@ -643,7 +689,7 @@ it.each([
       settings,
       read: localRead,
       execute,
-      refresh: vi.fn(),
+      publishSettings: vi.fn(),
       disabled: false,
     };
     const view = render(<SettingsForm {...props} />);
@@ -662,6 +708,7 @@ it.each([
       fireEvent(window, new Event("focus"));
     });
 
+    await screen.findByText("Device after refetch");
     // Remote updates must not overwrite either dirty group.
     expect(appearance).toHaveValue("dark");
     expect(focus).toHaveValue(25);
@@ -694,3 +741,488 @@ it.each([
     await screen.findByText("Changes saved.");
   },
 );
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+const savedWorkspace = {
+  settings: { ...settings, appearance: "dark" as const, revision: 5 },
+  notifications: { ...notifications.preferences, taskStart: true, revision: 3 },
+};
+async function submitEdits() {
+  await openSections();
+  fireEvent.change(screen.getByLabelText("Appearance"), {
+    target: { value: "dark" },
+  });
+  fireEvent.click(screen.getByLabelText("Scheduled task reminders"));
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+}
+it.each(["before", "after"] as const)(
+  "reopens %s a save settles without resending or losing canonical values",
+  async (timing) => {
+    const pending = deferred<typeof savedWorkspace>();
+    const execute = vi.fn().mockReturnValue(pending.promise);
+    function Workspace({ visible }: { visible: boolean }) {
+      const [canonical, setCanonical] = useState<Settings>(settings);
+      return visible ? (
+        <WorkspaceSettingsForm
+          owner="navigate"
+          settings={canonical}
+          read={read}
+          execute={execute}
+          disabled={false}
+          publishSettings={(_, data) => setCanonical(data)}
+        />
+      ) : null;
+    }
+    const view = render(<Workspace visible />);
+    await submitEdits();
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    view.rerender(<Workspace visible={false} />);
+    if (timing === "before") {
+      view.rerender(<Workspace visible />);
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Save changes" }),
+        ).toHaveAttribute("aria-busy", "true"),
+      );
+      expect(screen.getByLabelText("Appearance")).toBeDisabled();
+      expect(screen.queryByRole("button", { name: "Retry save" })).toBeNull();
+    }
+    await act(async () => pending.resolve(savedWorkspace));
+    view.rerender(<Workspace visible />);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Appearance")).toBeEnabled(),
+    );
+    expect(screen.getByLabelText("Appearance")).toHaveValue("dark");
+    expect(screen.getByLabelText("Scheduled task reminders")).toBeChecked();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Changes saved.")).toBeNull();
+  },
+);
+
+it.each(["success", "conflict", "rejected", "ambiguous"] as const)(
+  "retains %s when a remounted editor is waiting for its initial notifications",
+  async (outcome) => {
+    const pending = deferred<typeof savedWorkspace>();
+    const loading = deferred<typeof notifications>();
+    const localRead = vi
+      .fn()
+      .mockResolvedValueOnce(notifications)
+      .mockReturnValue(loading.promise);
+    const execute = vi
+      .fn()
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue(savedWorkspace);
+    const canonical = vi.fn();
+    const props = {
+      owner: "cold-return",
+      settings,
+      read: localRead,
+      execute,
+      publishSettings: canonical,
+      disabled: false,
+    };
+    const client = testClient();
+    const view = render(<SettingsForm {...props} />, client);
+    await submitEdits();
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    view.rerender(<div />);
+    client.removeQueries({ queryKey: notificationQueryKey(props.owner) });
+    view.rerender(<SettingsForm {...props} />);
+    await waitFor(() => expect(localRead).toHaveBeenCalledTimes(2));
+    expect(screen.queryByLabelText("Appearance")).toBeNull();
+    await act(async () => {
+      if (outcome === "success") pending.resolve(savedWorkspace);
+      else if (outcome === "conflict")
+        pending.reject(new ApiError(409, "Changed", "revision_conflict"));
+      else if (outcome === "rejected")
+        pending.reject(new ApiError(422, "Invalid settings"));
+      else pending.reject(new TypeError("lost response"));
+    });
+    if (outcome === "success") {
+      expect(canonical).toHaveBeenCalledWith(
+        props.owner,
+        savedWorkspace.settings,
+      );
+      view.rerender(
+        <SettingsForm {...props} settings={savedWorkspace.settings} />,
+      );
+    }
+    await act(async () => loading.resolve(notifications));
+    await screen.findByLabelText("Appearance");
+    expect(screen.getByLabelText("Appearance")).toHaveValue("dark");
+    expect(screen.getByLabelText("Scheduled task reminders")).toBeChecked();
+    expect(execute).toHaveBeenCalledTimes(1);
+    if (outcome === "success") {
+      expect(
+        screen.getByRole("button", { name: "Save changes" }),
+      ).toBeDisabled();
+      expect(screen.getByLabelText("Appearance")).toBeEnabled();
+    } else if (outcome === "ambiguous") {
+      fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+      await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
+      expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+    } else if (outcome === "conflict") {
+      expect(
+        screen.getByRole("button", {
+          name: "Reapply draft to latest settings",
+        }),
+      ).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Retry save" })).toBeNull();
+    } else {
+      expect(screen.getByRole("alert")).toHaveTextContent("Invalid settings");
+      fireEvent.change(screen.getByLabelText("Appearance"), {
+        target: { value: "light" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
+      expect(execute.mock.calls[1][1].key).not.toBe(
+        execute.mock.calls[0][1].key,
+      );
+      expect(execute.mock.calls[1][1].body.notifications.taskStart).toBe(true);
+    }
+  },
+);
+
+it("retries a legacy submission without adding missing optional sound fields to its wire body", async () => {
+  const {
+    revision,
+    timerSound: _sound,
+    soundVolume: _volume,
+    ...oldSettings
+  } = settings;
+  const { revision: notificationRevision, ...preferences } =
+    notifications.preferences;
+  const options = {
+    method: "PATCH",
+    key: "legacy-settings-save-key",
+    body: {
+      settings: {
+        ...oldSettings,
+        appearance: "dark",
+        expectedRevision: revision,
+      },
+      notifications: { ...preferences, expectedRevision: notificationRevision },
+    },
+  };
+  sessionStorage.setItem(
+    "focus:command:legacy:workspace-settings",
+    JSON.stringify({ path: "/settings/workspace", options }),
+  );
+  const execute = vi.fn().mockResolvedValue(savedWorkspace);
+  render(
+    <SettingsForm
+      owner="legacy"
+      settings={settings}
+      read={read}
+      execute={execute}
+      disabled={false}
+      publishSettings={vi.fn()}
+    />,
+  );
+  const retry = await screen.findByRole("button", { name: "Retry save" });
+  expect(screen.getByLabelText("Appearance")).toHaveValue("dark");
+  expect(screen.getByLabelText("Completion sound")).toHaveValue("classic");
+  expect(screen.getByLabelText("Sound volume")).toHaveValue("75");
+  fireEvent.click(retry);
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+  expect(execute.mock.calls[0][1]).toMatchObject({
+    key: options.key,
+    method: options.method,
+  });
+  expect(JSON.stringify(execute.mock.calls[0][1].body)).toBe(
+    JSON.stringify(options.body),
+  );
+});
+
+it("keeps newer canonical values through an older receipt and a failed device refresh", async () => {
+  const pending = deferred<typeof savedWorkspace>();
+  const execute = vi.fn().mockReturnValue(pending.promise);
+  const localRead = vi.fn().mockResolvedValue(notifications);
+  const props = {
+    owner: "late-receipt",
+    settings,
+    read: localRead,
+    execute,
+    publishSettings: vi.fn(),
+    disabled: false,
+  };
+  const remoteSettings = { ...settings, focusMinutes: 73, revision: 12 };
+  const device = {
+    id: "a5e4f284-0c45-4590-9e66-f3458cd35f90",
+    deviceName: "Remote browser",
+    endpointHash: "other",
+    currentDevice: false,
+    createdAt: "2026-11-03T00:00:00Z",
+  };
+  const remote = {
+    ...notifications,
+    preferences: { ...notifications.preferences, deadline: true, revision: 11 },
+    subscriptions: [device],
+  };
+  const view = render(<SettingsForm {...props} />);
+  await submitEdits();
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+  localRead.mockResolvedValue(remote);
+  view.rerender(<SettingsForm {...props} settings={remoteSettings} />);
+  fireEvent(window, new Event("focus"));
+  await screen.findByText("Remote browser");
+  await act(async () => pending.resolve(savedWorkspace));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Appearance")).toBeEnabled(),
+  );
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  expect(screen.getByLabelText("Appearance")).toHaveValue("light");
+  expect(screen.getByLabelText("Focus minutes")).toHaveValue(73);
+  expect(screen.getByLabelText("Task deadline reminders")).toBeChecked();
+  expect(screen.getByLabelText("Scheduled task reminders")).not.toBeChecked();
+
+  const refresh = deferred<typeof notifications>();
+  localRead.mockReturnValueOnce(refresh.promise);
+  fireEvent(window, new Event("focus"));
+  const revoke = screen.getByRole("button", {
+    name: /Revoke notifications for Remote browser/,
+  });
+  await waitFor(() => expect(revoke).toBeDisabled());
+  await act(async () => refresh.reject(new Error("Could not refresh devices")));
+  await screen.findByRole("button", { name: "Retry loading settings" });
+  expect(revoke).toBeDisabled();
+  expect(screen.getByLabelText("Task deadline reminders")).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Retry save" })).toBeNull();
+  localRead.mockResolvedValue(notifications);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Retry loading settings" }),
+  );
+  await waitFor(() => expect(screen.queryByText("Remote browser")).toBeNull());
+  expect(screen.getByLabelText("Task deadline reminders")).toBeChecked();
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it("can resolve both historical uncertain commands without starting a second device action", async () => {
+  const owner = "paired-recovery";
+  const { revision, ...general } = settings;
+  const { revision: notificationRevision, ...preferences } =
+    notifications.preferences;
+  const body = {
+    settings: { ...general, expectedRevision: revision },
+    notifications: { ...preferences, expectedRevision: notificationRevision },
+  };
+  const path =
+    "/notifications/subscriptions/a5e4f284-0c45-4590-9e66-f3458cd35f90";
+  sessionStorage.setItem(
+    `focus:command:${owner}:workspace-settings`,
+    JSON.stringify({
+      path: "/settings/workspace",
+      options: {
+        method: "PATCH",
+        key: "original-workspace-settings-key",
+        body,
+      },
+    }),
+  );
+  sessionStorage.setItem(
+    `focus:command:${owner}:notification-devices`,
+    JSON.stringify({
+      path,
+      options: {
+        method: "DELETE",
+        key: "original-device-change-key",
+        body: {},
+      },
+    }),
+  );
+  const execute = vi
+    .fn()
+    .mockResolvedValueOnce(savedWorkspace)
+    .mockResolvedValueOnce({ ok: true });
+  render(
+    <SettingsForm
+      owner={owner}
+      settings={settings}
+      read={read}
+      execute={execute}
+      publishSettings={vi.fn()}
+      disabled={false}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Retry save" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+  expect(execute.mock.calls[0][1].key).toBe("original-workspace-settings-key");
+  fireEvent.click(sectionSummary("Notifications"));
+  const retryDevice = await screen.findByRole("button", {
+    name: "Retry unconfirmed device change",
+  });
+  await waitFor(() => expect(retryDevice).toBeEnabled());
+  fireEvent.click(retryDevice);
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
+  expect(execute.mock.calls[1][1].key).toBe("original-device-change-key");
+});
+
+it("rebases an explicitly reapplied submission onto revisions that advanced during recovery reads", async () => {
+  const pendingSettings = deferred<Settings>();
+  const localRead = vi.fn((path: string) =>
+    path === "/settings"
+      ? pendingSettings.promise
+      : Promise.resolve(notifications),
+  );
+  const execute = vi
+    .fn()
+    .mockRejectedValueOnce(new ApiError(409, "Changed", "revision_conflict"))
+    .mockResolvedValue(savedWorkspace);
+  const owner = "delayed-recovery";
+  const props = {
+    owner,
+    settings,
+    read: localRead as ComponentProps<typeof SettingsForm>["read"],
+    execute,
+    publishSettings: vi.fn(),
+    disabled: false,
+  };
+  const client = testClient();
+  const view = render(<SettingsForm {...props} />, client);
+  await submitEdits();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Reapply draft to latest settings",
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      localRead.mock.calls.filter(([p]) => p === "/notifications"),
+    ).toHaveLength(2),
+  );
+  view.rerender(
+    <SettingsForm {...props} settings={{ ...settings, revision: 12 }} />,
+  );
+  await act(async () => {
+    client.setQueryData(notificationQueryKey(owner), {
+      ...notifications,
+      preferences: { ...notifications.preferences, revision: 10 },
+    });
+    pendingSettings.resolve({ ...settings, revision: 6 });
+  });
+  const save = screen.getByRole("button", { name: "Save changes" });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
+  expect(execute.mock.calls[1][1].body).toMatchObject({
+    settings: { expectedRevision: 12, appearance: "dark" },
+    notifications: { expectedRevision: 10, taskStart: true },
+  });
+  expect(execute.mock.calls[1][1].key).not.toBe(execute.mock.calls[0][1].key);
+});
+
+it.each([
+  [
+    "invalid device payload",
+    JSON.stringify({
+      schemaVersion: 1,
+      status: "unresolved",
+      command: {
+        owner: "device-recovery",
+        operation: "notification-devices",
+        path: "/notifications/subscriptions",
+        method: "POST",
+        key: "original-device-change-key",
+        body: {},
+      },
+    }),
+  ],
+  ["unreadable JSON", "{"],
+])(
+  "explains a blocked save and preserves edits until explicit device recovery (%s)",
+  async (_, raw) => {
+    const owner = "device-recovery";
+    const storage = `focus:command:${owner}:notification-devices`;
+    sessionStorage.setItem(storage, raw);
+    const execute = vi.fn().mockResolvedValue(savedWorkspace);
+    render(
+      <SettingsForm
+        owner={owner}
+        settings={settings}
+        read={read}
+        execute={execute}
+        publishSettings={vi.fn()}
+        disabled={false}
+      />,
+    );
+    const appearance = await screen.findByLabelText("Appearance");
+    fireEvent.change(appearance, { target: { value: "dark" } });
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(sectionSummary("Notifications").parentElement).not.toHaveAttribute(
+      "open",
+    );
+    expect(save).toBeDisabled();
+    expect(
+      screen.getByText(/check your devices before discarding/i),
+    ).toBeVisible();
+    fireEvent.click(save);
+    expect(execute).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(storage)).toBe(raw);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review notification devices" }),
+    );
+    await waitFor(() =>
+      expect(sectionSummary("Notifications").parentElement).toHaveAttribute(
+        "open",
+      ),
+    );
+    expect(sectionSummary("Notifications")).toHaveFocus();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Discard saved device change" }),
+    );
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(appearance).toHaveValue("dark");
+    expect(sessionStorage.getItem(storage)).toBeNull();
+    expect(execute).not.toHaveBeenCalled();
+    fireEvent.click(save);
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    expect(execute).toHaveBeenCalledWith(
+      "/settings/workspace",
+      expect.objectContaining({
+        method: "PATCH",
+        body: expect.objectContaining({
+          settings: expect.objectContaining({ appearance: "dark" }),
+        }),
+      }),
+    );
+  },
+);
+
+it("rechecks device recovery when a record changes between render and submit", async () => {
+  const owner = "concurrent-recovery";
+  const execute = vi.fn().mockResolvedValue(savedWorkspace);
+  render(
+    <SettingsForm
+      owner={owner}
+      settings={settings}
+      read={read}
+      execute={execute}
+      publishSettings={vi.fn()}
+      disabled={false}
+    />,
+  );
+  fireEvent.change(await screen.findByLabelText("Appearance"), {
+    target: { value: "dark" },
+  });
+  const save = screen.getByRole("button", { name: "Save changes" });
+  expect(save).toBeEnabled();
+  act(() => {
+    sessionStore.setItem(`focus:command:${owner}:notification-devices`, "{");
+    fireEvent.submit(save.closest("form")!);
+  });
+  expect(save).toBeDisabled();
+  expect(
+    sessionStore.getItem(`focus:command:${owner}:workspace-settings`),
+  ).toBeNull();
+  expect(execute).not.toHaveBeenCalled();
+});

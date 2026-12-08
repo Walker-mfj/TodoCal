@@ -211,3 +211,172 @@ it("uses one bootstrap loading page until session restore resolves, then exposes
   expect(screen.queryByText("Opening your workspace…")).toBeNull();
   expect(screen.getByText(/Connection unavailable/)).toBeInTheDocument();
 });
+
+it("keeps newer settings through session refresh and CSRF renewal, and replays with the renewed token", async () => {
+  const owner = "monotonic-session";
+  let token = "old";
+  const csrfHeaders: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/auth/me"))
+      return Response.json({
+        user: { id: owner, email: "owner@example.com" },
+        csrfToken: token,
+        settings,
+      });
+    csrfHeaders.push(new Headers(init?.headers).get("X-CSRF-Token") || "");
+    if (csrfHeaders.length === 1) {
+      token = "new";
+      return Response.json({ error: { code: "csrf" } }, { status: 403 });
+    }
+    return Response.json({}, { headers: { "X-Account-ID": owner } });
+  });
+  const { renderHook, act } = await import("@testing-library/react");
+  const view = renderHook(() => useSession(), { wrapper: Providers });
+  await waitFor(() => expect(view.result.current.session?.user.id).toBe(owner));
+  const newer = {
+    ...view.result.current.session!.settings,
+    revision: 5,
+    appearance: "light" as const,
+  };
+  act(() => view.result.current.publishSettings(owner, newer));
+  await act(() => view.result.current.refresh());
+  expect(view.result.current.session?.settings).toEqual(newer);
+  await act(() =>
+    view.result.current.execute("/settings/workspace", {
+      owner,
+      method: "PATCH",
+      body: {},
+      key: "test",
+    }),
+  );
+  expect(csrfHeaders).toEqual(["old", "new"]);
+  act(() => {
+    view.result.current.publishSettings(owner, {
+      ...newer,
+      revision: 4,
+      appearance: "dark",
+    });
+    view.result.current.publishSettings("another-owner", {
+      ...newer,
+      revision: 9,
+      appearance: "dark",
+    });
+  });
+  expect(view.result.current.session?.csrfToken).toBe("new");
+  expect(view.result.current.session?.settings).toEqual(newer);
+  expect(document.documentElement.dataset.mode).toBe("light");
+});
+
+it("isolates a late group response from a new login by the same owner", async () => {
+  const owner = "account-boundary",
+    publish = vi.fn();
+  const { act, renderHook } = await import("@testing-library/react");
+  const { useDurableMutation } =
+    await import("../shared/hooks/useDurableMutation");
+  const replies: ((reply: Response) => void)[] = [];
+  const session = { user: { id: owner }, settings, csrfToken: "csrf" };
+  const ok = (body: unknown) =>
+    Response.json(body, { headers: { "X-Account-ID": owner } });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (String(url).endsWith("/auth/me")) return ok(session);
+    if (String(url).endsWith("/groups"))
+      return new Promise<Response>((resolve) => replies.push(resolve));
+    return ok({});
+  });
+  const view = renderHook(
+    () => {
+      const auth = useSession();
+      const command = useDurableMutation({
+        owner: auth.session?.user.id || "",
+        operation: "groups",
+        execute: auth.execute,
+        validate: (_path, _method, body): body is string =>
+          typeof body === "string",
+        publish,
+      });
+      return { auth, command };
+    },
+    { wrapper: Providers },
+  );
+  await waitFor(() =>
+    expect(view.result.current.auth.session?.user.id).toBe(owner),
+  );
+  let old!: Promise<void>, fresh!: Promise<void>;
+  act(() => {
+    old = view.result.current.command.run("/groups", "POST", "old");
+  });
+  await waitFor(() => expect(replies).toHaveLength(1));
+  await act(() => view.result.current.auth.logout());
+  expect(sessionStorage.getItem(`focus:command:${owner}:groups`)).toBeNull();
+  await act(() =>
+    view.result.current.auth.authenticate(
+      "test@example.com",
+      "password",
+      false,
+    ),
+  );
+  act(() => {
+    fresh = view.result.current.command.run("/groups", "POST", "new");
+  });
+  await waitFor(() => expect(replies).toHaveLength(2));
+  await act(async () => {
+    replies[0](ok({}));
+    await old;
+  });
+  expect(view.result.current.command.record?.command.body).toBe("new");
+  expect(publish).not.toHaveBeenCalled();
+  await act(async () => {
+    replies[1](ok({}));
+    await fresh;
+  });
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect(view.result.current.command.record).toBeNull();
+});
+
+it("supersedes a cold device read that started before the revoke committed", async () => {
+  const { act, renderHook } = await import("@testing-library/react");
+  const owner = "device-cold-cache";
+  const response = (body: unknown) =>
+    Response.json(body, { headers: { "X-Account-ID": owner } });
+  let release!: (reply: Response) => void;
+  let reads = 0;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/auth/me"))
+      return response({ user: { id: owner }, settings, csrfToken: "csrf" });
+    if (init?.method === "DELETE") return response({});
+    reads++;
+    if (reads === 1)
+      return new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    return response({ subscriptions: [] });
+  });
+  const view = renderHook(
+    () => ({
+      auth: useSession(),
+      query: useOwnedQuery<{ subscriptions: string[] }>(
+        "notifications",
+        "/notifications",
+      ),
+    }),
+    { wrapper: Providers },
+  );
+  await waitFor(() => expect(reads).toBe(1));
+  await act(() =>
+    view.result.current.auth.execute("/notifications/subscriptions/device", {
+      owner,
+      method: "DELETE",
+      key: "device-revoke-key",
+      body: {},
+      backgroundInvalidation: true,
+    }),
+  );
+  await waitFor(() =>
+    expect(view.result.current.query.data?.subscriptions).toEqual([]),
+  );
+  await act(async () => {
+    release(response({ subscriptions: ["revoked"] }));
+  });
+  expect(reads).toBe(2);
+  expect(view.result.current.query.data?.subscriptions).toEqual([]);
+});

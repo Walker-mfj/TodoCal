@@ -14,6 +14,8 @@ export type RequestOptions = {
   key?: string;
   signal?: AbortSignal;
   owner?: string;
+  // Durable mutation settlement publishes its response independently of refetch.
+  backgroundInvalidation?: boolean;
   onResponse?: (response: Response) => void;
 };
 export async function apiFetch<T>(

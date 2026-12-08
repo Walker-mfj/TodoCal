@@ -8,8 +8,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { useCommand } from "../shared/hooks/useCommand";
-import { useAccountDraft } from "../shared/hooks/useAccountDraft";
-import { TaskEditor } from "../features/tasks";
+import { QueryProvider } from "../shared/components/QueryProvider";
+import { Groups, TaskEditor } from "../features/tasks";
 
 it("keeps exact uncertain command across remounts when storage writes exceed quota", async () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -37,6 +37,11 @@ it("keeps exact uncertain command across remounts when storage writes exceed quo
   expect(second.result.current.uncertain).toBe(false);
   expect(second.result.current.busy).toBe(false);
 });
+function groupEditor(owner: string) {
+  return (
+    <Groups owner={owner} groups={[]} disabled={false} execute={vi.fn()} />
+  );
+}
 it("retains account drafts when accessing sessionStorage itself is denied", () => {
   const deny = vi
     .spyOn(window, "sessionStorage", "get")
@@ -44,20 +49,16 @@ it("retains account drafts when accessing sessionStorage itself is denied", () =
       throw new DOMException("Denied", "SecurityError");
     });
   try {
-    const first = renderHook(() =>
-      useAccountDraft("focus:form:denied-A:new", { title: "" }),
-    );
-    act(() => first.result.current.setDraft({ title: "Private" }));
+    const first = render(groupEditor("denied-A"), { wrapper: QueryProvider });
+    fireEvent.change(screen.getByLabelText("Group name"), {
+      target: { value: "Private" },
+    });
     first.unmount();
-    const other = renderHook(() =>
-      useAccountDraft("focus:form:denied-B:new", { title: "" }),
-    );
-    expect(other.result.current.draft.title).toBe("");
+    const other = render(groupEditor("denied-B"), { wrapper: QueryProvider });
+    expect(screen.getByLabelText("Group name")).toHaveValue("");
     other.unmount();
-    const restored = renderHook(() =>
-      useAccountDraft("focus:form:denied-A:new", { title: "" }),
-    );
-    expect(restored.result.current.draft.title).toBe("Private");
+    render(groupEditor("denied-A"), { wrapper: QueryProvider });
+    expect(screen.getByLabelText("Group name")).toHaveValue("Private");
   } finally {
     deny.mockRestore();
   }
@@ -88,16 +89,13 @@ it("does not turn successful saves into failures when storage removal is denied"
 });
 
 it("resets form values on an account change without copying the former account draft", () => {
-  const { result, rerender } = renderHook(
-    ({ owner }) => useAccountDraft(`focus:form:${owner}:switch`, { title: "" }),
-    { initialProps: { owner: "switch-A" } },
-  );
-  act(() => result.current.setDraft({ title: "Only A" }));
-  rerender({ owner: "switch-B" });
-  expect(result.current.draft.title).toBe("");
-  expect(sessionStorage.getItem("focus:form:switch-B:switch")).not.toContain(
-    "Only A",
-  );
+  const view = render(groupEditor("switch-A"), { wrapper: QueryProvider });
+  fireEvent.change(screen.getByLabelText("Group name"), {
+    target: { value: "Only A" },
+  });
+  view.rerender(groupEditor("switch-B"));
+  expect(screen.getByLabelText("Group name")).toHaveValue("");
+  expect(sessionStorage.getItem("focus:form:switch-B:groups")).toBeNull();
 });
 
 it("announces reload limitations accessibly when storage fails", async () => {
@@ -108,17 +106,12 @@ it("announces reload limitations accessibly when storage fails", async () => {
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("Full", "QuotaExceededError");
   });
-  function Draft() {
-    useAccountDraft("focus:form:warning:new", "draft");
-    return <span>Working</span>;
-  }
-  render(
-    <Providers>
-      <Draft />
-    </Providers>,
-  );
+  render(<Providers>{groupEditor("warning")}</Providers>);
+  fireEvent.change(screen.getByLabelText("Group name"), {
+    target: { value: "Working" },
+  });
   expect(await screen.findByRole("status")).toHaveTextContent(
     /reload|refresh/i,
   );
-  expect(screen.getByText("Working")).toBeVisible();
+  expect(screen.getByLabelText("Group name")).toHaveValue("Working");
 });

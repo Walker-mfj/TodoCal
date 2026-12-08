@@ -11,7 +11,8 @@ import { WorkspaceMain } from "../WorkspaceLayout";
 
 // Keep date-dependent hooks unmounted until the browser can use the account zone.
 export function TimezoneGate({ children }: { children: ReactNode }) {
-  const { session, connected, execute, read, refresh, logout } = useSession();
+  const { session, connected, execute, read, publishSettings, logout } =
+    useSession();
   const [error, setError] = useState("");
   if (!session) return null;
   try {
@@ -45,7 +46,7 @@ export function TimezoneGate({ children }: { children: ReactNode }) {
         settings={session.settings}
         read={read}
         execute={execute}
-        refresh={refresh}
+        publishSettings={publishSettings}
         disabled={!connected}
       />
     </WorkspaceMain>

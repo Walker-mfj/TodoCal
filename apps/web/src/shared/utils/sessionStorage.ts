@@ -8,6 +8,9 @@ export function createSessionStore(getStorage: () => Storage) {
   const dirty = new Set<string>();
   const clearedOwners = new Set<string>();
   const listeners = new Set<() => void>();
+  const keyListeners = new Map<string, Set<() => void>>();
+  const notifyKey = (key: string) =>
+    keyListeners.get(key)?.forEach((notify) => notify());
   let unavailable = false;
   const ownerOf = (key: string) =>
     /^focus:(?:draft|form|command):([^:]+):/.exec(key)?.[1];
@@ -22,6 +25,15 @@ export function createSessionStore(getStorage: () => Storage) {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+      };
+    },
+    subscribeKey(key: string, notify: () => void) {
+      let subscribers = keyListeners.get(key);
+      if (!subscribers) keyListeners.set(key, (subscribers = new Set()));
+      subscribers.add(notify);
+      return () => {
+        subscribers.delete(notify);
+        if (!subscribers.size) keyListeners.delete(key);
       };
     },
     isUnavailable: () => unavailable,
@@ -47,6 +59,7 @@ export function createSessionStore(getStorage: () => Storage) {
       } catch {
         failed();
       }
+      notifyKey(key);
     },
     removeItem(key: string) {
       memory.set(key, null);
@@ -57,6 +70,7 @@ export function createSessionStore(getStorage: () => Storage) {
       } catch {
         failed();
       }
+      notifyKey(key);
     },
     keys(): string[] {
       const keys = new Set(memory.keys());

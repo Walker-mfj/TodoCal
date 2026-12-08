@@ -101,8 +101,8 @@ Use Job Summary for candidate/baseline, status, medians, endpoint p50/p95/p99 an
 benchstat. Download artifacts for full raw samples, environment/fixture metadata,
 throughput/check/error metrics and SQL verification. Scheduled artifacts include
 planning decisions separately; manual artifacts retain the existing seven-day
-policy. No PR comments, external alert routing, baseline writes or host collectors
-are added.
+policy. Performance workflow failures can notify Slack as described below; no PR
+comments, baseline writes or host collectors are added.
 
 The planner/reporter and its tests use Node.js 24 built-ins (`node:test`), with no
 extra npm dependencies. Infrastructure tests in ordinary CI cover change detection, failure/missing
@@ -110,6 +110,51 @@ result reporting, advisory/enforced k6 thresholds and runner failure propagation
 Run them locally without Docker:
 
 ```sh
-node --test tests/performance/ci.test.mjs tests/performance/k6/thresholds.test.mjs
+node --test tests/performance/ci.test.mjs tests/performance/notify.test.mjs tests/performance/k6/thresholds.test.mjs
 bash tests/performance/load_test.sh
 ```
+
+## Slack failure alerts
+
+[Performance failure Slack alert](../../.github/workflows/performance-alert.yml)
+listens for completion of **Scheduled performance measurements** and **Manual
+performance experiments**. It sends an aggregate message for `failure` or
+`timed_out`, including workflow, branch, workflow revision, source attempt,
+available failed job names and a link to the run's Summary/logs/artifacts. A
+Controlled candidate can differ from the workflow revision; consult its Summary
+for the compared SHAs. Failures include setup, planner, compatibility, correctness,
+cleanup and artifact/report errors, not necessarily a performance regression.
+
+Success, no-change skips and explicit cancellation are silent. Ordinary PR CI
+(including its query regression job) is outside this alert's scope. Timing
+advisories do not notify Slack when the workflow succeeds. The listener runs on
+trusted default-branch code, accepts only same-repository schedule/manual runs,
+and never downloads failed-run artifacts or checks out that run's code with the
+webhook secret. It continues to send the run link if job-name lookup fails.
+
+### One-time configuration
+
+1. Create or reuse a Slack app with **Incoming Webhooks** enabled. Add a webhook
+   for the channel that should receive performance failures. The destination is
+   selected in Slack, not overridden in the payload.
+2. In this repository, open **Settings → Secrets and variables → Actions → New
+   repository secret**. Set the name to `SLACK_PERFORMANCE_WEBHOOK_URL` and paste
+   the webhook URL as its value. Use a repository secret (the listener does not
+   select a GitHub Environment). Never commit or paste the URL into logs/chat.
+3. Merge the alert workflow onto the default branch. `workflow_run` listeners
+   only activate there; old failures are not automatically replayed.
+4. On the next eligible failure, check the notification workflow's Summary for
+   `Slack failure alert delivered.` and verify the message reaches the intended
+   channel. Unit tests use mocked HTTP and do not prove live Slack delivery.
+
+A missing secret, timeout or Slack rejection fails the notification job visibly;
+it never changes the original performance result or claims delivery succeeded.
+Only HTTP 200 with Slack's `ok` response is accepted. Requests have a ten-second
+timeout, refuse redirects and do not retry automatically: retrying an uncertain
+delivery can duplicate messages. A new failed source attempt sends a new alert;
+manually rerunning the notification job can also resend. This is not durable
+exactly-once delivery. No per-matrix-job alert is sent. If Slack is unavailable,
+the failed workflow and notification failure remain visible in GitHub Actions.
+
+No live webhook is provisioned by this PR. Until the secret is configured and a
+real delivery is verified, Slack alerting must not be considered active.

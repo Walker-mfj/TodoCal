@@ -20,15 +20,16 @@ const reply = (body: unknown, status = 200) =>
 async function mount(
   serve: (path: string, init?: RequestInit) => Promise<Response>,
 ) {
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) =>
-    String(url).endsWith("/auth/me")
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    return url.endsWith("/auth/me")
       ? reply({
           user: { id: owner },
           settings: { sound: false },
           csrfToken: "csrf",
         })
-      : serve(String(url).replace("/api/v1", ""), init),
-  );
+      : serve(url.replace("/api/v1", ""), init);
+  });
   function SignedIn({ children }: { children: ReactNode }) {
     return useSession().session ? children : null;
   }
@@ -128,8 +129,9 @@ it("supersedes a cold Focus read started before a replay committed", async () =>
     retry = view.current.retry();
   });
   await waitFor(() => expect(write).toHaveBeenCalledOnce());
+  let refetch!: Promise<unknown>;
   act(() => {
-    void view.current.query.refetch();
+    refetch = view.current.query.refetch();
   });
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   await act(async () => {
@@ -139,6 +141,7 @@ it("supersedes a cold Focus read started before a replay committed", async () =>
   expect(read.mock.calls[1][0].aborted).toBe(true);
   await act(async () => {
     stale.resolve(reply(idle));
+    await refetch;
   });
   expect(view.current.blocked).toBe(true);
   expect(view.current.query.data).toBeUndefined();

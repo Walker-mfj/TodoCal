@@ -1,3 +1,4 @@
+import { Button } from "../Button";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
@@ -27,7 +28,7 @@ function Details({ onDelete }: { onDelete: () => void }) {
       eyebrow="TASK DETAILS"
       onClose={() => setOpen(false)}
     >
-      <button
+      <Button
         onClick={async () => {
           if (
             await confirm("Delete this task?", {
@@ -40,7 +41,7 @@ function Details({ onDelete }: { onDelete: () => void }) {
         }}
       >
         Delete task
-      </button>
+      </Button>
     </SidebarPanel>
   ) : (
     <p>Sidebar closed</p>

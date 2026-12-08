@@ -1,8 +1,13 @@
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import { handleBackgroundTask } from "../../utils/handleBackgroundTask";
+import type { ComponentPropsWithRef, MouseEvent, ReactNode } from "react";
 import { LoadingIndicator } from "../LoadingIndicator";
 import styles from "./index.module.css";
 
-type Props = Omit<ComponentPropsWithRef<"button">, "aria-busy" | "color"> & {
+type Props = Omit<
+  ComponentPropsWithRef<"button">,
+  "aria-busy" | "color" | "onClick"
+> & {
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
   color?: "default" | "primary" | "danger";
   variant?: "outlined" | "dashed" | "solid" | "filled";
   loading?: boolean;
@@ -16,6 +21,7 @@ export function Button({
   variant = "outlined",
   icon,
   spinnerSize,
+  onClick,
   disabled,
   children,
   className,
@@ -28,6 +34,7 @@ export function Button({
   return (
     <button
       {...props}
+      onClick={onClick && ((event) => handleBackgroundTask(onClick(event)))}
       className={classes}
       data-button-color={color}
       data-button-variant={variant}

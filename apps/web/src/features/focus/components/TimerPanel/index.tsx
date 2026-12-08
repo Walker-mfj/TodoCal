@@ -193,7 +193,7 @@ export function TimerPanel({
               (!!active && seconds === 0)
             }
             onClick={() =>
-              void actions.run("primary", () =>
+              actions.run("primary", () =>
                 active
                   ? focus.change(
                       active.status === "paused" ? "resume" : "pause",
@@ -212,7 +212,7 @@ export function TimerPanel({
           {active && (
             <Button
               disabled={focus.blocked}
-              onClick={() => void actions.run("end", () => focus.change("end"))}
+              onClick={() => actions.run("end", () => focus.change("end"))}
               loading={Boolean(actions.isPending("end") && focus.connected)}
             >
               End session
@@ -227,9 +227,7 @@ export function TimerPanel({
         <TimerRecoveryActions focus={focus} />
         {focus.query.error && (
           <Button
-            onClick={() =>
-              void actions.run("refresh", () => focus.query.refetch())
-            }
+            onClick={() => actions.run("refresh", () => focus.query.refetch())}
             loading={Boolean(actions.isPending("refresh") && focus.connected)}
           >
             Refresh timer
@@ -256,9 +254,7 @@ export function TimerPanel({
         {focus.permission === "default" && (
           <Button
             className={cx("focus-free")}
-            onClick={() =>
-              void actions.run("permission", focus.enableNotifications)
-            }
+            onClick={() => actions.run("permission", focus.enableNotifications)}
             loading={Boolean(actions.isPending("permission"))}
           >
             Enable completion notifications

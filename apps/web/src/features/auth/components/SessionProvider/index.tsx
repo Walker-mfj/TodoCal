@@ -1,4 +1,5 @@
 "use client";
+import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
 import { Alert } from "../../../../shared/components/Alert";
 
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
@@ -67,7 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       current.current = { session: null, refreshing: null };
       setSession(null);
       setExpired(wasExpired);
-      void client.cancelQueries();
+      handleBackgroundTask(client.cancelQueries());
       client.clear();
       document.documentElement.dataset.mode = "light";
     },
@@ -126,14 +127,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return scope.refreshing;
   }, [clear, publishSession]);
   useEffect(() => {
-    void refresh();
+    handleBackgroundTask(refresh());
     const tick = () => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.visibilityState === "visible")
+        handleBackgroundTask(refresh());
     };
     const offline = () => setConnected(false);
-    const online = async () => {
-      await refresh();
-      await client.invalidateQueries();
+    const online = () => {
+      handleBackgroundTask(refresh().then(() => client.invalidateQueries()));
     };
     window.addEventListener("focus", tick);
     window.addEventListener("online", online);
@@ -149,7 +150,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           sessionStore.clearOwner(event.data.owner);
           if (current.current.session?.user.id === event.data.owner) clear();
         }
-        void online();
+        online();
       };
     }
     return () => {
@@ -259,7 +260,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const result = await request<T>(path, options);
         if (scope !== current.current)
           throw new ApiError(401, "Account changed", "account_changed");
-        if (options.backgroundInvalidation) void refreshAfterCommit();
+        if (options.backgroundInvalidation)
+          handleBackgroundTask(refreshAfterCommit());
         else await refreshAfterCommit();
         if (scope === current.current) channel.current?.postMessage("changed");
         return result;
@@ -273,7 +275,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             client.invalidateQueries({ queryKey: [owner] }),
             refresh(),
           ]);
-          if (options.backgroundInvalidation) void update;
+          if (options.backgroundInvalidation) handleBackgroundTask(update);
           else await update;
         }
         throw error;

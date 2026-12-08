@@ -6,6 +6,10 @@ export type FocusView = {
   active: FocusState["active"] | undefined;
   receivedAt: number;
   blocked: boolean;
-  start: (kind: FocusKind, taskId?: string, durationMinutes?: number) => void;
-  change: (action: "pause" | "resume" | "end") => void;
+  start: (
+    kind: FocusKind,
+    taskId?: string,
+    durationMinutes?: number,
+  ) => void | Promise<void>;
+  change: (action: "pause" | "resume" | "end") => void | Promise<void>;
 };

@@ -15,7 +15,7 @@ function Clock({ receivedAt }: { receivedAt: number }) {
   return <span>{timerLabel(useRemaining(active as any, receivedAt))}</span>;
 }
 
-it("keeps newly mounted clocks synchronized with an existing session", () => {
+it("keeps newly mounted clocks synchronized with an existing session", async () => {
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date("2026-10-30T00:00:00.000Z"));
@@ -23,7 +23,7 @@ it("keeps newly mounted clocks synchronized with an existing session", () => {
     const first = render(<Clock receivedAt={receivedAt} />);
     expect(first.getByText("25:00")).toBeInTheDocument();
 
-    act(() => vi.advanceTimersByTime(60_000));
+    await act(() => vi.advanceTimersByTime(60_000));
     expect(first.getByText("24:00")).toBeInTheDocument();
 
     // Opening a panel must not restart the old snapshot at 25:00.
@@ -36,7 +36,7 @@ it("keeps newly mounted clocks synchronized with an existing session", () => {
   }
 });
 
-it("does not tick while paused", () => {
+it("does not tick while paused", async () => {
   vi.useFakeTimers();
   try {
     const paused = {
@@ -50,7 +50,7 @@ it("does not tick while paused", () => {
     }
     const view = render(<PausedClock />);
     expect(screen.getByText("24:00")).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(60_000));
+    await act(() => vi.advanceTimersByTime(60_000));
     expect(screen.getByText("24:00")).toBeInTheDocument();
     view.unmount();
   } finally {

@@ -1,4 +1,5 @@
 "use client";
+import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
 import { Alert } from "../../../../shared/components/Alert";
 import { FormField } from "../../../../shared/components/FormField";
 import { Fieldset } from "../../../../shared/components/Fieldset";
@@ -93,11 +94,12 @@ export function NotificationSettings({
   }, []);
   useEffect(() => {
     let active = true;
-    const check = async () => {
+    const checkDevice = async () => {
       const hash = await currentBrowserPushHash().catch(() => null);
       if (active) setInspection({ devices, hash });
     };
-    void check();
+    const check = () => handleBackgroundTask(checkDevice());
+    check();
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => {
@@ -129,7 +131,7 @@ export function NotificationSettings({
         aria-label={`Revoke notifications for ${device.deviceName || "browser"}`}
         onClick={() => {
           setError("");
-          void command.run(path, "DELETE", {}, () =>
+          return command.run(path, "DELETE", {}, () =>
             notifySuccess("Device notifications revoked."),
           );
         }}
@@ -212,7 +214,7 @@ export function NotificationSettings({
               <Button
                 type="button"
                 disabled={deviceActionLocked || inspection?.devices !== devices}
-                onClick={() => void enable()}
+                onClick={() => enable()}
                 loading={preparing || activeCommand?.method === "POST"}
               >
                 Enable on this device
@@ -342,7 +344,7 @@ export function NotificationSettings({
           <Button
             type="button"
             disabled={disabled || pending}
-            onClick={() => void actions.run("refresh-devices", refreshDevices)}
+            onClick={() => actions.run("refresh-devices", refreshDevices)}
             loading={refreshing}
           >
             Refresh devices
@@ -358,7 +360,7 @@ export function NotificationSettings({
             type="button"
             disabled={disabled || command.busy}
             onClick={() =>
-              void command.retry(() =>
+              command.retry(() =>
                 notifySuccess(
                   command.record?.command.method === "POST"
                     ? "Device notifications enabled."

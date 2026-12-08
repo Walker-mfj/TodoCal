@@ -18,7 +18,7 @@ export function WorkspaceCommandNotice({
   message: string;
   mutation: UseMutationResult<unknown, Error, TaskWrite>;
   connected: boolean;
-  onRetry: () => void;
+  onRetry: () => void | Promise<unknown>;
   onDismiss: () => void;
 }) {
   const retrying = mutation.isPending && mutation.variables.retry;

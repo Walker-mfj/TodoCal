@@ -106,3 +106,18 @@ it("preserves native refs, accessibility and form behavior", () => {
   fireEvent.click(submit);
   expect(onSubmit).toHaveBeenCalledOnce();
 });
+
+it("reports an unexpected rejection from a click handler", async () => {
+  const error = new Error("Action failed");
+  const report = vi.fn();
+  vi.stubGlobal("reportError", report);
+  try {
+    render(<Button onClick={() => Promise.reject(error)}>Run</Button>);
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await vi.waitFor(() =>
+      expect(report).toHaveBeenCalledExactlyOnceWith(error),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

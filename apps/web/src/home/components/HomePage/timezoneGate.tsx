@@ -31,7 +31,7 @@ export function TimezoneGate({ children }: { children: ReactNode }) {
           your account on all devices.
         </p>
         <Button
-          onClick={() => void logout().catch((e) => setError(errorMessage(e)))}
+          onClick={() => logout().catch((e) => setError(errorMessage(e)))}
         >
           Sign out
         </Button>

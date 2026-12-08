@@ -43,7 +43,7 @@ export function CalendarWorkspace({
   allGroups: Group[];
   filter: (task: Task) => boolean;
   taskActionsDisabled: boolean;
-  complete: (task: Task) => void;
+  complete: (task: Task) => void | Promise<unknown>;
   onTask: (task: Task) => void;
   onCreate: () => void;
   onViewAll: () => void;
@@ -54,9 +54,7 @@ export function CalendarWorkspace({
         {calendar.error ? (
           <Alert tone="error" className={cx("calendar-retry")} role="alert">
             <span>{errorMessage(calendar.error)}</span>
-            <Button onClick={() => void calendar.refetch()}>
-              Retry calendar
-            </Button>
+            <Button onClick={() => calendar.refetch()}>Retry calendar</Button>
           </Alert>
         ) : null}
         {children}

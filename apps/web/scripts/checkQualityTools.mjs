@@ -25,7 +25,22 @@ try {
     path.join(web, ".oxlintrc.json"),
     "--deny-warnings",
   ];
+  fs.writeFileSync(
+    path.join(temp, "tsconfig.json"),
+    JSON.stringify({ compilerOptions: { target: "ES2022", strict: true } }),
+  );
   for (const [name, source, diagnostic] of [
+    ["floating.ts", "Promise.resolve();", /no-floating-promises/],
+    [
+      "ignored.ts",
+      "export const click = () => void Promise.resolve();",
+      /no-void/,
+    ],
+    [
+      "callback.ts",
+      "declare function listen(callback: () => void): void; listen(async () => {});",
+      /no-misused-promises/,
+    ],
     [
       "hooks.tsx",
       'import {useState} from "react"; export function Component({ok}) { if(ok) useState(0); return null; }',

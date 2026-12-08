@@ -73,9 +73,9 @@ export function TaskDetail({
   execute: Execute;
   disabled: boolean;
   onClose: () => void;
-  onEdit: () => void;
-  onCurrent: () => void;
-  onComplete: (task: Task) => void;
+  onEdit: () => void | Promise<void>;
+  onCurrent: () => void | Promise<void>;
+  onComplete: (task: Task) => void | Promise<unknown>;
   onDeleted: (task: Task) => void;
   onStopped?: (seriesId: string, stoppedRevision: number) => void;
   onFocus?: () => void;
@@ -155,7 +155,7 @@ export function TaskDetail({
       .toFormat("MMM d, yyyy HH:mm");
   const remove = () => {
     setDeleteChoice(false);
-    void save(
+    save(
       `/tasks/${task.id}`,
       "DELETE",
       { expectedRevision: task.revision },
@@ -174,7 +174,7 @@ export function TaskDetail({
     const seriesId = task.seriesId,
       revision = deletionPreview.data.seriesRevision;
     setDeleteChoice(false);
-    void save(
+    save(
       `/tasks/${task.id}`,
       "DELETE",
       {
@@ -275,7 +275,7 @@ export function TaskDetail({
           color="primary"
           variant="solid"
           disabled={locked}
-          onClick={() => void actions.run("complete", () => onComplete(task))}
+          onClick={() => actions.run("complete", () => onComplete(task))}
           loading={Boolean(actions.isPending("complete"))}
         >
           {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
@@ -300,7 +300,7 @@ export function TaskDetail({
             mutation.variables.method === "POST"
           }
           onSave={(completedAt) =>
-            void save(
+            save(
               `/tasks/${task.id}/completion`,
               "POST",
               { complete: true, completedAt, expectedRevision: task.revision },
@@ -414,7 +414,7 @@ export function TaskDetail({
           {deletionPreview.error && (
             <Alert tone="error" variant="plain" role="alert">
               Unable to check affected occurrences.{" "}
-              <Button onClick={() => void deletionPreview.refetch()}>
+              <Button onClick={() => deletionPreview.refetch()}>
                 Retry deletion preview
               </Button>
             </Alert>

@@ -179,10 +179,13 @@ test("requires shared interactive primitives for literal roles", (t) => {
     "src/shared/components/Input/index.tsx",
     'const view = <input role={"combobox"} />;',
   );
-  assert.deepEqual(checkArchitecture(dir).sort(), [
-    "shared/components/Button/index.tsx:1 must use shared Switch",
-    "shared/components/Input/index.tsx:1 must use shared Combobox",
-  ]);
+  assert.deepEqual(
+    checkArchitecture(dir).sort((a, b) => a.localeCompare(b)),
+    [
+      "shared/components/Button/index.tsx:1 must use shared Switch",
+      "shared/components/Input/index.tsx:1 must use shared Combobox",
+    ],
+  );
   put("src/shared/components/Button/index.tsx", "const view = <button />;");
   put("src/shared/components/Input/index.tsx", "const view = <input />;");
   assert.deepEqual(checkArchitecture(dir), []);

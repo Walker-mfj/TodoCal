@@ -297,7 +297,7 @@ it("invalidates the absent device list after a same-account renewal replays the 
     subscriptions,
   }));
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    const path = String(url);
+    const path = url instanceof Request ? url.url : String(url);
     if (path.endsWith("/auth/me")) {
       return Response.json({
         user: { id: "a", email: "a@example.com" },

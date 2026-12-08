@@ -1,4 +1,5 @@
 "use client";
+import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask";
 import { useEffect } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { components } from "../../../shared/api/apiTypes.generated";
@@ -54,7 +55,7 @@ export function useNotificationQuery(owner: string, read: Execute) {
   useEffect(() => {
     const onFocus = () => {
       if (document.visibilityState === "visible")
-        void refetch({ cancelRefetch: false });
+        handleBackgroundTask(refetch({ cancelRefetch: false }));
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);

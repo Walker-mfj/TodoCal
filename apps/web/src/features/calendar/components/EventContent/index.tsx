@@ -204,12 +204,16 @@ export function CalendarEventContent({
               title={`${action} focus${own ? "" : ` · ${minutes} min`}`}
               onClick={() => {
                 if (own) {
-                  focus.change(active.status === "paused" ? "resume" : "pause");
+                  const change = focus.change(
+                    active.status === "paused" ? "resume" : "pause",
+                  );
                   if (active.status === "paused") onOpenFocus?.();
+                  return change;
                 } else if (active) setConflict(true);
                 else if (task) {
-                  focus.start("focus", task.id, minutes);
+                  const start = focus.start("focus", task.id, minutes);
                   onOpenFocus?.();
+                  return start;
                 }
               }}
             >

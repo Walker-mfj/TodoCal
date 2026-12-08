@@ -37,7 +37,7 @@ export function TaskListPanel({
   zone: string;
   allGroups: Group[];
   disabled: boolean;
-  complete: (task: Task) => void;
+  complete: (task: Task) => void | Promise<unknown>;
   onOpen: (task: Task) => void;
   onCreate: () => void;
   view: string;

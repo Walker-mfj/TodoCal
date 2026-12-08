@@ -17,7 +17,7 @@ export function RecurrenceScopeDialog({
   seriesRevision: number | null;
   seriesError: string;
   onDismiss: () => void;
-  onSave: (scope: "one" | "following") => void;
+  onSave: (scope: "one" | "following") => void | Promise<void>;
 }) {
   return (
     <Dialog

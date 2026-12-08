@@ -3,8 +3,9 @@ import { renewSession } from "./renewSession";
 it("coalesces expired-session recovery and returns the renewed account", async () => {
   let valid = false,
     refreshes = 0;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-    if (String(url).endsWith("/auth/refresh")) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/refresh")) {
       refreshes++;
       valid = true;
       return new Response("{}");
@@ -47,8 +48,9 @@ it("serializes account-changing requests behind an in-flight credential refresh"
   });
   let renewed = false;
   const calls: string[] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-    if (String(url).endsWith("/auth/refresh")) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/refresh")) {
       calls.push("refresh-start");
       await delayed;
       renewed = true;

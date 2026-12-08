@@ -11,7 +11,7 @@ export function TimerRecoveryActions({ focus }: { focus: FocusController }) {
       <Button
         disabled={!focus.connected || focus.query.isPending || command.busy}
         loading={actions.isPending("retry") && focus.connected}
-        onClick={() => void actions.run("retry", focus.retry)}
+        onClick={() => actions.run("retry", focus.retry)}
       >
         Retry timer action
       </Button>

@@ -60,7 +60,10 @@ function workspace(
   let seriesRevision = 5;
   const dayTask = recurring ? { ...task, seriesId: "recurring" } : task;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-    const path = String(url).replace("/api/v1", "");
+    const path = (url instanceof Request ? url.url : String(url)).replace(
+      "/api/v1",
+      "",
+    );
     const requestOwner = owner;
     let value: unknown;
     if (path === "/auth/me")
@@ -219,8 +222,11 @@ it("shares the series response and keeps the restored draft revision during refe
   const seriesReads = () =>
     vi
       .mocked(fetch)
-      .mock.calls.filter(([url]) => String(url).endsWith("/series/recurring"))
-      .length;
+      .mock.calls.filter(([url]) =>
+        (url instanceof Request ? url.url : String(url)).endsWith(
+          "/series/recurring",
+        ),
+      ).length;
   expect(seriesReads()).toBe(1);
   await act(async () => {
     await app.updateSeries(7);

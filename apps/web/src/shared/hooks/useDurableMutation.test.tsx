@@ -53,12 +53,15 @@ it("admits once across observers, publishes after unmount, and suppresses the ab
   const first = mount(execute, client, publish),
     second = mount(execute, client, publish);
   const body = { name: "Original" };
-  let pending!: Promise<void>;
+  let pending!: Promise<void[]>;
   act(() => {
-    pending = first.result.current.run("/groups", "POST", body, toast);
+    const original = first.result.current.run("/groups", "POST", body, toast);
     body.name = "Changed";
-    void second.result.current.run("/groups", "POST", body);
-    void second.result.current.retry();
+    pending = Promise.all([
+      original,
+      second.result.current.run("/groups", "POST", body),
+      second.result.current.retry(),
+    ]);
   });
   await waitFor(() => expect(second.result.current.busy).toBe(true));
   expect(second.result.current.uncertain).toBe(false);

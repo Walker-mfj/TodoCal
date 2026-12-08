@@ -27,7 +27,7 @@ export function TaskRow({
   groups?: Group[];
   historical?: boolean;
   onOpen: () => void;
-  onComplete?: (task: Task) => void;
+  onComplete?: (task: Task) => void | Promise<unknown>;
   disabled?: boolean;
   draggable?: boolean;
 }) {
@@ -70,7 +70,7 @@ export function TaskRow({
           className={cx("complete-button")}
           aria-label={`${task.status === "complete" ? "Reopen" : "Complete"} ${task.title}`}
           disabled={disabled}
-          onClick={() => void actions.run("complete", () => onComplete(task))}
+          onClick={() => actions.run("complete", () => onComplete(task))}
           loading={actions.isPending("complete")}
           icon={task.status === "complete" && <Check size={14} />}
           spinnerSize={14}

@@ -92,7 +92,26 @@ Accounts rotate UTC, America/Los_Angeles and Asia/Tokyo. Tasks span 62 days befo
 
 The manifest records profile/version/seed/clock, account IDs/zones, table counts, schema version, logical fingerprint, setup duration including ANALYZE, and database bytes. Account IDs are deterministic. Domain task/event IDs remain random; the fingerprint hashes stored task/event/snapshot projections excluding those IDs and DB wall-clock defaults. It is a logical comparison for this fixture, not a complete physical dump checksum. A changed domain projection may legitimately change the fingerprint. `seedMs` and `databaseBytes` are environment-dependent, not fingerprint inputs.
 
-`explain.json` contains `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` for the snapshot summary and scheduled-task query shapes on the first seeded account and its populated dates. The task plan includes real `TaskColumns`, including correlated enrichment. It uses a read-only transaction, no arbitrary user-supplied SQL, and no production connection. Keep these shapes synchronized with `planningRangeRepository.go`. Plans are examples, not full request or transfer timings. For a different range/skew, add a named bounded scenario with explicit parameters rather than drawing conclusions from this one.
+`explain.json` contains `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` for the snapshot summary and scheduled-task query shapes on the first seeded account and its populated dates. The scheduled-task plan uses the production query, including the grouped focus totals for the selected tasks. It uses a read-only transaction, no arbitrary user-supplied SQL, and no production connection. Plans are examples, not full request or transfer timings. For a different range/skew, add a named bounded scenario with explicit parameters rather than drawing conclusions from this one.
+
+### Task focus totals
+
+`TestPerformanceTaskFocusPlans` compares the SQL from `e57cf1a` with the actual repository reads in one PostgreSQL transaction. It compares every task field and the order of the rows. The fixture includes 1,000 base tasks, 100 recurring occurrences, multiple focus durations, breaks, a paused session and a second account with focus on the same task ID. The test checks the plan for one grouped focus aggregation and logs timing and buffer counts.
+
+One local run on PostgreSQL 18.3 produced the following results. Execution times are medians of six alternating pairs after one warm-up per query. Shared buffer hits are from the first measured pair for the whole statement. Both statements recorded zero shared reads for that pair.
+
+| Query | Rows returned | Focus aggregate executions, before → after | Shared buffer hits, before → after | PostgreSQL execution ms, before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Task list, first page | 100 | 200 → 1 | 13,352 → 716 | 50.627 → 2.522 |
+| Scheduled tasks, 42 days | 1,099 | 2,198 → 1 | 147,595 → 8,086 | 694.105 → 35.394 |
+
+To reproduce the comparison and save all four JSON plans from the performance suite, run from the repo root:
+
+```sh
+tests/performance/run.sh up
+mkdir -p .local/performance/task-focus
+TASK_FOCUS_PLAN_DIR="$PWD/.local/performance/task-focus" tests/performance/run.sh test
+```
 
 ## Reporting
 

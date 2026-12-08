@@ -60,7 +60,7 @@ func TestSettlementBatchParityAndQueryBudget(t *testing.T) {
 				}
 				// Pin an already accepted grouped task so supplementation always
 				// has 1,000 remaining tasks and 500 scalar group lookups.
-				task, err := repository.ScanTask(tx.QueryRow(ctx, `SELECT `+repository.TaskColumns+` FROM tasks WHERE user_id=$1 ORDER BY (group_id IS NULL),id LIMIT 1`, user))
+				task, err := repository.ScanTask(tx.QueryRow(ctx, repository.ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 ORDER BY (group_id IS NULL),id::text LIMIT 1`), user))
 				if err != nil {
 					t.Fatal(err)
 				}

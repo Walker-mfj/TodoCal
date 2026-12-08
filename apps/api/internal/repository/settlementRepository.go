@@ -83,9 +83,9 @@ func ListReopenedDates(ctx context.Context, db DBTX, user, today string) ([]stri
 }
 
 func ListSettlementSupplements(ctx context.Context, db DBTX, user string, dates []string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND deleted_at IS NULL
+	rows, err := db.Query(ctx, ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND deleted_at IS NULL
 	AND task_local_date(tasks)=ANY($2::text[]::date[])
-	AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id)`, user, dates)
+	AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id)`), user, dates)
 	if err != nil {
 		return nil, err
 	}

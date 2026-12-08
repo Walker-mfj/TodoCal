@@ -15,7 +15,7 @@ func ReadGroupPresentation(ctx context.Context, db DBTX, userID string, groupID 
 }
 
 func ListScheduledTasks(ctx context.Context, db DBTX, userID string, date string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=$2::date AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>$2::date) ORDER BY start_time NULLS FIRST,id`, userID, date)
+	rows, err := db.Query(ctx, ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=$2::date AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>$2::date)`)+` ORDER BY start_time NULLS FIRST,id`, userID, date)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func ListOverlappingHistoricalDates(ctx context.Context, db DBTX, user, from str
 // Supplemental contributions are accepted live state, not a reconstruction
 // limited by a midnight that may precede their creation in the former zone.
 func ListUnattributedTasks(ctx context.Context, db DBTX, user, date string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=$2::date AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id)`, user, date)
+	rows, err := db.Query(ctx, ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=$2::date AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id)`), user, date)
 	if err != nil {
 		return nil, err
 	}

@@ -46,8 +46,13 @@ func ListDateSnapshotEntries(ctx context.Context, db DBTX, user string, dates []
 	return out, rows.Err()
 }
 
+// DateScheduledTasksSQL is shared with the read-only performance plan collector.
+func DateScheduledTasksSQL() string {
+	return ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=ANY($2::text[]::date[]) AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>task_local_date(tasks))`) + ` ORDER BY start_time NULLS FIRST,id`
+}
+
 func ListDateScheduledTasks(ctx context.Context, db DBTX, user string, dates []string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=ANY($2::text[]::date[]) AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>task_local_date(tasks)) ORDER BY start_time NULLS FIRST,id`, user, dates)
+	rows, err := db.Query(ctx, DateScheduledTasksSQL(), user, dates)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +60,7 @@ func ListDateScheduledTasks(ctx context.Context, db DBTX, user string, dates []s
 }
 
 func ListCurrentTasks(ctx context.Context, db DBTX, user string, ids []string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND id=ANY($2::text[]::uuid[]) AND deleted_at IS NULL`, user, ids)
+	rows, err := db.Query(ctx, ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND id=ANY($2::text[]::uuid[]) AND deleted_at IS NULL`), user, ids)
 	if err != nil {
 		return nil, err
 	}

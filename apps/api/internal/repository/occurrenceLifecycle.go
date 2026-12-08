@@ -20,7 +20,7 @@ func CountCompletedDeletableTail(ctx context.Context, db DBTX, user, series, cut
 }
 
 func DeletableTailTasks(ctx context.Context, db DBTX, user, series, cutoff, today string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+deletableTail+` ORDER BY original_occurrence_date`, user, series, cutoff, today)
+	rows, err := db.Query(ctx, ProjectTasks(`SELECT tasks.*`+deletableTail)+` ORDER BY original_occurrence_date`, user, series, cutoff, today)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func DeleteOccurrences(ctx context.Context, db DBTX, user string, ids []string, 
 }
 
 func DeletedOccurrences(ctx context.Context, db DBTX, user string, ids []string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND id=ANY($2::uuid[]) AND deleted_at IS NOT NULL`, user, ids)
+	rows, err := db.Query(ctx, ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND id=ANY($2::uuid[]) AND deleted_at IS NOT NULL`), user, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -46,9 +46,9 @@ func DeletedOccurrences(ctx context.Context, db DBTX, user string, ids []string)
 }
 func RestoreOccurrences(ctx context.Context, db DBTX, user string, ids []string, now time.Time) ([]models.Task, error) {
 	rows, err := db.Query(ctx, `WITH cleared AS (
- DELETE FROM recurrence_exceptions WHERE user_id=$1 AND task_id=ANY($2::uuid[]) AND reason='deleted')
+ DELETE FROM recurrence_exceptions WHERE user_id=$1 AND task_id=ANY($2::uuid[]) AND reason='deleted'), selected_tasks AS (
  UPDATE tasks SET deleted_at=NULL,updated_at=$3,revision=revision+1 WHERE user_id=$1 AND id=ANY($2::uuid[]) AND deleted_at IS NOT NULL
- RETURNING `+TaskColumns, user, ids, now)
+ RETURNING tasks.*) `+taskProjection, user, ids, now)
 	if err != nil {
 		return nil, err
 	}

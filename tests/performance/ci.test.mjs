@@ -70,6 +70,37 @@ function fixture(t) {
   const makePlan = (event, candidate = start, runs = [history()]) => plan(event, candidate, runs, '2', root);
   return { root, git, commit, base, start, history, makePlan };
 }
+test('a reviewed reset supersedes the old tag until a post-reset promotion', t => {
+  const f = fixture(t);
+  f.git('tag', 'perf-baseline', f.start);
+  const reviewed = f.commit('apps/api/service.go', 'new schema');
+  const reset = f.commit('tests/performance/controlled-baseline.json', JSON.stringify({ version: 1, revision: reviewed }));
+  const planned = f.makePlan({ schedule: WEEKLY }, reset);
+  assert.equal(planned.baseline, reviewed);
+  assert.equal(planned.tag, f.start);
+  f.git('tag', '-f', 'perf-baseline', reset);
+  assert.equal(f.makePlan({ schedule: WEEKLY }, reset).baseline, reset);
+});
+
+test('tag writes permit forward promotion and reject rollback and stale leases', t => {
+  const f = fixture(t);
+  const remote = temporary(t);
+  f.git('init', '--bare', remote);
+  f.git('remote', 'add', 'origin', remote);
+  const next = f.commit('apps/api/service.go', 'faster');
+  const promote = (candidate, tag) => spawnSync('bash', [fileURLToPath(new URL('./promote-tag.sh', import.meta.url))], {
+    cwd: f.root, env: { ...process.env, BASELINE: f.base, EXPECTED_TAG: tag, CANDIDATE: candidate,
+      GITHUB_STEP_SUMMARY: join(f.root, 'summary') },
+  }).status;
+  assert.equal(promote(f.start, ''), 0);
+  assert.equal(promote(next, f.start), 0);
+  assert.equal(promote(f.start, next), 0);
+  assert.equal(f.git('--git-dir', remote, 'rev-parse', 'refs/tags/perf-baseline'), next);
+  const latest = f.commit('apps/api/service.go', 'faster again');
+  assert.notEqual(promote(latest, f.start), 0);
+  assert.equal(f.git('--git-dir', remote, 'rev-parse', 'refs/tags/perf-baseline'), next);
+});
+
 function loadFixture(root, profile = 'read', p95 = 4000) {
   const folder = join(root, 'ci-' + profile);
   mkdirSync(folder);

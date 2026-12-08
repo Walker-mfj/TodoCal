@@ -92,7 +92,10 @@ not update the independent SQL-count regression baseline.
 ### Acceptance criteria for automatic promotion
 
 Weekly runs evaluate the following policy. The scheduler reads the lightweight
-`perf-baseline` tag, using the checked-in revision until the tag exists.
+`perf-baseline` tag if its commit includes the latest reviewed change to
+`controlled-baseline.json`. Otherwise it uses the checked-in revision.
+Promotion requires the candidate to descend from both the measured baseline
+and the previously observed tag. A lease also guards concurrent tag changes.
 Dispatch the weekly suite with `calibrate=true` for repeated same-SHA dry runs.
 After calibration, set the repository Actions variable `PERF_AUTO_PROMOTE=true`
 to enable scheduled tag updates. Manual dispatches only report the decision.

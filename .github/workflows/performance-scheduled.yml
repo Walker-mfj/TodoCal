@@ -127,7 +127,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: performance-${{ matrix.experiment }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: performance-${{ matrix.experiment }}-${{ github.run_id }}
+          overwrite: true
           path: .local/performance/
           include-hidden-files: true
           retention-days: 30
@@ -143,11 +144,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: performance-controlled-${{ github.run_id }}-${{ github.run_attempt }}
+          name: performance-controlled-${{ github.run_id }}
           path: controlled
       - uses: actions/download-artifact@v4
         with:
-          name: performance-k6-${{ github.run_id }}-${{ github.run_attempt }}
+          name: performance-k6-${{ github.run_id }}
           path: k6
       - id: policy
         env:
@@ -163,10 +164,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Advance measured baseline
         env:
+          BASELINE: ${{ needs.plan.outputs.baseline }}
           EXPECTED_TAG: ${{ needs.plan.outputs.tag }}
           CANDIDATE: ${{ needs.plan.outputs.candidate }}
-        run: |
-          git push --force-with-lease="refs/tags/perf-baseline:$EXPECTED_TAG" origin "$CANDIDATE:refs/tags/perf-baseline"
-          echo "Promoted baseline to $CANDIDATE." >> "$GITHUB_STEP_SUMMARY"
+        run: bash tests/performance/promote-tag.sh

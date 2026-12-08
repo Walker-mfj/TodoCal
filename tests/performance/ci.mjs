@@ -48,8 +48,13 @@ export function plan(event, candidate, runs, currentId, cwd = process.cwd()) {
       reason = 'previous revision unavailable; run conservatively';
     }
   }
-  const tag = git(cwd, 'for-each-ref', '--format=%(objectname)', 'refs/tags/perf-baseline').split('\n')[0];
-  const reference = manual && event.inputs?.calibrate === 'true' ? candidate : tag || baseline.revision;
+  const tagRef = 'refs/tags/perf-baseline';
+  const reset = git(cwd, 'log', '-1', '--format=%H', candidate, '--', 'tests/performance/controlled-baseline.json');
+  const readTag = (...filters) => git(cwd, 'for-each-ref', ...filters, '--format=%(refname) %(objectname)', tagRef)
+    .split('\n').find(line => line.startsWith(tagRef + ' '))?.split(' ')[1] ?? '';
+  const tag = readTag();
+  const activeTag = tag && readTag('--contains', reset);
+  const reference = manual && event.inputs?.calibrate === 'true' ? candidate : activeTag || baseline.revision;
   return { suite, candidate, baseline: reference, tag, previous, run: execute, reason, changed,
     experiments: suite === 'nightly' ? ['benchmark', 'k6'] : ['controlled', 'k6'] };
 }

@@ -37,6 +37,7 @@ import { useSchedule } from "../../../features/calendar";
 import { ScheduleScopeDialog } from "../../../features/calendar";
 import { UndoToast } from "../../../features/calendar";
 import {
+  isCancelledError,
   useMutation,
   useQueryClient,
   useIsMutating,
@@ -292,13 +293,31 @@ function AccountWorkspace() {
     id: string,
     type: "edit" | "detail" = "detail",
   ) => {
-    const request = client.fetchQuery({
-      ...ownedQueryOptions<Task>(account.user.id, "task", `/tasks/${id}`, read),
-      staleTime: 0,
-    });
+    const fetchTask = () =>
+      client.fetchQuery({
+        ...ownedQueryOptions<Task>(
+          account.user.id,
+          "task",
+          `/tasks/${id}`,
+          read,
+        ),
+        staleTime: 0,
+      });
+    const request = fetchTask();
     pendingTaskRead.current = request;
     try {
-      const task = await request;
+      let attempt = request;
+      let task: Task;
+      for (;;) {
+        try {
+          task = await attempt;
+          break;
+        } catch (error) {
+          if (pendingTaskRead.current !== request) return;
+          if (!isCancelledError(error)) throw error;
+          attempt = fetchTask();
+        }
+      }
       if (pendingTaskRead.current === request) await open({ type, task });
     } catch (e) {
       if (pendingTaskRead.current === request) setMessage(errorMessage(e));

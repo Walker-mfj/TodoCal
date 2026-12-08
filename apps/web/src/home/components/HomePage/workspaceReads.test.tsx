@@ -257,3 +257,45 @@ it("discards a draft even if its pending resume finishes while confirming", asyn
   expect(screen.queryByLabelText("Task title")).toBeNull();
   expect(sessionStorage.getItem("focus:draft:first:one")).toBeNull();
 });
+
+it("restarts a cancelled current-task read while the selection is current", async () => {
+  const pending = Promise.withResolvers<typeof task>();
+  const read = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue({ ...task, title: "Refetched title" });
+  const app = workspace(read, { finalized: false });
+  await selectDayTask();
+  fireEvent.click(screen.getByRole("button", { name: "Edit task" }));
+  await waitFor(() => expect(read).toHaveBeenCalledOnce());
+  await act(async () => {
+    await app.client.cancelQueries({
+      queryKey: ["first", "task", "/tasks/one"],
+    });
+  });
+  expect(await screen.findByDisplayValue("Refetched title")).toBeVisible();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("does not restart a cancelled read after another task selection", async () => {
+  const pending = Promise.withResolvers<typeof task>();
+  const read = vi.fn(() => pending.promise);
+  sessionStorage.setItem(
+    "focus:draft:first:one",
+    JSON.stringify({
+      draft: { title: "Draft title" },
+      baseRevision: 4,
+    }),
+  );
+  const app = workspace(read);
+  fireEvent.click(await screen.findByRole("button", { name: "Resume draft" }));
+  await waitFor(() => expect(read).toHaveBeenCalledOnce());
+  await selectDayTask();
+  await act(async () => {
+    await app.client.cancelQueries({
+      queryKey: ["first", "task", "/tasks/one"],
+    });
+  });
+  expect(read).toHaveBeenCalledOnce();
+  expect(screen.getByRole("heading", { name: "Snapshot title" })).toBeVisible();
+});

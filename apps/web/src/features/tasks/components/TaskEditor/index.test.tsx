@@ -599,11 +599,11 @@ it("keeps the initiating label while saving and retrying", async () => {
 });
 
 it("restores a legacy submitted draft and sends exactly its stored request on explicit retry", async () => {
-  const draft = { title: "Old pending task" };
+  const draft = { title: "Old pending task", deadline: "2026-12-10T12:00" };
   const options = {
     key: "legacy-task-save-key",
     method: "POST",
-    body: taskPayload(draft, base.zone),
+    body: taskPayload(draft, "Pacific/Honolulu"),
   };
   const key = "focus:draft:user-one:new";
   sessionStorage.setItem(

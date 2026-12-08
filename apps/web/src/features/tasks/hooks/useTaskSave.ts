@@ -1,6 +1,6 @@
 "use client";
 import { hashKey } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   errorMessage,
@@ -75,6 +75,7 @@ export function useTaskSave({
   onSaved: (created?: Draft) => void;
   setScopePrompt: (open: boolean) => void;
 }) {
+  const recoveryDraft = useRef(draft);
   const [localError, setLocalError] = useState("");
   const [localField, setFieldError] = useState<FieldError | null>(null);
   function buildRequest(
@@ -217,7 +218,28 @@ export function useTaskSave({
             "scope" in submitted.body && submitted.body.scope === "following"
               ? "following"
               : "one";
-          const rebuilt = buildRequest(snapshot, scope);
+          // Legacy records lack a submission fingerprint and timezone. Compare
+          // their local deadline with the recovered form, and retain the exact
+          // deadline already serialized in the request.
+          const body =
+            submitted.path === "/series"
+              ? (submitted.body as { task: object }).task
+              : submitted.body;
+          if (snapshot.draft.deadline !== recoveryDraft.current.deadline)
+            return false;
+          const rebuilt = buildRequest(
+            {
+              ...snapshot,
+              draft: { ...snapshot.draft, deadline: undefined },
+            },
+            scope,
+          );
+          const rebuiltBody =
+            submitted.path === "/series"
+              ? (rebuilt.body as { task: object }).task
+              : rebuilt.body;
+          if ("deadline" in body)
+            Object.assign(rebuiltBody, { deadline: body.deadline });
           return (
             hashKey([rebuilt]) ===
             hashKey([
@@ -263,7 +285,10 @@ export function useTaskSave({
       if (sessionStore.getItem(slot.key) === null)
         onSaved(task ? undefined : draft);
     };
-    if (pending) return command.retry(saved);
+    if (pending) {
+      recoveryDraft.current = draft;
+      return command.retry(saved);
+    }
     try {
       const request = buildRequest(
         { draft, baseline, baseRevision, seriesRevision },

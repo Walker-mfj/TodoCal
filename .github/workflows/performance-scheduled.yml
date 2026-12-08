@@ -13,6 +13,10 @@ on:
         type: choice
         options: [nightly, weekly]
         default: nightly
+      calibrate:
+        description: Compare the candidate with itself (weekly dry run)
+        type: boolean
+        default: false
 
 defaults:
   run:
@@ -31,10 +35,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      suite: ${{ steps.plan.outputs.suite }}
       run: ${{ steps.plan.outputs.run }}
       matrix: ${{ steps.plan.outputs.matrix }}
       candidate: ${{ steps.plan.outputs.candidate }}
       baseline: ${{ steps.plan.outputs.baseline }}
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,6 +112,7 @@ jobs:
       - name: Compare reviewed baseline and candidate
         if: matrix.experiment == 'controlled'
         run: |
+          tests/performance/run.sh regression
           tests/performance/run.sh controlled "$BASELINE" "$CANDIDATE" ci-controlled 2>&1 | tee .local/performance/controlled-run.txt
           tests/performance/run.sh compare .local/performance/ci-controlled/baseline.txt .local/performance/ci-controlled/candidate.txt 2>&1 | tee .local/performance/comparison.txt
       - name: Stop isolated database
@@ -125,3 +132,41 @@ jobs:
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: error
+
+  evaluate:
+    needs: [plan, measure]
+    if: needs.plan.outputs.suite == 'weekly'
+    runs-on: ubuntu-24.04
+    outputs:
+      eligible: ${{ steps.policy.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: performance-controlled-${{ github.run_id }}-${{ github.run_attempt }}
+          path: controlled
+      - uses: actions/download-artifact@v4
+        with:
+          name: performance-k6-${{ github.run_id }}-${{ github.run_attempt }}
+          path: k6
+      - id: policy
+        env:
+          CANDIDATE: ${{ needs.plan.outputs.candidate }}
+          BASELINE: ${{ needs.plan.outputs.baseline }}
+        run: node tests/performance/promotion.mjs
+
+  promote:
+    needs: [plan, evaluate]
+    if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && needs.evaluate.outputs.eligible == 'true' && vars.PERF_AUTO_PROMOTE == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Advance measured baseline
+        env:
+          EXPECTED_TAG: ${{ needs.plan.outputs.tag }}
+          CANDIDATE: ${{ needs.plan.outputs.candidate }}
+        run: |
+          git push --force-with-lease="refs/tags/perf-baseline:$EXPECTED_TAG" origin "$CANDIDATE:refs/tags/perf-baseline"
+          echo "Promoted baseline to $CANDIDATE." >> "$GITHUB_STEP_SUMMARY"

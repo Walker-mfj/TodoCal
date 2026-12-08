@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { thresholds } from './k6/thresholds.mjs';
 import { benchmarkRows, expectedCases, loadRows, NIGHTLY, plan, relevant, report, WEEKLY } from './ci.mjs';
 
 function temporary(t) {
@@ -12,6 +13,43 @@ function temporary(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
+
+test('promotion requires a family improvement and complete passing HTTP evidence', t => {
+  const root = temporary(t);
+  const controlled = join(root, 'controlled/ci-controlled');
+  mkdirSync(controlled, { recursive: true });
+  const writeSamples = (side, duration) => {
+    const rows = ['calendar', 'transaction'].flatMap(family => [...expectedCases(family)].map(name =>
+      (`${name} 3 ${duration} ns/op 1 B/op 1 allocs/op\n`).repeat(6)));
+    writeFileSync(join(controlled, side + '.txt'), rows.join(''));
+  };
+  for (const profile of ['read', 'mixed']) {
+    const dir = join(root, 'k6/ci-' + profile);
+    mkdirSync(dir, { recursive: true });
+    for (const marker of ['PASSED', 'verification.json']) writeFileSync(join(dir, marker), '{}');
+    const metrics = Object.fromEntries(Object.keys(thresholds(profile, [])).filter(key => key.startsWith('http_req_duration'))
+      .map(key => [key, { med: 10, 'p(95)': 20, 'p(99)': 30 }]));
+    writeFileSync(join(dir, 'summary.json'), JSON.stringify({ metrics }));
+  }
+  const decide = () => {
+    const output = join(root, 'output');
+    writeFileSync(output, '');
+    execFileSync(process.execPath, [fileURLToPath(new URL('./promotion.mjs', import.meta.url))], {
+      cwd: root, env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(root, 'summary') },
+    });
+    return readFileSync(output, 'utf8').trim();
+  };
+  writeSamples('baseline', 100);
+  writeSamples('candidate', 100);
+  assert.equal(decide(), 'eligible=false');
+  writeSamples('candidate', 94);
+  assert.equal(decide(), 'eligible=true');
+  const path = join(root, 'k6/ci-mixed/summary.json');
+  const summary = JSON.parse(readFileSync(path));
+  delete summary.metrics['http_req_duration{name:create_task}'];
+  writeFileSync(path, JSON.stringify(summary));
+  assert.equal(decide(), 'eligible=false');
+});
 function fixture(t) {
   const root = temporary(t);
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();

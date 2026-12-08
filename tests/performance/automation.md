@@ -91,10 +91,11 @@ not update the independent SQL-count regression baseline.
 
 ### Acceptance criteria for automatic promotion
 
-The following policy defines eligibility for a future automatic update. The
-current scheduler still uses the checked-in revision. The percentage thresholds
-are initial engineering choices. Validate them with repeated same-SHA weekly
-comparisons on the CI runner before enabling writes.
+Weekly runs evaluate the following policy. The scheduler reads the lightweight
+`perf-baseline` tag, using the checked-in revision until the tag exists.
+Dispatch the weekly suite with `calibrate=true` for repeated same-SHA dry runs.
+After calibration, set the repository Actions variable `PERF_AUTO_PROMOTE=true`
+to enable scheduled tag updates. Manual dispatches only report the decision.
 
 - Evaluate only a completed weekly scheduled run on the default branch. Require
   successful controlled and k6 read/mixed results, equivalence checks, fixture

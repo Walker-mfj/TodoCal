@@ -115,7 +115,7 @@ export function useSchedule() {
       setChoice({ task, value });
       return;
     }
-    void scheduleOne(task, value);
+    scheduleOne(task, value).catch((e) => setError(errorMessage(e)));
   }
   async function chooseScope(scope: "one" | "following") {
     if (!choice || lookup.current || locked || !connected) return;
@@ -163,13 +163,9 @@ export function useSchedule() {
   function undo() {
     if (!toast || performance.now() >= toast.deadline || locked || !connected)
       return;
-    void command.run(
-      `/undo/${toast.id}`,
-      "POST",
-      {},
-      feedback(toast.label),
-      toast.label,
-    );
+    command
+      .run(`/undo/${toast.id}`, "POST", {}, feedback(toast.label), toast.label)
+      .catch((e) => setError(errorMessage(e)));
   }
   const rejectedUndo =
     command.record &&

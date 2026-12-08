@@ -134,9 +134,7 @@ export function SettingsForm(props: Props) {
             <Alert tone="error" variant="plain" role="alert">
               {errorMessage(error)}
             </Alert>
-            <Button onClick={() => void reload()}>
-              Retry loading settings
-            </Button>
+            <Button onClick={() => reload()}>Retry loading settings</Button>
           </>
         ) : (
           <p>
@@ -266,7 +264,7 @@ function SettingsEditor({
       previewRequest.current?.abort();
       stopPreview.current?.();
       if (previewTimeout.current) clearTimeout(previewTimeout.current);
-      void preview.current?.close().catch(() => {});
+      preview.current?.close().catch(() => {});
     },
     [],
   );
@@ -399,9 +397,9 @@ function SettingsEditor({
           e.preventDefault();
           if (saveDisabled) return;
           const success = () => notifySuccess("Changes saved.");
-          if (command.uncertain) void command.retry(success);
+          if (command.uncertain) return command.retry(success);
           else
-            void command.run(
+            return command.run(
               "/settings/workspace",
               "PATCH",
               workspaceBody(combined),
@@ -558,7 +556,7 @@ function SettingsEditor({
                       if (previewTimeout.current)
                         clearTimeout(previewTimeout.current);
                       setPlaying(false);
-                    } else void previewSound();
+                    } else return previewSound();
                   }}
                 >
                   {playing ? "Stop preview" : "Preview sound"}
@@ -601,7 +599,7 @@ function SettingsEditor({
         {loadError && (
           <Alert tone="error" variant="plain" role="alert">
             {loadError}
-            <Button type="button" onClick={() => void reload()}>
+            <Button type="button" onClick={() => reload()}>
               Retry loading settings
             </Button>
           </Alert>
@@ -637,9 +635,7 @@ function SettingsEditor({
               <Button
                 type="button"
                 disabled={recovering || disabled}
-                onClick={() =>
-                  void actions.run("reapply", () => recoverDraft(true))
-                }
+                onClick={() => actions.run("reapply", () => recoverDraft(true))}
                 loading={Boolean(actions.isPending("reapply"))}
               >
                 Reapply draft to latest settings
@@ -648,7 +644,7 @@ function SettingsEditor({
                 type="button"
                 disabled={recovering || disabled}
                 onClick={() =>
-                  void actions.run("discard", () => recoverDraft(false))
+                  actions.run("discard", () => recoverDraft(false))
                 }
                 loading={Boolean(actions.isPending("discard"))}
               >

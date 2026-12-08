@@ -97,7 +97,7 @@ export function createErrorReporter(
 export const reportBrowserError = createErrorReporter((event) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3000);
-  void fetch("/api/v1/monitoring/errors", {
+  fetch("/api/v1/monitoring/errors", {
     method: "POST",
     credentials: "omit",
     headers: { "Content-Type": "application/json" },

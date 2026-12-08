@@ -18,7 +18,8 @@ test("SDK captures an exception through the same-origin scrubbed relay", async (
   await vi.waitFor(() => expect(requests).toHaveLength(1));
   expect(requests[0].url).toBe("/api/v1/monitoring/errors");
   expect(requests[0].init?.credentials).toBe("omit");
-  const body = String(requests[0].init?.body);
+  const body = requests[0].init?.body;
+  expect.assert(typeof body === "string");
   expect(body).not.toMatch(/private task|password|secret/);
   expect(JSON.parse(body)).toMatchObject({
     release: "b".repeat(40),

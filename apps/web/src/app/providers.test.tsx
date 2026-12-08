@@ -1,3 +1,4 @@
+import { Button } from "../shared/components/Button";
 import { it, expect, vi } from "vitest";
 import {
   act,
@@ -20,27 +21,25 @@ function Harness() {
     <>
       <span>{s.session.user.email}</span>
       <span>{data.data?.title}</span>
-      <button onClick={s.logout}>Sign out</button>
+      <Button onClick={s.logout}>Sign out</Button>
     </>
   );
 }
 it("registers, loads account theme, and clears private data on logout/account switch", async () => {
   let user = "";
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    if (
-      String(url).endsWith("/auth/register") ||
-      String(url).endsWith("/auth/login")
-    ) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/register") || url.endsWith("/auth/login")) {
       user = JSON.parse(init!.body as string).email;
       return new Response("{}");
     }
-    if (String(url).endsWith("/auth/logout")) {
+    if (url.endsWith("/auth/logout")) {
       user = "";
       return new Response("{}", {
         headers: { "X-Account-ID": "one@example.com" },
       });
     }
-    if (String(url).endsWith("/auth/me"))
+    if (url.endsWith("/auth/me"))
       return user
         ? new Response(
             JSON.stringify({
@@ -92,8 +91,9 @@ it("coalesces session refresh and avoids starting requests canceled by Strict Mo
   const { StrictMode } = await import("react");
   let meCalls = 0;
   let dataCalls = 0;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-    if (String(url).endsWith("/auth/me")) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/me")) {
       meCalls++;
       return new Response(
         JSON.stringify({
@@ -113,14 +113,13 @@ it("coalesces session refresh and avoids starting requests canceled by Strict Mo
     return (
       <>
         {session.session && <Harness />}
-        <button
+        <Button
           onClick={() => {
-            void session.refresh();
-            void session.refresh();
+            return Promise.all([session.refresh(), session.refresh()]);
           }}
         >
           Refresh together
-        </button>
+        </Button>
       </>
     );
   }
@@ -184,8 +183,9 @@ it("ignores a previous session's refresh while the new account is signing in", a
 it("normalizes canceled reads without marking the session offline", async () => {
   const { isCancelledError } = await import("@tanstack/react-query");
   let canceled: unknown;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    if (String(url).endsWith("/auth/me"))
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/me"))
       return new Response(
         JSON.stringify({
           user: { id: "one", email: "one@example.com" },
@@ -208,19 +208,19 @@ it("normalizes canceled reads without marking the session offline", async () => 
       <>
         <span>{s.session?.user.email}</span>
         <span>{s.connected ? "Connected" : "Offline"}</span>
-        <button
+        <Button
           onClick={() => {
             const controller = new AbortController();
-            void s
-              .read("/reports/period", { signal: controller.signal })
-              .catch((error) => {
+            s.read("/reports/period", { signal: controller.signal }).catch(
+              (error) => {
                 canceled = error;
-              });
+              },
+            );
             controller.abort();
           }}
         >
           Cancel report
-        </button>
+        </Button>
       </>
     );
   }
@@ -264,8 +264,9 @@ it("keeps newer settings through session refresh and CSRF renewal, and replays w
   const owner = "monotonic-session";
   let token = "old";
   const csrfHeaders: string[] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    if (String(url).endsWith("/auth/me"))
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/me"))
       return Response.json({
         user: { id: owner, email: "owner@example.com" },
         csrfToken: token,
@@ -325,9 +326,10 @@ it("isolates a late group response from a new login by the same owner", async ()
   const session = { user: { id: owner }, settings, csrfToken: "csrf" };
   const ok = (body: unknown) =>
     Response.json(body, { headers: { "X-Account-ID": owner } });
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-    if (String(url).endsWith("/auth/me")) return ok(session);
-    if (String(url).endsWith("/groups"))
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/me")) return ok(session);
+    if (url.endsWith("/groups"))
       return new Promise<Response>((resolve) => replies.push(resolve));
     return ok({});
   });
@@ -388,8 +390,9 @@ it("supersedes a cold device read that started before the revoke committed", asy
     Response.json(body, { headers: { "X-Account-ID": owner } });
   let release!: (reply: Response) => void;
   let reads = 0;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    if (String(url).endsWith("/auth/me"))
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.endsWith("/auth/me"))
       return response({ user: { id: owner }, settings, csrfToken: "csrf" });
     if (init?.method === "DELETE") return response({});
     reads++;

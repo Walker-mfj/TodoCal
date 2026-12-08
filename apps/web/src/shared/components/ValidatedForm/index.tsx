@@ -1,4 +1,5 @@
 "use client";
+import { handleBackgroundTask } from "../../utils/handleBackgroundTask";
 import { Alert } from "../Alert";
 import {
   useCallback,
@@ -7,6 +8,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type SubmitEvent,
 } from "react";
 import { createPortal } from "react-dom";
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -81,7 +83,8 @@ export function ValidatedForm({
   onSubmit,
   fieldError,
   ...props
-}: ComponentProps<"form"> & {
+}: Omit<ComponentProps<"form">, "onSubmit"> & {
+  onSubmit?: (event: SubmitEvent<HTMLFormElement>) => void | Promise<unknown>;
   fieldError?: { field: string; message: string } | null;
 }) {
   const form = useRef<HTMLFormElement>(null);
@@ -165,7 +168,7 @@ export function ValidatedForm({
           show(field, message(field));
           return;
         }
-        onSubmit?.(e);
+        handleBackgroundTask(onSubmit?.(e));
       }}
     >
       {error &&

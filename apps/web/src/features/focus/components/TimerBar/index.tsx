@@ -53,7 +53,7 @@ export function TimerBar({
       <Button
         disabled={focus.blocked || remaining === 0}
         onClick={() =>
-          void actions.run("primary", () =>
+          actions.run("primary", () =>
             focus.change(a.status === "paused" ? "resume" : "pause"),
           )
         }
@@ -65,7 +65,7 @@ export function TimerBar({
       </Button>
       <Button
         disabled={focus.blocked}
-        onClick={() => void actions.run("end", () => focus.change("end"))}
+        onClick={() => actions.run("end", () => focus.change("end"))}
         loading={Boolean(actions.isPending("end") && focus.connected)}
       >
         End session

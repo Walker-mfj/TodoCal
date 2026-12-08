@@ -11,7 +11,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-test("success expires after 3 seconds; warning remains for 6; error persists", () => {
+test("success expires after 3 seconds; warning remains for 6; error persists", async () => {
   vi.useFakeTimers();
   render(
     <ToastProvider>
@@ -20,10 +20,10 @@ test("success expires after 3 seconds; warning remains for 6; error persists", (
       <ToastNotice tone="error">Retry needed</ToastNotice>
     </ToastProvider>,
   );
-  act(() => vi.advanceTimersByTime(3000));
+  await act(() => vi.advanceTimersByTime(3000));
   expect(screen.queryByText("Saved")).toBeNull();
   expect(screen.getByText("Past days are read-only")).toBeTruthy();
-  act(() => vi.advanceTimersByTime(3000));
+  await act(() => vi.advanceTimersByTime(3000));
   expect(screen.queryByText("Past days are read-only")).toBeNull();
   expect(screen.getByText("Retry needed")).toBeTruthy();
 });
@@ -46,7 +46,7 @@ test("queues beyond three notifications and reveals next when dismissed", () => 
   );
   expect(screen.getByText("Four")).toBeTruthy();
 });
-test("hover pauses dismissal and actions use current callback", () => {
+test("hover pauses dismissal and actions use current callback", async () => {
   vi.useFakeTimers();
   const action = vi.fn();
   render(
@@ -57,11 +57,11 @@ test("hover pauses dismissal and actions use current callback", () => {
     </ToastProvider>,
   );
   fireEvent.mouseEnter(screen.getByRole("status"));
-  act(() => vi.advanceTimersByTime(10000));
+  await act(() => vi.advanceTimersByTime(10000));
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   expect(action).toHaveBeenCalledOnce();
   fireEvent.mouseLeave(screen.getByRole("status"));
-  act(() => vi.advanceTimersByTime(3000));
+  await act(() => vi.advanceTimersByTime(3000));
   expect(screen.queryByText("Saved")).toBeNull();
 });
 test("closing a source removes its persistent toast", () => {
@@ -74,7 +74,7 @@ test("closing a source removes its persistent toast", () => {
   expect(screen.queryByText("Connection lost")).toBeNull();
 });
 
-test("countdown shrinks, retains remaining time, and waits for both hover and focus to leave", () => {
+test("countdown shrinks, retains remaining time, and waits for both hover and focus to leave", async () => {
   vi.useFakeTimers();
   render(
     <ToastProvider>
@@ -88,20 +88,20 @@ test("countdown shrinks, retains remaining time, and waits for both hover and fo
     screen.getByRole("alert").querySelector(".toast-countdown"),
   ).toBeNull();
   expect(bar.style.transform).toBe("scaleX(1)");
-  act(() => vi.advanceTimersByTime(1500));
+  await act(() => vi.advanceTimersByTime(1500));
   expect(bar.style.transform).toBe("scaleX(0.5)");
   fireEvent.mouseEnter(toast);
   fireEvent.focus(
     screen.getAllByRole("button", { name: "Dismiss notification" })[0],
   );
   fireEvent.mouseLeave(toast);
-  act(() => vi.advanceTimersByTime(5000));
+  await act(() => vi.advanceTimersByTime(5000));
   expect(bar.style.transform).toBe("scaleX(0.5)");
   fireEvent.blur(
     screen.getAllByRole("button", { name: "Dismiss notification" })[0],
   );
-  act(() => vi.advanceTimersByTime(1450));
+  await act(() => vi.advanceTimersByTime(1450));
   expect(screen.getByText("Timed")).toBeTruthy();
-  act(() => vi.advanceTimersByTime(50));
+  await act(() => vi.advanceTimersByTime(50));
   expect(screen.queryByText("Timed")).toBeNull();
 });

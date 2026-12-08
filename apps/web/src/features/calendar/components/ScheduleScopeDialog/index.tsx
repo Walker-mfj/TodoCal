@@ -39,7 +39,7 @@ export function ScheduleScopeDialog({
           <Button
             type="button"
             disabled={busy}
-            onClick={() => void choose("one")}
+            onClick={() => choose("one")}
             loading={Boolean(busy && selected === "one")}
           >
             This occurrence
@@ -49,7 +49,7 @@ export function ScheduleScopeDialog({
             color="primary"
             variant="solid"
             disabled={busy || !allAvailable}
-            onClick={() => void choose("following")}
+            onClick={() => choose("following")}
             loading={Boolean(busy && selected === "following")}
           >
             This and following

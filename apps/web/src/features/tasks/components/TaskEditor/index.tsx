@@ -201,7 +201,7 @@ export function TaskEditor({
       )}
       <ValidatedForm
         fieldError={fieldError}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           try {
             if (!pending)
@@ -211,7 +211,7 @@ export function TaskEditor({
                 previousTask: task,
               });
             if (task?.seriesId && !pending) setScopePrompt(true);
-            else void save();
+            else await save();
           } catch (e) {
             if (e instanceof FieldError) setFieldError(e);
             else setError(errorMessage(e));
@@ -295,7 +295,7 @@ export function TaskEditor({
           seriesRevision={seriesRevision}
           seriesError={series.error ? errorMessage(series.error) : ""}
           onDismiss={() => setScopePrompt(false)}
-          onSave={(scope) => void save(scope)}
+          onSave={(scope) => save(scope)}
         />
       )}
     </SidebarPanel>

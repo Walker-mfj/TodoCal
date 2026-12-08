@@ -1,4 +1,5 @@
 "use client";
+import { handleBackgroundTask } from "../../utils/handleBackgroundTask";
 import { Button } from "../Button";
 import { bindStyles } from "../../utils/classNames";
 import styles from "./index.module.css";
@@ -52,7 +53,7 @@ export function SidebarPanel({
       }
       event.preventDefault();
       event.stopPropagation();
-      void onClose();
+      handleBackgroundTask(onClose());
     };
     document.addEventListener("keydown", onEscape);
     return () => document.removeEventListener("keydown", onEscape);
@@ -74,7 +75,7 @@ export function SidebarPanel({
           className={cx("icon-button")}
           aria-label={closeLabel}
           disabled={disabled}
-          onClick={() => void onClose()}
+          onClick={onClose}
         >
           <X size={18} aria-hidden="true" />
         </Button>

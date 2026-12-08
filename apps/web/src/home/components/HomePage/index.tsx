@@ -257,6 +257,9 @@ function AccountWorkspace() {
     setSaveNotice("");
     setMessage("");
   };
+  const openPanel = (next: Panel) => {
+    open(next).catch((e) => setMessage(errorMessage(e)));
+  };
   const setPage = (next: string) => {
     if (next === page) return;
     // Drafts remain recoverable, but editors belong to the page where they opened.
@@ -343,7 +346,7 @@ function AccountWorkspace() {
         sidebarCollapsed={sidebarCollapsed}
         toggleSidebar={toggleSidebar}
         allGroups={allGroups}
-        onNew={() => void open({ type: "new" })}
+        onNew={() => openPanel({ type: "new" })}
         onPage={setPage}
         onGroup={(id) => {
           setGroup(id);
@@ -363,7 +366,7 @@ function AccountWorkspace() {
             }))
           )
             return;
-          void logout().catch((e) => setMessage(errorMessage(e)));
+          await logout().catch((e) => setMessage(errorMessage(e)));
         }}
       />
       <WorkspaceMain page={page}>
@@ -426,7 +429,7 @@ function AccountWorkspace() {
           <ToastNotice tone="warning" duration={0}>
             You’re disconnected. Saved data may be out of date; changes are
             disabled.
-            <Button onClick={() => void refresh()}>Reconnect</Button>
+            <Button onClick={refresh}>Reconnect</Button>
           </ToastNotice>
         )}
         {scheduling.choice && (
@@ -485,7 +488,7 @@ function AccountWorkspace() {
           connected={connected}
           onRetry={() => {
             if (unconfirmed)
-              void submitCompletion({ ...completion.variables, retry: true });
+              return submitCompletion({ ...completion.variables, retry: true });
           }}
           onDismiss={() => {
             setMessage("");
@@ -498,7 +501,7 @@ function AccountWorkspace() {
             <Button
               onClick={() => {
                 const id = restoredDrafts[0].split(":").pop();
-                if (id) void openCurrent(id, "edit");
+                if (id) return openCurrent(id, "edit");
               }}
             >
               Resume draft
@@ -527,7 +530,7 @@ function AccountWorkspace() {
             <DailyProgress
               day={todayReport.data}
               error={todayReport.error}
-              onOpen={(date) => open({ type: "day", date })}
+              onOpen={(date) => openPanel({ type: "day", date })}
             />
             <TaskFilters
               search={search}
@@ -554,8 +557,8 @@ function AccountWorkspace() {
               !connected || completing || unconfirmed || scheduling.blocked
             }
             complete={complete}
-            onTask={(task) => void open({ type: "detail", task })}
-            onCreate={() => void open({ type: "new" })}
+            onTask={(task) => openPanel({ type: "detail", task })}
+            onCreate={() => openPanel({ type: "new" })}
             onViewAll={() => {
               setView("unscheduled");
               setPage("tasks");
@@ -573,7 +576,7 @@ function AccountWorkspace() {
               defaultFocusMinutes={account.settings.focusMinutes}
               onOpenFocus={() => setShowFocus(true)}
               draftDisabled={editorState.blocked}
-              onDay={(date) => open({ type: "day", date })}
+              onDay={(date) => openPanel({ type: "day", date })}
               draftPreview={
                 (panel?.type === "new" && !draftPreview?.taskId) ||
                 (panel?.type === "edit" &&
@@ -591,7 +594,7 @@ function AccountWorkspace() {
               timezone={account.settings.timezone}
               onRange={setRangeStable}
               onTask={(task, historical) =>
-                open({ type: "detail", task, historical })
+                openPanel({ type: "detail", task, historical })
               }
               onCreate={(seed) => {
                 if (panel?.type === "new" || panel?.type === "edit") {
@@ -602,7 +605,7 @@ function AccountWorkspace() {
                     return;
                   }
                   setPanel({ ...panel, seed });
-                } else void open({ type: "new", seed });
+                } else openPanel({ type: "new", seed });
               }}
               filter={filter}
               disabled={
@@ -625,8 +628,8 @@ function AccountWorkspace() {
               !connected || completing || unconfirmed || scheduling.blocked
             }
             complete={complete}
-            onOpen={(task) => void open({ type: "detail", task })}
-            onCreate={() => void open({ type: "new" })}
+            onOpen={(task) => openPanel({ type: "detail", task })}
+            onCreate={() => openPanel({ type: "new" })}
             view={view}
             setView={setView}
             cursor={cursor}
@@ -644,7 +647,7 @@ function AccountWorkspace() {
             setPeriodDate={setPeriodDate}
             selectedReportDate={selectedReportDate}
             date={date}
-            onDay={(date) => void open({ type: "day", date })}
+            onDay={(date) => openPanel({ type: "day", date })}
           />
         )}
         {page === "groups" && (
@@ -730,8 +733,8 @@ function AccountWorkspace() {
             !connected || completing || unconfirmed || scheduling.blocked
           }
           onClose={() => setPanel(null)}
-          onEdit={() => void openCurrent(panel.task.id, "edit")}
-          onCurrent={() => void openCurrent(panel.task.id)}
+          onEdit={() => openCurrent(panel.task.id, "edit")}
+          onCurrent={() => openCurrent(panel.task.id)}
           onComplete={complete}
           onFocus={() => {
             setFocusTask(panel.task);
@@ -757,7 +760,7 @@ function AccountWorkspace() {
           date={date}
           onClose={() => setPanel(null)}
           onTask={(task, historical) =>
-            void open({ type: "detail", task, historical })
+            openPanel({ type: "detail", task, historical })
           }
         />
       ) : null}

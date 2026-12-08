@@ -1,4 +1,5 @@
 "use client";
+import { errorMessage } from "../../../../shared/api/apiClient";
 import { Alert } from "../../../../shared/components/Alert";
 import { FormField } from "../../../../shared/components/FormField";
 import { Input } from "../../../../shared/components/Input";
@@ -19,7 +20,7 @@ export function CompletionTimeForm({
   zone: string;
   locked: boolean;
   saving?: boolean;
-  onSave: (completedAt: string) => void;
+  onSave: (completedAt: string) => void | Promise<void>;
 }) {
   const [completionError, setCompletionError] = useState("");
   const [completedAt, setCompletedAt] = useState("");
@@ -47,7 +48,9 @@ export function CompletionTimeForm({
           return;
         }
         setCompletionError("");
-        onSave(value.toUTC().toISO()!);
+        Promise.resolve(onSave(value.toUTC().toISO()!)).catch((e) =>
+          setCompletionError(errorMessage(e)),
+        );
       }}
     >
       <FormField label="Change completed at">

@@ -8,7 +8,7 @@ const web = fileURLToPath(new URL("../", import.meta.url));
 export function checkArchitecture(project = web) {
   const configFile = ts.readConfigFile(
     path.join(project, "tsconfig.json"),
-    ts.sys.readFile,
+    (file) => ts.sys.readFile(file),
   );
   if (configFile.error) throw new Error("Cannot read tsconfig.json");
   const { options } = ts.parseJsonConfigFileContent(

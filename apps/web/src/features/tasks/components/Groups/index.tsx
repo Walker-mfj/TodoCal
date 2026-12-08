@@ -106,7 +106,7 @@ export function Groups({
                 type="button"
                 disabled={loading}
                 loading={actions.isPending("refresh-groups")}
-                onClick={() => void actions.run("refresh-groups", onRefresh)}
+                onClick={() => actions.run("refresh-groups", onRefresh)}
               >
                 Refresh groups
               </Button>
@@ -182,7 +182,7 @@ export function Groups({
               disabled={disabled || rowActionsLocked}
               onClick={() => {
                 setDeleting(null);
-                void command.run(`/groups/${deleting.group.id}`, "DELETE", {
+                return command.run(`/groups/${deleting.group.id}`, "DELETE", {
                   expectedRevision: deleting.group.revision,
                 });
               }}
@@ -199,7 +199,7 @@ export function Groups({
           if (locked || disabled || rejected) return;
           const current = form.read();
           if (!current?.name || (current.editing && listUnavailable)) return;
-          void command.run(
+          return command.run(
             current.editing ? `/groups/${current.editing.id}` : "/groups",
             current.editing ? "PATCH" : "POST",
             {
@@ -283,7 +283,7 @@ export function Groups({
             variant="solid"
             disabled={disabled || command.busy}
             loading={command.retrying}
-            onClick={() => void command.retry()}
+            onClick={() => command.retry()}
           >
             {recovery?.method === "DELETE"
               ? "Retry group deletion"

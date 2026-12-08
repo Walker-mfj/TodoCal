@@ -45,7 +45,7 @@ export function WorkspaceSidebar({
   connected: boolean;
   focusHidden: boolean;
   onToggleFocus: () => void;
-  onSignOut: () => void;
+  onSignOut: () => void | Promise<void>;
 }) {
   const navigation = [
     ["calendar", "Calendar", CalendarDays],

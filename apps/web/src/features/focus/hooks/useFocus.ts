@@ -1,4 +1,5 @@
 "use client";
+import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask";
 import { playTimerSound } from "../utils/timerSound";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,7 +33,7 @@ export function useFocus() {
   );
   useEffect(
     () => () => {
-      void audio.current?.close();
+      handleBackgroundTask(audio.current?.close());
     },
     [],
   );
@@ -64,7 +65,7 @@ export function useFocus() {
     );
     const id = setTimeout(() => {
       checked.current = key;
-      void refetch();
+      handleBackgroundTask(refetch());
     }, ms + 300);
     return () => clearTimeout(id);
   }, [active, connected, dataUpdatedAt, receivedAt, refetch]);
@@ -76,11 +77,13 @@ export function useFocus() {
     ) {
       // GET /focus settles the session server-side; refresh derived views
       // without refetching the already up-to-date focus query.
-      void client.invalidateQueries({
-        predicate: (entry) =>
-          entry.queryKey[0] === session!.user.id &&
-          entry.queryKey[1] !== "focus",
-      });
+      handleBackgroundTask(
+        client.invalidateQueries({
+          predicate: (entry) =>
+            entry.queryKey[0] === session!.user.id &&
+            entry.queryKey[1] !== "focus",
+        }),
+      );
       if (session!.settings.sound && audio.current?.state === "running") {
         try {
           playTimerSound(
@@ -107,7 +110,7 @@ export function useFocus() {
     if (!session!.settings.sound) return;
     try {
       audio.current ??= new AudioContext();
-      void audio.current.resume().catch(() => {});
+      audio.current.resume().catch(() => {});
     } catch {}
   };
   const blocked =

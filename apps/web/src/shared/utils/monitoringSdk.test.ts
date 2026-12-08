@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../tests/requiredAt";
 import { afterEach, expect, test, vi } from "vitest";
 import * as Sentry from "@sentry/browser";
 afterEach(async () => {
@@ -16,9 +17,9 @@ test("SDK captures an exception through the same-origin scrubbed relay", async (
   await import("../../instrumentation-client");
   Sentry.captureException(new Error("private task password=secret"));
   await vi.waitFor(() => expect(requests).toHaveLength(1));
-  expect(requests[0].url).toBe("/api/v1/monitoring/errors");
-  expect(requests[0].init?.credentials).toBe("omit");
-  const body = requests[0].init?.body;
+  expect(requiredAt(requests, 0).url).toBe("/api/v1/monitoring/errors");
+  expect(requiredAt(requests, 0).init?.credentials).toBe("omit");
+  const body = requiredAt(requests, 0).init?.body;
   expect.assert(typeof body === "string");
   expect(body).not.toMatch(/private task|password|secret/);
   expect(JSON.parse(body)).toMatchObject({

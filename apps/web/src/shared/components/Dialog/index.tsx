@@ -115,7 +115,7 @@ export function Dialog({
               : 0
             : (current + (event.shiftKey ? -1 : 1) + controls.length) %
               controls.length;
-        controls[next].focus();
+        controls[next]?.focus();
       }}
     >
       <DialogHeading

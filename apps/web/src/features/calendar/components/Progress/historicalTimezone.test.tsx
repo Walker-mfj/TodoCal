@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../../tests/requiredAt";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { DayStrip, DayStripSkeleton } from "./index";
@@ -65,12 +66,12 @@ it("keeps unsupported snapshot calendar events visible but not draggable", () =>
     zone: "Asia/Tokyo",
   });
   expect(events).toHaveLength(1);
-  expect(events[0]).toMatchObject({
+  expect(requiredAt(events, 0)).toMatchObject({
     start: "2026-10-20T09:00:00",
     end: "2026-10-20T10:00:00",
     editable: false,
   });
-  expect(events[0].title).toContain("Saved schedule");
+  expect(requiredAt(events, 0).title).toContain("Saved schedule");
 });
 
 it("keeps a live day accessible when its timezone comparison is unavailable", () => {

@@ -1,3 +1,4 @@
+import { requiredAt } from "../../tests/requiredAt";
 import { Button } from "../shared/components/Button";
 import { it, expect, vi } from "vitest";
 import {
@@ -370,13 +371,13 @@ it("isolates a late group response from a new login by the same owner", async ()
   });
   await waitFor(() => expect(replies).toHaveLength(2));
   await act(async () => {
-    replies[0](ok({}));
+    requiredAt(replies, 0)(ok({}));
     await old;
   });
   expect(view.result.current.command.record?.command.body).toBe("new");
   expect(publish).not.toHaveBeenCalled();
   await act(async () => {
-    replies[1](ok({}));
+    requiredAt(replies, 1)(ok({}));
     await fresh;
   });
   expect(publish).toHaveBeenCalledTimes(1);

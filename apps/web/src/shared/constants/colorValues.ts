@@ -9,5 +9,5 @@ export const groupPalette = [
   ["Teal", "#16838c"],
   ["Gold", "#b58a23"],
   ["Slate", "#64748b"],
-];
+] as const;
 export const defaultGroupColor = groupPalette[0][1];

@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../tests/requiredAt";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef, useState } from "react";
 import { expect, it, vi } from "vitest";
@@ -33,13 +34,19 @@ it("uses unique stable option IDs and selects by keyboard identity", () => {
   expect(ref.current).toBe(input);
   fireEvent.focus(input);
   const same = screen.getAllByRole("option", { name: "Same" });
-  expect(same[0].id).not.toBe(same[1].id);
+  expect(requiredAt(same, 0).id).not.toBe(requiredAt(same, 1).id);
   const list = screen.getByRole("listbox");
   expect(input).toHaveAttribute("aria-controls", list.id);
   fireEvent.keyDown(input, { key: "ArrowDown" });
-  expect(input).toHaveAttribute("aria-activedescendant", same[0].id);
+  expect(input).toHaveAttribute(
+    "aria-activedescendant",
+    requiredAt(same, 0).id,
+  );
   fireEvent.keyDown(input, { key: "ArrowDown" });
-  expect(input).toHaveAttribute("aria-activedescendant", same[1].id);
+  expect(input).toHaveAttribute(
+    "aria-activedescendant",
+    requiredAt(same, 1).id,
+  );
   fireEvent.keyDown(input, { key: "Enter" });
   expect(change).toHaveBeenCalledWith("two");
   expect(input).toHaveValue("Same");
@@ -47,7 +54,7 @@ it("uses unique stable option IDs and selects by keyboard identity", () => {
   expect(input).not.toHaveAttribute("aria-activedescendant");
   fireEvent.focus(input);
   const reopened = screen.getAllByRole("option", { name: "Same" });
-  expect(reopened[1].id).toBe(same[1].id);
+  expect(requiredAt(reopened, 1).id).toBe(requiredAt(same, 1).id);
 });
 
 it("filters, restores selection and supports pointer choice", () => {

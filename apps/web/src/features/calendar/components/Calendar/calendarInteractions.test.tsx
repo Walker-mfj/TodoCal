@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../../tests/requiredAt";
 import { render } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Calendar from "./index";
@@ -89,8 +90,8 @@ it("reverts a persisted drag before sending the authoritative schedule", () => {
     scheduledStartAt: "2030-03-11T01:15:00.000Z",
     scheduledEndAt: "2030-03-11T02:15:00.000Z",
   });
-  expect(revert.mock.invocationCallOrder[0]).toBeLessThan(
-    onSchedule.mock.invocationCallOrder[0],
+  expect(requiredAt(revert.mock.invocationCallOrder, 0)).toBeLessThan(
+    requiredAt(onSchedule.mock.invocationCallOrder, 0),
   );
 });
 it("resizes previews through the draft callback without persisting them", () => {

@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../../tests/requiredAt";
 import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { beforeEach, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -103,8 +104,8 @@ it("updates the completion instant in account timezone without rescheduling", as
   });
   fireEvent.click(screen.getByRole("button", { name: "Save completion time" }));
   await waitFor(() => expect(execute).toHaveBeenCalled());
-  expect(execute.mock.calls[0][0]).toBe("/tasks/one/completion");
-  expect(execute.mock.calls[0][1].body).toEqual({
+  expect(requiredAt(execute.mock.calls, 0)[0]).toBe("/tasks/one/completion");
+  expect(requiredAt(execute.mock.calls, 0)[1].body).toEqual({
     complete: true,
     completedAt: "2026-10-19T05:30:00.000Z",
     expectedRevision: 4,
@@ -118,7 +119,7 @@ it("deletes a single task directly and passes the task for Undo", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
   await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(task));
-  expect(execute.mock.calls[0][1]).toMatchObject({
+  expect(requiredAt(execute.mock.calls, 0)[1]).toMatchObject({
     method: "DELETE",
     body: { expectedRevision: 4 },
   });
@@ -156,8 +157,8 @@ it("offers occurrence and following deletion separately without a destructive de
   );
   fireEvent.click(screen.getByRole("button", { name: "This and following" }));
   await waitFor(() => expect(onStopped).toHaveBeenCalledWith("series", 8));
-  expect(execute.mock.calls[0][0]).toBe("/tasks/one");
-  expect(execute.mock.calls[0][1].body).toMatchObject({
+  expect(requiredAt(execute.mock.calls, 0)[0]).toBe("/tasks/one");
+  expect(requiredAt(execute.mock.calls, 0)[1].body).toMatchObject({
     scope: "following",
     expectedSeriesRevision: 7,
     confirmCompleted: true,
@@ -201,7 +202,9 @@ it("allows following deletion without a checkbox when no completed occurrences a
     ).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "This and following" }));
     await waitFor(() => expect(execute).toHaveBeenCalled());
-    expect(execute.mock.calls[0][1].body.confirmCompleted).toBe(false);
+    expect(requiredAt(execute.mock.calls, 0)[1].body.confirmCompleted).toBe(
+      false,
+    );
   } finally {
     fixtures.preview.completedCount = 1;
   }
@@ -268,5 +271,7 @@ it("confirms the original deletion after the displayed revision changes", async 
   fireEvent.click(screen.getByRole("button", { name: "Retry request" }));
   await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(task));
   expect(onDeleted).toHaveBeenCalledOnce();
-  expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+  expect(requiredAt(execute.mock.calls, 1)).toEqual(
+    requiredAt(execute.mock.calls, 0),
+  );
 });

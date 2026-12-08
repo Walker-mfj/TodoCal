@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../tests/requiredAt";
 import { it, expect, vi } from "vitest";
 import { apiFetch, ApiError } from "./apiClient";
 it("keeps the idempotency key and exact body for a retry, and sends cookies and CSRF", async () => {
@@ -13,8 +14,8 @@ it("keeps the idempotency key and exact body for a retry, and sends cookies and 
   };
   await expect(apiFetch("/tasks", options)).rejects.toThrow();
   await expect(apiFetch("/tasks", options)).resolves.toEqual({ id: "1" });
-  const first = fetcher.mock.calls[0][1]!;
-  const second = fetcher.mock.calls[1][1]!;
+  const first = requiredAt(fetcher.mock.calls, 0)[1]!;
+  const second = requiredAt(fetcher.mock.calls, 1)[1]!;
   expect(first.body).toBe(second.body);
   expect(first.credentials).toBe("same-origin");
   expect(new Headers(first.headers).get("Idempotency-Key")).toBe(

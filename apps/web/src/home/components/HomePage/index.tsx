@@ -498,7 +498,7 @@ function AccountWorkspace() {
             You have a saved task draft.
             <Button
               onClick={() => {
-                const id = restoredDrafts[0].split(":").pop();
+                const id = restoredDrafts[0]?.split(":").pop();
                 if (!id) return;
                 return openCurrent(id, "edit");
               }}

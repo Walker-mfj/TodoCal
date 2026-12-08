@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../../tests/requiredAt";
 import { beforeEach, it, expect, vi } from "vitest";
 import {
   act,
@@ -49,7 +50,7 @@ it("saves a title-only task without requiring Pomodoro", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Create task" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][1].body).toMatchObject({
+  expect(requiredAt(save.mock.calls, 0)[1].body).toMatchObject({
     title: "Read",
     estimatedPomodoros: null,
     scheduledDate: null,
@@ -126,7 +127,7 @@ it("keeps the original revision when restoring an edited draft", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][1].body.expectedRevision).toBe(1);
+  expect(requiredAt(save.mock.calls, 0)[1].body.expectedRevision).toBe(1);
 });
 it("does not remove another editor draft when an unmounted save completes", async () => {
   let finish!: (value: unknown) => void;
@@ -246,7 +247,9 @@ it("keeps uncertain save contents and schedule fixed when another slot is select
   expect(screen.getByLabelText("Start time")).toHaveValue("09:00");
   fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-  expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+  expect(requiredAt(execute.mock.calls, 1)).toEqual(
+    requiredAt(execute.mock.calls, 0),
+  );
 });
 
 it("places schedule validation beside the invalid end time", async () => {
@@ -312,7 +315,7 @@ it("plans focus with a custom session length without changing the scheduled inte
   expect(screen.getByText("Planned Focus Time: 120 min")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Create task" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][1].body).toMatchObject({
+  expect(requiredAt(save.mock.calls, 0)[1].body).toMatchObject({
     estimatedPomodoros: 3,
     focusMinutes: 40,
     scheduledDate: "2026-10-20",
@@ -434,7 +437,7 @@ it("sends only changed fields for a following edit", async () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     fireEvent.click(screen.getByRole("button", { name: "This and following" }));
     await waitFor(() => expect(save).toHaveBeenCalled());
-    expect(save.mock.calls[0][1].body).toEqual({
+    expect(requiredAt(save.mock.calls, 0)[1].body).toEqual({
       title: "Renamed",
       expectedRevision: 1,
       scope: "following",
@@ -477,7 +480,7 @@ it("restores an uncertain recurring create and retries its exact command", async
   });
   fireEvent.click(screen.getByRole("button", { name: "Create task" }));
   await screen.findByRole("button", { name: "Retry save" });
-  const original = execute.mock.calls[0];
+  const original = requiredAt(execute.mock.calls, 0);
   expect(original[0]).toBe("/series");
   first.unmount();
   render(
@@ -490,7 +493,7 @@ it("restores an uncertain recurring create and retries its exact command", async
   expect(screen.getByLabelText("Scheduled date")).toHaveValue("2030-03-10");
   fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-  expect(execute.mock.calls[1]).toEqual(original);
+  expect(requiredAt(execute.mock.calls, 1)).toEqual(original);
 });
 
 it("shows the account timezone and submits an overnight end date", async () => {
@@ -513,7 +516,7 @@ it("shows the account timezone and submits an overnight end date", async () => {
   fireEvent.change(endDate, { target: { value: "2030-11-23" } });
   fireEvent.click(screen.getByRole("button", { name: "Create task" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][1].body).toMatchObject({
+  expect(requiredAt(save.mock.calls, 0)[1].body).toMatchObject({
     scheduledDate: "2030-11-22",
     scheduledEndDate: "2030-11-23",
     startTime: "23:30",
@@ -556,7 +559,7 @@ it("preserves an interval through the repeated DST hour during a content-only ed
   });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  const body = save.mock.calls[0][1].body;
+  const body = requiredAt(save.mock.calls, 0)[1].body;
   expect(body.title).toBe("Renamed shift");
   expect(body).not.toHaveProperty("deadline");
   for (const key of [
@@ -595,7 +598,9 @@ it("keeps the initiating label while saving and retrying", async () => {
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
   await act(async () => reject(new TypeError("Still offline")));
   expect(retry).toBeEnabled();
-  expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+  expect(requiredAt(execute.mock.calls, 1)).toEqual(
+    requiredAt(execute.mock.calls, 0),
+  );
 });
 
 it("restores a legacy submitted draft and sends exactly its stored request on explicit retry", async () => {
@@ -649,7 +654,10 @@ it.each(["current", "legacy"])(
     const stored = JSON.parse(sessionStorage.getItem(key)!);
     stored.draft.title = "Later edit";
     if (format === "legacy") {
-      const [path, { key: id, method, body }] = execute.mock.calls[0];
+      const [path, { key: id, method, body }] = requiredAt(
+        execute.mock.calls,
+        0,
+      );
       sessionStorage.setItem(
         key,
         JSON.stringify({
@@ -664,7 +672,9 @@ it.each(["current", "legacy"])(
     await waitFor(() =>
       expect(screen.getByLabelText("Task title")).toBeEnabled(),
     );
-    expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+    expect(requiredAt(execute.mock.calls, 1)).toEqual(
+      requiredAt(execute.mock.calls, 0),
+    );
     expect(JSON.parse(sessionStorage.getItem(key)!)).toMatchObject({
       draft: { title: "Later edit" },
     });
@@ -706,8 +716,10 @@ it("identifies a rejected server field and allows a corrected save", async () =>
   fireEvent.change(title, { target: { value: "Corrected" } });
   fireEvent.click(screen.getByRole("button", { name: "Create task" }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-  expect(save.mock.calls[1][1].body.title).toBe("Corrected");
-  expect(save.mock.calls[1][1].key).not.toBe(save.mock.calls[0][1].key);
+  expect(requiredAt(save.mock.calls, 1)[1].body.title).toBe("Corrected");
+  expect(requiredAt(save.mock.calls, 1)[1].key).not.toBe(
+    requiredAt(save.mock.calls, 0)[1].key,
+  );
 });
 
 it("closes the recovered editor when its already in-flight create succeeds", async () => {

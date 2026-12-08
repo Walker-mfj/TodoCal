@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../../../tests/requiredAt";
 import { it, expect, vi } from "vitest";
 import {
   render as renderWithProvider,
@@ -129,7 +130,9 @@ it("shows the canonical response and keeps ordinary drafts out of storage", asyn
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(input).toHaveValue("Asia/Ho_Chi_Minh"));
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
-  expect(execute.mock.calls[0][1].body.settings.timezone).toBe("Asia/Saigon");
+  expect(requiredAt(execute.mock.calls, 0)[1].body.settings.timezone).toBe(
+    "Asia/Saigon",
+  );
   expect(
     sessionStorage.getItem("focus:form:canonical-response:workspace-settings"),
   ).toBeNull();
@@ -159,8 +162,8 @@ it("persists Light/Dark with the account revision", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][0]).toBe("/settings/workspace");
-  expect(save.mock.calls[0][1].body.settings).toMatchObject({
+  expect(requiredAt(save.mock.calls, 0)[0]).toBe("/settings/workspace");
+  expect(requiredAt(save.mock.calls, 0)[1].body.settings).toMatchObject({
     appearance: "dark",
     expectedRevision: 4,
   });
@@ -225,7 +228,7 @@ it("recovers a conflict without silently replacing the draft", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-  expect(save.mock.calls[1][1].body.settings).toMatchObject({
+  expect(requiredAt(save.mock.calls, 1)[1].body.settings).toMatchObject({
     appearance: "dark",
     expectedRevision: 5,
   });
@@ -277,7 +280,9 @@ it("restores settings draft and exact uncertain command for the original account
   );
   fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-  expect(save.mock.calls[1][1]).toEqual(save.mock.calls[0][1]);
+  expect(requiredAt(save.mock.calls, 1)[1]).toEqual(
+    requiredAt(save.mock.calls, 0)[1],
+  );
 });
 
 it.each([
@@ -338,7 +343,7 @@ it("saves the selected completion sound and disables selection when muted", asyn
   });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
-  expect(save.mock.calls[0][1].body.settings).toMatchObject({
+  expect(requiredAt(save.mock.calls, 0)[1].body.settings).toMatchObject({
     timerSound: "bell",
     sound: true,
   });
@@ -406,8 +411,8 @@ it("saves settings and notification drafts together in one command", async () =>
   });
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
-  expect(execute.mock.calls[0][0]).toBe("/settings/workspace");
-  expect(execute.mock.calls[0][1].body).toMatchObject({
+  expect(requiredAt(execute.mock.calls, 0)[0]).toBe("/settings/workspace");
+  expect(requiredAt(execute.mock.calls, 0)[1].body).toMatchObject({
     settings: { soundVolume: 60, expectedRevision: 4 },
     notifications: { taskStart: true, expectedRevision: 2 },
   });
@@ -745,7 +750,7 @@ it.each([
     fireEvent.change(lead, { target: { value: "20" } });
     fireEvent.click(save);
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
-    expect(execute.mock.calls[0][1].body).toMatchObject({
+    expect(requiredAt(execute.mock.calls, 0)[1].body).toMatchObject({
       settings: { expectedRevision: settingsClean ? 5 : 4, soundVolume: 58 },
       notifications: {
         expectedRevision: notificationsClean ? 3 : 2,
@@ -884,7 +889,9 @@ it.each(["success", "conflict", "rejected", "ambiguous"] as const)(
     } else if (outcome === "ambiguous") {
       fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
       await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-      expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+      expect(requiredAt(execute.mock.calls, 1)).toEqual(
+        requiredAt(execute.mock.calls, 0),
+      );
     } else if (outcome === "conflict") {
       expect(
         screen.getByRole("button", {
@@ -899,10 +906,12 @@ it.each(["success", "conflict", "rejected", "ambiguous"] as const)(
       });
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
       await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-      expect(execute.mock.calls[1][1].key).not.toBe(
-        execute.mock.calls[0][1].key,
+      expect(requiredAt(execute.mock.calls, 1)[1].key).not.toBe(
+        requiredAt(execute.mock.calls, 0)[1].key,
       );
-      expect(execute.mock.calls[1][1].body.notifications.taskStart).toBe(true);
+      expect(
+        requiredAt(execute.mock.calls, 1)[1].body.notifications.taskStart,
+      ).toBe(true);
     }
   },
 );
@@ -949,11 +958,11 @@ it("retries a legacy submission without adding missing optional sound fields to 
   expect(screen.getByLabelText("Sound volume")).toHaveValue("75");
   fireEvent.click(retry);
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
-  expect(execute.mock.calls[0][1]).toMatchObject({
+  expect(requiredAt(execute.mock.calls, 0)[1]).toMatchObject({
     key: options.key,
     method: options.method,
   });
-  expect(JSON.stringify(execute.mock.calls[0][1].body)).toBe(
+  expect(JSON.stringify(requiredAt(execute.mock.calls, 0)[1].body)).toBe(
     JSON.stringify(options.body),
   );
 });
@@ -1070,7 +1079,9 @@ it("can resolve both historical uncertain commands without starting a second dev
   );
   fireEvent.click(await screen.findByRole("button", { name: "Retry save" }));
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
-  expect(execute.mock.calls[0][1].key).toBe("original-workspace-settings-key");
+  expect(requiredAt(execute.mock.calls, 0)[1].key).toBe(
+    "original-workspace-settings-key",
+  );
   fireEvent.click(sectionSummary("Notifications"));
   const retryDevice = await screen.findByRole("button", {
     name: "Retry unconfirmed device change",
@@ -1078,7 +1089,9 @@ it("can resolve both historical uncertain commands without starting a second dev
   await waitFor(() => expect(retryDevice).toBeEnabled());
   fireEvent.click(retryDevice);
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-  expect(execute.mock.calls[1][1].key).toBe("original-device-change-key");
+  expect(requiredAt(execute.mock.calls, 1)[1].key).toBe(
+    "original-device-change-key",
+  );
 });
 
 it("rebases an explicitly reapplied submission onto revisions that advanced during recovery reads", async () => {
@@ -1128,11 +1141,13 @@ it("rebases an explicitly reapplied submission onto revisions that advanced duri
   await waitFor(() => expect(save).toBeEnabled());
   fireEvent.click(save);
   await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
-  expect(execute.mock.calls[1][1].body).toMatchObject({
+  expect(requiredAt(execute.mock.calls, 1)[1].body).toMatchObject({
     settings: { expectedRevision: 12, appearance: "dark" },
     notifications: { expectedRevision: 10, taskStart: true },
   });
-  expect(execute.mock.calls[1][1].key).not.toBe(execute.mock.calls[0][1].key);
+  expect(requiredAt(execute.mock.calls, 1)[1].key).not.toBe(
+    requiredAt(execute.mock.calls, 0)[1].key,
+  );
 });
 
 it.each([

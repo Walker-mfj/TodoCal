@@ -1,3 +1,4 @@
+import { requiredAt } from "../../../tests/requiredAt";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -66,7 +67,7 @@ it("admits once across observers, publishes after unmount, and suppresses the ab
   await waitFor(() => expect(second.result.current.busy).toBe(true));
   expect(second.result.current.uncertain).toBe(false);
   expect(execute).toHaveBeenCalledTimes(1);
-  expect(execute.mock.calls[0][1].body.name).toBe("Original");
+  expect(requiredAt(execute.mock.calls, 0)[1].body.name).toBe("Original");
   first.unmount();
   await act(async () => {
     reply.settle({ id: "saved" });
@@ -232,5 +233,7 @@ it("refuses offline admission and preserves the exact request through quota fail
   const restored = mount(execute);
   await act(() => restored.result.current.retry());
   expect(execute).toHaveBeenCalledTimes(2);
-  expect(execute.mock.calls[0]).toEqual(execute.mock.calls[1]);
+  expect(requiredAt(execute.mock.calls, 0)).toEqual(
+    requiredAt(execute.mock.calls, 1),
+  );
 });

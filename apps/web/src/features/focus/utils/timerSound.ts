@@ -16,7 +16,7 @@ type Note = [
   duration: number,
   volume: number,
 ];
-const melodies: Record<string, Note[]> = {
+const melodies = {
   classic: [[660, 0, 0.6, 0.08]],
   bell: [
     [880, 0, 1.4, 0.08],
@@ -54,7 +54,7 @@ const melodies: Record<string, Note[]> = {
     [880, 0.24, 0.16, 0.06],
     [1174.66, 0.48, 0.3, 0.06],
   ],
-};
+} satisfies Record<(typeof timerSounds)[number]["value"], Note[]>;
 
 export function playTimerSound(
   ctx: AudioContext,
@@ -64,7 +64,9 @@ export function playTimerSound(
   const nodes: OscillatorNode[] = [];
   const level = Math.max(0, Math.min(100, volume)) / 75;
   if (level === 0) return () => {};
-  const notes = melodies[sound] ?? melodies.classic;
+  const name =
+    timerSounds.find(({ value }) => value === sound)?.value ?? "classic";
+  const notes = melodies[name];
   const originalDuration = Math.max(
     ...notes.map(([, offset, duration]) => offset + duration),
   );

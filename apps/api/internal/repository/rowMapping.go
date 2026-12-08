@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -11,52 +10,20 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// collect closes the cursor before services issue another query on the same transaction.
-func collect[T any](rows pgx.Rows, scan func(pgx.Row) (T, error)) ([]T, error) {
-	defer rows.Close()
-	values := []T{}
-	for rows.Next() {
-		value, err := scan(rows)
-		if err != nil {
-			return nil, err
-		}
-		values = append(values, value)
-	}
-	return values, rows.Err()
-}
-func scanString(row pgx.Row) (v string, err error) { err = row.Scan(&v); return }
-func scanGroup(row pgx.Row) (g models.Group, err error) {
+func scanGroup(row pgx.CollectableRow) (g models.Group, err error) {
 	err = row.Scan(&g.ID, &g.Name, &g.Color, &g.Revision)
 	return
 }
-func scanWarning(row pgx.Row) (map[string]string, error) {
+func scanWarning(row pgx.CollectableRow) (map[string]string, error) {
 	var id, date, reason string
 	err := row.Scan(&id, &date, &reason)
 	return map[string]string{"seriesId": id, "date": date, "reason": reason}, err
 }
-func scanHistoricalTask(row pgx.Row) (v models.Task, err error) {
-	var raw []byte
-	if err = row.Scan(&raw); err == nil {
-		err = json.Unmarshal(raw, &v)
-	}
-	return
-}
-func scanSnapshotEntry(row pgx.Row) (v models.Entry, err error) {
-	var raw []byte
-	if err = row.Scan(&raw); err == nil {
-		err = json.Unmarshal(raw, &v)
-	}
-	return
-}
-func scanMaterializableSeries(row pgx.Row) (sr models.Series, err error) {
-	var raw []byte
+func scanMaterializableSeries(row pgx.CollectableRow) (sr models.Series, err error) {
 	var start string
 	var group *string
-	err = row.Scan(&sr.ID, &raw, &group, &start, &sr.Cadence, &sr.IntervalDays, &sr.EndDate, &sr.StoppedAfter, &sr.Offset, &sr.DeadlineTime, &sr.CreatedAt, &sr.ScheduleOffset, &sr.Timezone)
+	err = row.Scan(&sr.ID, &sr.Task, &group, &start, &sr.Cadence, &sr.IntervalDays, &sr.EndDate, &sr.StoppedAfter, &sr.Offset, &sr.DeadlineTime, &sr.CreatedAt, &sr.ScheduleOffset, &sr.Timezone)
 	if err != nil {
-		return
-	}
-	if err = json.Unmarshal(raw, &sr.Task); err != nil {
 		return
 	}
 	if sr.Task.ScheduledDate != nil && sr.Task.ScheduledEndDate != nil {
@@ -81,7 +48,7 @@ type FocusInterval struct {
 	End                 *time.Time
 }
 
-func scanFocusInterval(row pgx.Row) (v FocusInterval, err error) {
+func scanFocusInterval(row pgx.CollectableRow) (v FocusInterval, err error) {
 	err = row.Scan(&v.ID, &v.Title, &v.Status, &v.Target, &v.Accumulated, &v.Ended, &v.Pomodoros, &v.SessionStarted, &v.Start, &v.End)
 	return
 }

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	"focuscalendar/internal/models"
 	"github.com/jackc/pgx/v5"
 	"time"
@@ -27,13 +26,9 @@ func ListComparisonTaskStates(ctx context.Context, db DBTX, user, date, zone str
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Entry, error) {
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Entry, error) {
 		var entry models.Entry
-		var raw []byte
-		if err := row.Scan(&raw, &entry.Timezone); err != nil {
-			return entry, err
-		}
-		err := json.Unmarshal(raw, &entry.Task)
+		err := row.Scan(&entry.Task, &entry.Timezone)
 		return entry, err
 	})
 }

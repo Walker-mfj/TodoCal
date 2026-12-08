@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -119,32 +118,25 @@ func refreshResponseCipher(token string) (cipher.AEAD, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cipher.NewGCM(block)
+	return cipher.NewGCMWithRandomNonce(block)
 }
 func sealRefreshResponse(token, family string, out SessionResult) ([]byte, error) {
 	aead, err := refreshResponseCipher(token)
 	if err != nil {
 		return nil, err
 	}
-	nonce := make([]byte, aead.NonceSize())
-	if _, err = rand.Read(nonce); err != nil {
-		return nil, err
-	}
 	body, err := json.Marshal([2]string{out.Token, out.Refresh})
 	if err != nil {
 		return nil, err
 	}
-	return aead.Seal(nonce, nonce, body, []byte(family)), nil
+	return aead.Seal(nil, nil, body, []byte(family)), nil
 }
 func readRefreshResponse(token, family string, response []byte, out *SessionResult) error {
 	aead, err := refreshResponseCipher(token)
 	if err != nil {
 		return err
 	}
-	if len(response) < aead.NonceSize() {
-		return errors.New("invalid refresh retry response")
-	}
-	body, err := aead.Open(nil, response[:aead.NonceSize()], response[aead.NonceSize():], []byte(family))
+	body, err := aead.Open(nil, nil, response, []byte(family))
 	if err != nil {
 		return err
 	}

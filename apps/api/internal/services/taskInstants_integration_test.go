@@ -8,6 +8,7 @@ import (
 	"focuscalendar/internal/services"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -108,7 +109,7 @@ func TestTaskInstantsTimezoneCalendarRecurrenceAndUndo(t *testing.T) {
 	}
 	// Query only the second day: the overnight task still appears exactly once.
 	run(func(tx pgx.Tx, zone string, at time.Time) error {
-		out, e := services.CalendarCommand(ctx, tx, principal, zone, at, nil, services.Parameters{Query: services.Values{"from": {"2030-04-02"}, "to": {"2030-04-03"}}})
+		out, e := services.CalendarCommand(ctx, tx, principal, zone, at, nil, services.Parameters{Query: url.Values{"from": {"2030-04-02"}, "to": {"2030-04-03"}}})
 		if e != nil {
 			return e
 		}

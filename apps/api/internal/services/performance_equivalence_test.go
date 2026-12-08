@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"sort"
 	"strings"
@@ -50,7 +51,7 @@ func executeCalendarPerformance(ctx context.Context, tx pgx.Tx, user, state stri
 			}
 		}
 	}
-	params := services.Parameters{Query: services.Values{"from": {"2030-03-01"}, "to": {localdate.Add("2030-03-01", days)}}}
+	params := services.Parameters{Query: url.Values{"from": {"2030-03-01"}, "to": {localdate.Add("2030-03-01", days)}}}
 	return services.CalendarCommand(ctx, tx, services.Principal{User: models.User{ID: user}}, "UTC", performanceClock, nil, params)
 }
 

@@ -71,5 +71,7 @@ func ListTaskFocusSessions(ctx context.Context, db DBTX, userID string, taskID s
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (*models.FocusSession, error) { return ScanFocus(row) })
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*models.FocusSession, error) {
+		return ScanFocus(row)
+	})
 }

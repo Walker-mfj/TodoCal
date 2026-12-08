@@ -11,5 +11,5 @@ func ListInvalidTimeExceptions(ctx context.Context, db DBTX, userID string, from
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (map[string]string, error) { return scanWarning(row) })
+	return pgx.CollectRows(rows, scanWarning)
 }

@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"focuscalendar/internal/models"
-
-	"github.com/jackc/pgx/v5"
 )
 
 func ListTasks(ctx context.Context, db DBTX, userID string, cursor string, search string, priority string, status string, groupID string, view string, today string, now time.Time, limit int) ([]models.Task, error) {
@@ -21,7 +19,7 @@ func ListTasks(ctx context.Context, db DBTX, userID string, cursor string, searc
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return ScanTask(row) })
+	return collectTasks(rows)
 }
 
 // Half-open overlap includes overnight events beginning before the visible range.
@@ -33,5 +31,5 @@ func ListCalendarTasks(ctx context.Context, db DBTX, user, from, to string, star
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return ScanTask(row) })
+	return collectTasks(rows)
 }

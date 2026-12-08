@@ -36,17 +36,14 @@ func ListPushDevices(ctx context.Context, tx pgx.Tx, user, session string, now t
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
-	out := []PushDevice{}
-	for rows.Next() {
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (PushDevice, error) {
 		var d PushDevice
 		var endpoint string
-		if e = rows.Scan(&d.ID, &d.CreatedAt, &d.CurrentDevice, &d.DeviceName, &endpoint); e != nil {
-			return nil, e
+		if err := row.Scan(&d.ID, &d.CreatedAt, &d.CurrentDevice, &d.DeviceName, &endpoint); err != nil {
+			return d, err
 		}
 		hash := sha256.Sum256([]byte(endpoint))
 		d.EndpointHash = hex.EncodeToString(hash[:])
-		out = append(out, d)
-	}
-	return out, rows.Err()
+		return d, nil
+	})
 }

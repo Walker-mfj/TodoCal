@@ -36,3 +36,9 @@ func ScanTask(row pgx.Row) (models.Task, error) {
 	}
 	return t, err
 }
+
+func collectTasks(rows pgx.Rows) ([]models.Task, error) {
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (models.Task, error) {
+		return ScanTask(row)
+	})
+}

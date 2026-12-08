@@ -19,7 +19,7 @@ func ListGroups(ctx context.Context, db DBTX, userID string) ([]models.Group, er
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Group, error) { return scanGroup(row) })
+	return pgx.CollectRows(rows, scanGroup)
 }
 
 func InsertGroup(ctx context.Context, db DBTX, userID string, groupID string, name string, color string) (pgconn.CommandTag, error) {
@@ -35,7 +35,7 @@ func ListGroupTasks(ctx context.Context, db DBTX, userID string, groupID string)
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return ScanTask(row) })
+	return collectTasks(rows)
 }
 
 func UnlinkGroupTasks(ctx context.Context, db DBTX, userID string, groupID string, now time.Time) (pgconn.CommandTag, error) {

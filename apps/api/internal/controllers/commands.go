@@ -77,5 +77,5 @@ func (s *Server) view(w http.ResponseWriter, r *http.Request, op services.Query)
 }
 
 func parameters(r *http.Request) services.Parameters {
-	return services.Parameters{ID: r.PathValue("id"), Action: r.PathValue("action"), Date: r.PathValue("date"), Query: services.Values(r.URL.Query())}
+	return services.Parameters{ID: r.PathValue("id"), Action: r.PathValue("action"), Date: r.PathValue("date"), Query: r.URL.Query()}
 }

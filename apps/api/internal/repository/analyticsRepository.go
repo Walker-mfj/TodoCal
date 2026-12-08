@@ -12,7 +12,7 @@ func ListCompletedTaskIDs(ctx context.Context, db DBTX, userID string, date stri
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (string, error) { return scanString(row) })
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 func ListFocusIntervals(ctx context.Context, db DBTX, userID string, start time.Time, end time.Time) ([]FocusInterval, error) {
@@ -20,7 +20,7 @@ func ListFocusIntervals(ctx context.Context, db DBTX, userID string, start time.
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (FocusInterval, error) { return scanFocusInterval(row) })
+	return pgx.CollectRows(rows, scanFocusInterval)
 }
 
 // ListCompletedTaskIDsRange retains current completion/reopen semantics and

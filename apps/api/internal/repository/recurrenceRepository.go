@@ -24,7 +24,7 @@ func ListMaterializableSeries(ctx context.Context, db DBTX, userID string, from 
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Series, error) { return scanMaterializableSeries(row) })
+	return pgx.CollectRows(rows, scanMaterializableSeries)
 }
 
 // OccurrenceSlot carries both the immutable series slot and its resolved report date.
@@ -54,7 +54,7 @@ func OccurrencesMaterialized(ctx context.Context, db DBTX, user, series string, 
 		if err != nil {
 			return nil, err
 		}
-		found, err := collect(rows, func(row pgx.Row) (bool, error) { var v bool; err := row.Scan(&v); return v, err })
+		found, err := pgx.CollectRows(rows, pgx.RowTo[bool])
 		if err != nil {
 			return nil, err
 		}
@@ -84,7 +84,7 @@ func ListStoppableTasks(ctx context.Context, db DBTX, userID string, seriesID st
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return ScanTask(row) })
+	return collectTasks(rows)
 }
 
 func SaveSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID string, undo []byte) (pgconn.CommandTag, error) {
@@ -100,7 +100,7 @@ func ListEditableOccurrences(ctx context.Context, db DBTX, userID string, series
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(row pgx.Row) (models.Task, error) { return ScanTask(row) })
+	return collectTasks(rows)
 }
 
 func ReadSeriesStartDate(ctx context.Context, db DBTX, userID string, seriesID string, resultAnchor *string) error {

@@ -7,6 +7,7 @@ import (
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/perftest"
 	"focuscalendar/internal/services"
+	"net/url"
 	"os"
 	"sync/atomic"
 	"testing"
@@ -157,7 +158,7 @@ func (f *committedPerformanceFixture) calendar(ctx context.Context, days int) (a
 	var out any
 	err := services.WithTx(ctx, f.pool, f.user, func() time.Time { return performanceClock }, func(tx pgx.Tx, zone string, now time.Time) error {
 		var err error
-		params := services.Parameters{Query: services.Values{"from": {"2030-03-01"}, "to": {localdate.Add("2030-03-01", days)}}}
+		params := services.Parameters{Query: url.Values{"from": {"2030-03-01"}, "to": {localdate.Add("2030-03-01", days)}}}
 		out, err = services.CalendarCommand(ctx, tx, services.Principal{User: models.User{ID: f.user}}, zone, now, nil, params)
 		return err
 	})

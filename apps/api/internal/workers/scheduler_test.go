@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -36,107 +37,125 @@ func await(t *testing.T, ch <-chan struct{}) {
 	}
 }
 
-func TestSchedulerFocusRunsWhileDispatchBlocked(t *testing.T) {
-	b := &schedulerBackend{due: Deadlines{Dispatch: time.Now(), Focus: time.Now().Add(30 * time.Millisecond)}}
-	started, focused := make(chan struct{}), make(chan struct{})
-	b.run = func(ctx context.Context, j Job) error {
-		if j == Dispatch {
-			close(started)
-			<-ctx.Done()
-			return ctx.Err()
-		}
-		b.mu.Lock()
-		b.due[j] = time.Time{}
-		b.mu.Unlock()
-		if j == Focus {
-			close(focused)
-		}
-		return nil
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	s := NewScheduler(b)
-	done := make(chan struct{})
-	go func() { defer close(done); s.Run(ctx) }()
-	await(t, started)
-	await(t, focused)
-	cancel()
-	await(t, done)
+func (b *schedulerBackend) checkQueries(t *testing.T, want int) {
+	t.Helper()
+	synctest.Wait()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.calls > 20 {
-		t.Fatalf("busy spin: %d queries", b.calls)
+	if b.calls != want {
+		t.Fatalf("queries = %d, want %d", b.calls, want)
 	}
+}
+
+func TestSchedulerFocusRunsWhileDispatchBlocked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := &schedulerBackend{due: Deadlines{Dispatch: time.Now(), Focus: time.Now().Add(30 * time.Millisecond)}}
+		started, focused := make(chan struct{}), make(chan struct{})
+		b.run = func(ctx context.Context, j Job) error {
+			if j == Dispatch {
+				close(started)
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			b.mu.Lock()
+			b.due[j] = time.Time{}
+			b.mu.Unlock()
+			if j == Focus {
+				close(focused)
+			}
+			return nil
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go NewScheduler(b).Run(ctx)
+		await(t, started)
+		b.checkQueries(t, 1)
+		await(t, focused)
+		b.checkQueries(t, 2)
+	})
 }
 
 func TestSchedulerWakeAndQueryRetryWithoutReconciliation(t *testing.T) {
-	b := &schedulerBackend{fail: 1}
-	fired := make(chan struct{})
-	b.run = func(_ context.Context, j Job) error {
+	synctest.Test(t, func(t *testing.T) {
+		b := &schedulerBackend{}
+		dispatched := make(chan struct{})
+		b.run = func(_ context.Context, j Job) error {
+			b.mu.Lock()
+			b.due[j] = time.Time{}
+			b.mu.Unlock()
+			if j == Dispatch {
+				close(dispatched)
+			}
+			return nil
+		}
+		s := NewScheduler(b)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go s.Run(ctx)
+		b.checkQueries(t, 1)
 		b.mu.Lock()
-		b.due[j] = time.Time{}
+		b.due[Dispatch] = time.Now()
+		b.fail = 1
 		b.mu.Unlock()
-		close(fired)
-		return nil
-	}
-	s := NewScheduler(b)
-	s.retryBase = 5 * time.Millisecond
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() { defer close(done); s.Run(ctx) }()
-	b.mu.Lock()
-	b.due[Dispatch] = time.Now()
-	b.mu.Unlock()
-	s.Wake()
-	await(t, fired)
-	cancel()
-	await(t, done)
+		s.Wake()
+		b.checkQueries(t, 2)
+		time.Sleep(s.retryBase - time.Nanosecond)
+		b.checkQueries(t, 2)
+		await(t, dispatched)
+		b.checkQueries(t, 4)
+	})
 }
 
 func TestSchedulerRetriesFailedWorkAndCoalescesWakes(t *testing.T) {
-	b := &schedulerBackend{due: Deadlines{Focus: time.Now()}}
-	fired := make(chan struct{})
-	attempts := 0
-	b.run = func(_ context.Context, j Job) error {
-		attempts++
-		if attempts == 1 {
-			return errors.New("temporary")
+	synctest.Test(t, func(t *testing.T) {
+		b := &schedulerBackend{}
+		s := NewScheduler(b)
+		var attempts int
+		b.run = func(_ context.Context, j Job) error {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			attempts++
+			if attempts == 1 {
+				return errors.New("temporary")
+			}
+			b.due[j] = time.Time{}
+			return nil
 		}
+		for range 100 {
+			s.Wake()
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go s.Run(ctx)
+		b.checkQueries(t, 2)
 		b.mu.Lock()
-		b.due[j] = time.Time{}
+		b.due[Focus] = time.Now()
 		b.mu.Unlock()
-		close(fired)
-		return nil
-	}
-	s := NewScheduler(b)
-	s.retryBase = 5 * time.Millisecond
-	for i := 0; i < 100; i++ {
 		s.Wake()
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() { defer close(done); s.Run(ctx) }()
-	await(t, fired)
-	cancel()
-	await(t, done)
-	if attempts != 2 {
-		t.Fatalf("attempts = %d", attempts)
-	}
+		b.checkQueries(t, 4)
+		time.Sleep(s.retryBase + s.retryBase/4)
+		b.checkQueries(t, 5)
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if attempts != 2 {
+			t.Fatalf("attempts = %d", attempts)
+		}
+	})
 }
 
 func TestSchedulerIdleWaitsForReconciliation(t *testing.T) {
-	b := &schedulerBackend{}
-	b.run = func(context.Context, Job) error { return nil }
-	s := NewScheduler(b)
-	s.reconcile = 30 * time.Millisecond
-	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
-	defer cancel()
-	s.Run(ctx)
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.calls < 2 || b.calls > 5 {
-		t.Fatalf("idle queries = %d", b.calls)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		b := &schedulerBackend{}
+		s := NewScheduler(b)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go s.Run(ctx)
+		b.checkQueries(t, 1)
+		for i := 1; i <= 3; i++ {
+			time.Sleep(s.reconcile - time.Nanosecond)
+			b.checkQueries(t, i)
+			time.Sleep(time.Nanosecond)
+			b.checkQueries(t, i+1)
+		}
+	})
 }

@@ -102,3 +102,16 @@ test('long job lists stay within Slack section limits', () => {
   const jobs = Array.from({ length: 200 }, () => ({ name: 'x'.repeat(500), conclusion: 'failure' }));
   assert.ok(payload(event().workflow_run, repo, jobs).blocks[0].text.text.length < 3000);
 });
+
+test('dynamic scheduled run names still deliver failure alerts', async () => {
+  for (const name of ['Performance scheduled nightly', 'Performance scheduled weekly']) {
+    let posts = 0;
+    const result = await notify(event({ name }), { ...env, GH_TOKEN: '' }, async () => {
+      posts++;
+      return { status: 200, text: async () => 'ok' };
+    });
+    assert.equal(result, 'Slack failure alert delivered.');
+    assert.equal(posts, 1);
+  }
+  assert.equal(failedRun(event({ name: 'Scheduled performance measurements', path: '.github/workflows/ci.yml' }), repo), null);
+});

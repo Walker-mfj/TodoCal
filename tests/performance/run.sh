@@ -81,8 +81,8 @@ case "${1:-help}" in
     result="$out/$label"
     [[ ! -e "$result" && ! -e "$out/$label.txt" ]] || { echo 'Result label already exists; choose a new label.' >&2; exit 2; }
     pending=$(mktemp -d "$out/.$label.XXXXXX")
-    # The safety/fixture test checks the marker and emptiness before the legacy
-    # benchmark (which predates these stronger guards) opens its connection.
+    # Check the database marker and emptiness before any report/Calendar
+    # benchmark opens its own fixture connection.
     (cd apps/api && go test -count=1 ./internal/perftest)
     if [[ $1 == bench-transaction ]]; then
       (cd apps/api && go test -count=1 ./internal/services -run '^TestPerformanceTransaction')
@@ -98,7 +98,7 @@ case "${1:-help}" in
       if [[ $1 == bench-transaction ]]; then
         echo 'transaction fixture v1; 150/1000 base tasks + bounded daily series + 3 completed focus sessions; UTC; fixture recreated and ANALYZE outside timing; full WithTx commits; query/control SQL tracer included; scheduler hooks/workers off; no HTTP'
       else
-        echo 'family=DayReportRange; frozen legacy/current #63 report fixture; no seed parameter; rollback transaction'
+        echo 'family=DayReportRange; current LoadDayReports on the frozen #63 report fixture; no seed parameter; rollback transaction'
         echo 'family=CalendarPerformance; calendar-service-v1; seed 65; savepoint restore outside timing'
       fi
       echo 'Effective runtime pool capacities follow below (reported by each benchmark family).'

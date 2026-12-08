@@ -26,7 +26,7 @@ The explicit harness allowlists the `internal/services` performance benchmarks,
 fixture helpers and equivalence tests, plus the `internal/perftest` fixture and
 guard files. Revision-specific
 service test files are removed only inside the temporary worktrees. All production
-service code and dependency manifests come from the selected revisions. Legacy
+service code and dependency manifests come from the selected revisions. The separate
 `BenchmarkDayReportRange`, located in a different integration test file, is not
 part of this comparison. The fixed matrix has 40 cases: 16 CalendarPerformance
 and 24 TransactionalPerformance cases. Skipped or missing cases fail the run.

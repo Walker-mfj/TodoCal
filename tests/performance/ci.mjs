@@ -59,9 +59,9 @@ function finite(value) {
 
 export function expectedCases(family) {
   const cases = new Set();
-  if (family === 'legacy') {
-    for (const n of [0, 150, 1000]) for (const d of [1, 7, 42, 93]) for (const legacy of ['true', 'false']) {
-      cases.add(`BenchmarkDayReportRange/tasks_${n}/days_${d}/legacy_${legacy}`);
+  if (family === 'report') {
+    for (const n of [0, 150, 1000]) for (const d of [1, 7, 42, 93]) {
+      cases.add(`BenchmarkDayReportRange/tasks_${n}/days_${d}`);
     }
   } else if (family === 'calendar' || family === 'transaction') {
     for (const n of [150, 1000]) for (const state of ['settled', 'unsettled']) {
@@ -140,7 +140,7 @@ export function report(experiment, status, root, candidate, baseline) {
   if (experiment === 'benchmark') {
     const combined = {};
     for (const label of ['ci-benchmark', 'ci-transaction']) {
-      const expected = label === 'ci-transaction' ? expectedCases('transaction') : union(expectedCases('legacy'), expectedCases('calendar'));
+      const expected = label === 'ci-transaction' ? expectedCases('transaction') : union(expectedCases('report'), expectedCases('calendar'));
       Object.assign(combined, benchmarkRows(join(root, label, 'benchmarks.txt'), expected));
     }
     lines.push('Correctness preflight and benchmark commands passed. Medians within this run only;',

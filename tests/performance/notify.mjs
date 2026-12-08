@@ -4,9 +4,11 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const workflows = new Map([
-  ['Scheduled performance measurements', '.github/workflows/performance-scheduled.yml'],
-  ['Manual performance experiments', '.github/workflows/performance.yml'],
+// Run names can be dynamic (for example "Performance scheduled nightly").
+// Identify watched workflows by their stable repository path instead.
+const workflows = new Set([
+  '.github/workflows/performance-scheduled.yml',
+  '.github/workflows/performance.yml',
 ]);
 const failures = new Set(['failure', 'timed_out']);
 const bounded = (text, limit) => String(text ?? 'unknown').replace(/[\r\n\t]/g, ' ').slice(0, limit);
@@ -17,7 +19,7 @@ export function failedRun(event, repository) {
   const run = event.workflow_run;
   if (event.action !== 'completed' || run?.status !== 'completed' || !failures.has(run?.conclusion)
       || run?.head_repository?.full_name !== repository || !['schedule', 'workflow_dispatch'].includes(run?.event)
-      || !workflows.has(run?.name) || workflows.get(run?.name) !== run?.path) return null;
+      || !workflows.has(run?.path)) return null;
   if (!Number.isSafeInteger(run.id) || run.id <= 0 || !Number.isSafeInteger(run.run_attempt) || run.run_attempt <= 0
       || typeof run.head_sha !== 'string' || run.head_sha.length !== 40 || !/^[0-9a-f]{40}$/.test(run.head_sha)) throw new Error('Invalid failed-run metadata');
   return run;
@@ -31,7 +33,7 @@ export function payload(run, repository, jobs) {
   else if (jobs) detail = 'Failed jobs: no failure details returned; inspect the run.';
   const text = [
     'TodoCal performance workflow failed',
-    `${run.name} — ${run.conclusion}`,
+    `${bounded(run.name, 160)} — ${run.conclusion}`,
     `Repository: ${repository}`,
     `Branch: ${bounded(run.head_branch, 120)}`,
     `Workflow revision: ${run.head_sha.slice(0, 12)}`,

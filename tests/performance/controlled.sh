@@ -64,7 +64,8 @@ done
 cp -R "$work/harness" "$pending/harness"
 (cd "$work/harness"; for file in "${harness[@]}"; do sha256sum "$file"; done) > "$pending/harness.sha256"
 {
-  echo 'protocol=controlled-v1'
+  echo 'protocol=controlled-v2'
+  echo 'maintenance=synchronous VACUUM (ANALYZE), bounded to 2m and excluded from timing; before each Calendar fixture transaction and after each Transactional fixture reset; no VACUUM FULL; no autovacuum setting changes'
   echo 'schema_policy=identical migration tree and migrate.go git objects required'
   echo "baseline=$baseline"
   echo "candidate=$candidate"

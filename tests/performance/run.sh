@@ -95,8 +95,9 @@ case "${1:-help}" in
       compose exec -T postgres psql -U todocal_perf -d todocal_perf_test -Atc 'SELECT version(); SHOW shared_buffers; SHOW max_connections;'
       echo "benchmark=$benchmark"
       echo 'as-of 2030-03-20T12:00:00Z; telemetry tracer on, exporters off; 6 repetitions, 3 iterations each; sequential workload; cache_policy=no flush; cache_state=unmeasured'
+      echo 'maintenance=CalendarPerformance before fixture transactions, TransactionalPerformance after fixture resets: synchronous VACUUM (ANALYZE), bounded to 2m, outside timing'
       if [[ $1 == bench-transaction ]]; then
-        echo 'transaction fixture v1; 150/1000 base tasks + bounded daily series + 3 completed focus sessions; UTC; fixture recreated and ANALYZE outside timing; full WithTx commits; query/control SQL tracer included; scheduler hooks/workers off; no HTTP'
+        echo 'transaction fixture v1; 150/1000 base tasks + bounded daily series + 3 completed focus sessions; UTC; fixture recreated and VACUUM (ANALYZE) outside timing; full WithTx commits; query/control SQL tracer included; scheduler hooks/workers off; no HTTP'
       else
         echo 'family=DayReportRange; current LoadDayReports on the frozen #63 report fixture; no seed parameter; rollback transaction'
         echo 'family=CalendarPerformance; calendar-service-v1; seed 65; savepoint restore outside timing'

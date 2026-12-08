@@ -138,7 +138,18 @@ func (f *committedPerformanceFixture) reset(ctx context.Context) error {
 	if err = tx.Commit(ctx); err != nil {
 		return err
 	}
-	_, err = f.pool.Exec(ctx, "ANALYZE")
+	return vacuumPerformanceDatabase(ctx, f.pool)
+}
+
+// Only callers with a perftest.Open-guarded disposable pool may use this.
+// Run without an open fixture transaction and outside benchmark timers. Unlike
+// repeated ANALYZE alone, synchronous VACUUM completes reclamation itself even
+// when its lock request interrupts an ordinary autovacuum. Never use VACUUM FULL:
+// this is maintenance of reusable pages, not a physical snapshot/cache reset.
+func vacuumPerformanceDatabase(ctx context.Context, pool *pgxpool.Pool) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	_, err := pool.Exec(ctx, "VACUUM (ANALYZE)")
 	return err
 }
 
@@ -151,6 +162,44 @@ func (f *committedPerformanceFixture) calendar(ctx context.Context, days int) (a
 		return err
 	})
 	return out, err
+}
+
+// A fixture reset must reclaim committed delete/reseed churn, not merely
+// refresh planner estimates. The probe has autovacuum disabled so the test
+// cannot pass because background maintenance happened to run.
+func TestPerformanceTransactionResetReclaimsDeadRows(t *testing.T) {
+	f := newCommittedPerformanceFixture(t, 150, "unsettled")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if _, err := f.pool.Exec(ctx, "CREATE TABLE public.performance_vacuum_probe (id integer) WITH (autovacuum_enabled=false)"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if _, err := f.pool.Exec(cleanup, "DROP TABLE public.performance_vacuum_probe"); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := f.pool.Exec(ctx, "INSERT INTO public.performance_vacuum_probe SELECT generate_series(1,10000)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, "DELETE FROM public.performance_vacuum_probe"); err != nil {
+		t.Fatal(err)
+	}
+	var before, after int64
+	if err := f.pool.QueryRow(ctx, "SELECT pg_relation_size('public.performance_vacuum_probe')").Scan(&before); err != nil || before == 0 {
+		t.Fatalf("expected allocated dead-row pages: bytes=%d err=%v", before, err)
+	}
+	if err := f.reset(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.pool.QueryRow(ctx, "SELECT pg_relation_size('public.performance_vacuum_probe')").Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if after != 0 {
+		t.Fatalf("fixture reset left %d bytes of reclaimable dead rows (before=%d)", after, before)
+	}
 }
 
 func TestPerformanceTransactionRestoresColdState(t *testing.T) {

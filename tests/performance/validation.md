@@ -105,3 +105,27 @@ The unsettled 1,000-task monthly transaction now reports 1,446 queries/op split 
 Regression checks cover nested exclusive query attribution, inclusive durations, averaging across iterations, export allowlisting, competing worktree reset rejection, release after command failure, artifact publication, and required runtime metadata for each selected family. Go parent benchmark logs require `-v`; the runner now enables it and refuses publication if any selected family's metadata is missing. A separate verbose PostgreSQL smoke verifies real family log output, rather than relying only on shell stubs.
 
 CI now includes a dedicated `performance-correctness` job with Compose startup, sequential correctness tests, shell regressions and `if: always()` teardown, without timing benchmarks. Docker remains unavailable in the local environment; successful Compose execution must be confirmed from that job on the pushed commit. The host-local runner lock is shared per OS user across worktrees, but direct Go/SQL commands bypass it; stale locks after unhandled termination require manual verification/removal.
+
+## Controlled v2 maintenance validation (2026-12-08)
+
+Local PostgreSQL 18.3 in Docker, Go 1.26 and Apple M5: an investigation captured
+benchmark ANALYZE waiting on autovacuum, followed by cancellation of the same
+autovacuum PID on task_events and daily_plan_entries. The harness now completes
+synchronous VACUUM (ANALYZE) outside timing; see controlled.md for boundaries.
+The new regression failed with 368,640 bytes of reclaimable probe heap under the
+old setup and passed with maintenance, with probe autovacuum disabled.
+
+Both sides used production SHA `eb192b9b43713075639c73129cef6e79462abee6` and
+the identical updated harness: all 40 semantic preflight cases and 480 measured
+samples completed, with unchanged per-case query counts. Absolute baseline vs
+candidate median differences exceeded 10% in 3/40 cases (previous v1 run: 27/40);
+the median-difference range was -10.00% to +13.64% (previously -48.47% to +70.39%).
+Benchstat detected no significant sec/op difference for any case (six samples per
+side). This is a local repeatability check, not a production speedup claim or a
+portable noise threshold; the v1 and v2 runs were not randomized against each
+other and background/thermal/cache conditions remain uncontrolled.
+
+Artifacts: `.local/performance/vacuum-v2-same-sha-20261208/` contains raw samples,
+the exact captured harness/checksums, semantic evidence and `comparison.txt`.
+The final source additionally bounds regression-probe cleanup to 30 seconds;
+that test-cleanup-only edit does not change the benchmark paths captured here.

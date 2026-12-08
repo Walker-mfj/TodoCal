@@ -1,43 +1,50 @@
 "use client";
 import { Button } from "../../../shared/components/Button";
 import { ToastNotice } from "../../../shared/components/Toast";
-import type { useCommand } from "../../../shared/hooks/useCommand";
-import { usePendingAction } from "../../../shared/hooks/usePendingAction";
+import type { UseMutationResult } from "@tanstack/react-query";
+import type { TaskWrite } from "../../../features/tasks";
+import {
+  errorMessage,
+  isDefinitiveRejection,
+} from "../../../shared/api/apiClient";
+
 export function WorkspaceCommandNotice({
   message,
-  command,
+  mutation,
   connected,
   onRetry,
   onDismiss,
 }: {
   message: string;
-  command: ReturnType<typeof useCommand>;
+  mutation: UseMutationResult<unknown, Error, TaskWrite>;
   connected: boolean;
-  onRetry: () => Promise<void>;
+  onRetry: () => void;
   onDismiss: () => void;
 }) {
-  const actions = usePendingAction();
-  const retrying = actions.isPending("retry");
-  if (!retrying && !message && !command.error) return null;
+  const retrying = mutation.isPending && mutation.variables.retry;
+  const uncertain = mutation.isError && !isDefinitiveRejection(mutation.error);
+  const error = mutation.isError ? errorMessage(mutation.error) : "";
+  if (!retrying && !message && !error) return null;
   return (
     <ToastNotice
       key={retrying ? "pending" : "result"}
       tone={
         retrying
           ? "info"
-          : !command.error && message.startsWith("Confirm the pending save")
+          : !error && message.startsWith("Confirm the pending save")
             ? "warning"
             : "error"
       }
-      duration={retrying || command.uncertain ? 0 : undefined}
-      resetKey={retrying ? undefined : message || command.error}
+      dismissible={!uncertain}
+      duration={retrying || uncertain ? 0 : undefined}
+      resetKey={retrying ? undefined : message || error}
       onDismiss={onDismiss}
     >
-      {retrying ? "Confirming the previous request…" : message || command.error}
-      {(retrying || command.uncertain) && (
+      {retrying ? "Confirming the previous request…" : message || error}
+      {(retrying || uncertain) && (
         <Button
-          disabled={!connected || command.busy}
-          onClick={() => void actions.run("retry", onRetry)}
+          disabled={!connected || mutation.isPending}
+          onClick={onRetry}
           loading={retrying}
         >
           Retry request

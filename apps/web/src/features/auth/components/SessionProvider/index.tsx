@@ -258,7 +258,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (version !== epoch.current)
           throw new ApiError(401, "Account changed", "account_changed");
         if (options.backgroundInvalidation) void refreshAfterCommit();
-        else await client.invalidateQueries(affected);
+        else await refreshAfterCommit();
         if (version === epoch.current) channel.current?.postMessage("changed");
         return result;
       } catch (error) {

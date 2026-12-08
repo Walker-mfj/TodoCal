@@ -1,9 +1,18 @@
 "use client";
 import { Button } from "../../../../shared/components/Button";
 
-import type { Execute } from "../../../../shared/api/apiClient";
+import {
+  errorMessage,
+  isDefinitiveRejection,
+  type Execute,
+} from "../../../../shared/api/apiClient";
 import { ToastNotice } from "../../../../shared/components/Toast";
-import { useCommand } from "../../../../shared/hooks/useCommand";
+import {
+  useMutation,
+  useQueryClient,
+  useIsMutating,
+} from "@tanstack/react-query";
+import { taskMutationOptions } from "../../utils/taskMutation";
 
 export type RecoveryItem = {
   kind: "task" | "series";
@@ -11,30 +20,48 @@ export type RecoveryItem = {
   revision: number;
 };
 export function RecoveryToast({
+  owner,
   item,
   execute,
   connected,
   onRestored,
   onDismiss,
 }: {
+  owner: string;
   item: RecoveryItem;
   execute: Execute;
   connected: boolean;
   onRestored: () => void;
   onDismiss: () => void;
 }) {
-  const command = useCommand(execute);
-  const restore = () =>
-    void command.run(
-      `/${item.kind === "task" ? "tasks" : "series"}/${item.id}/restore`,
-      "POST",
-      { expectedRevision: item.revision },
-      onRestored,
+  const client = useQueryClient();
+  const options = taskMutationOptions(
+    owner,
+    `restore:${item.kind}:${item.id}:${item.revision}`,
+    execute,
+  );
+  const mutation = useMutation(options);
+  const busy = useIsMutating({ mutationKey: options.mutationKey }) > 0;
+  const uncertain = mutation.isError && !isDefinitiveRejection(mutation.error);
+  const restore = () => {
+    if (!connected || client.isMutating({ mutationKey: options.mutationKey }))
+      return;
+    mutation.mutate(
+      uncertain
+        ? { ...mutation.variables, retry: true }
+        : {
+            path: `/${item.kind === "task" ? "tasks" : "series"}/${item.id}/restore`,
+            method: "POST",
+            body: { expectedRevision: item.revision },
+            key: crypto.randomUUID(),
+          },
+      { onSuccess: onRestored },
     );
+  };
   return (
     <ToastNotice
-      tone={command.error ? "error" : "success"}
-      duration={command.busy || command.error ? 0 : 10000}
+      tone={mutation.isError ? "error" : "success"}
+      duration={busy || mutation.isError ? 0 : 10000}
       onDismiss={onDismiss}
     >
       <span>
@@ -42,13 +69,15 @@ export function RecoveryToast({
         ·{" "}
       </span>
       <Button
-        disabled={!connected || command.busy}
+        disabled={!connected || busy}
         onClick={restore}
-        loading={Boolean(command.busy)}
+        loading={mutation.isPending}
       >
-        {command.uncertain ? "Retry restore" : "Undo"}
+        {uncertain || (mutation.isPending && mutation.variables.retry)
+          ? "Retry restore"
+          : "Undo"}
       </Button>
-      {command.error && <p>{command.error}</p>}
+      {mutation.isError && <p>{errorMessage(mutation.error)}</p>}
     </ToastNotice>
   );
 }

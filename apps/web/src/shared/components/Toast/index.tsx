@@ -29,6 +29,7 @@ type Entry = {
   tone: Tone;
   children: ReactNode;
   duration: number;
+  dismissible?: boolean;
   close: () => void;
 };
 const Context = createContext<{
@@ -126,13 +127,15 @@ function ToastCard({ entry }: { entry: Entry }) {
       )}
       <Icon className={cx("toast-icon")} size={20} aria-hidden="true" />
       <div className={cx("toast-content")}>{entry.children}</div>
-      <Button
-        className={cx("toast-close")}
-        aria-label="Dismiss notification"
-        onClick={entry.close}
-      >
-        <X size={16} />
-      </Button>
+      {entry.dismissible !== false && (
+        <Button
+          className={cx("toast-close")}
+          aria-label="Dismiss notification"
+          onClick={entry.close}
+        >
+          <X size={16} />
+        </Button>
+      )}
     </div>
   );
 }
@@ -162,12 +165,14 @@ export function ToastNotice({
   tone = "info",
   duration,
   resetKey = "",
+  dismissible = true,
   onDismiss,
 }: {
   children: ReactNode;
   tone?: Tone;
   duration?: number;
   resetKey?: string;
+  dismissible?: boolean;
   onDismiss?: () => void;
 }) {
   const context = useContext(Context);
@@ -180,6 +185,7 @@ export function ToastNotice({
     if (dismissed === key) return;
     put({
       id: key,
+      dismissible,
       children,
       tone,
       duration:
@@ -190,7 +196,17 @@ export function ToastNotice({
         onDismiss?.();
       },
     });
-  }, [key, children, tone, duration, dismissed, put, remove, onDismiss]);
+  }, [
+    key,
+    children,
+    tone,
+    duration,
+    dismissible,
+    dismissed,
+    put,
+    remove,
+    onDismiss,
+  ]);
   useEffect(() => () => remove(key), [key, remove]);
   return null;
 }

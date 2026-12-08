@@ -26,8 +26,17 @@ import {
 import { useState } from "react";
 import { SidebarPanel } from "../../../../shared/components/SidebarPanel";
 import { useOwnedQuery } from "../../../auth";
-import { type Execute } from "../../../../shared/api/apiClient";
-import { useCommand } from "../../../../shared/hooks/useCommand";
+import {
+  errorMessage,
+  isDefinitiveRejection,
+  type Execute,
+} from "../../../../shared/api/apiClient";
+import {
+  useMutation,
+  useQueryClient,
+  useIsMutating,
+} from "@tanstack/react-query";
+import { taskMutationOptions, type TaskWrite } from "../../utils/taskMutation";
 import { taskSchedule } from "../../../../shared/utils/taskSchedule";
 import { dateLabel, today } from "../../../../shared/utils/dateUtils";
 import { CompletionTimeForm } from "./completionTimeForm";
@@ -44,6 +53,7 @@ import {
 import type { components } from "../../../../shared/api/apiTypes.generated";
 
 export function TaskDetail({
+  owner,
   task,
   historical,
   groups,
@@ -58,6 +68,7 @@ export function TaskDetail({
   zone = "UTC",
   defaultFocusMinutes = 25,
 }: {
+  owner: string;
   task: Task;
   historical: boolean;
   groups: Group[];
@@ -120,14 +131,31 @@ export function TaskDetail({
   ) : (
     groups.find((group) => group.id === task.groupId)?.name || "No group"
   );
-  const command = useCommand(execute);
+  const client = useQueryClient();
+  const options = taskMutationOptions(owner, `detail:${task.id}`, execute);
+  const mutation = useMutation(options);
+  const busy = useIsMutating({ mutationKey: options.mutationKey }) > 0;
+  const uncertain = mutation.isError && !isDefinitiveRejection(mutation.error);
+  const retrying = mutation.isPending && mutation.variables.retry;
   const actions = usePendingAction();
-  const runCommand = (...args: Parameters<typeof command.run>) =>
-    actions.run(`${args[1]}:${args[0]}`, () => command.run(...args));
+  function submit(write: TaskWrite) {
+    if (disabled || client.isMutating({ mutationKey: options.mutationKey }))
+      return;
+    mutation.mutate(write, { onSuccess: write.onConfirmed });
+  }
+  function save(
+    path: string,
+    method: TaskWrite["method"],
+    body: TaskWrite["body"],
+    onConfirmed: () => void,
+  ) {
+    if (!uncertain)
+      submit({ path, method, body, key: crypto.randomUUID(), onConfirmed });
+  }
 
   const [stopped, setStopped] = useState(false);
   const [confirmCompleted, setConfirmCompleted] = useState(false);
-  const locked = disabled || command.busy || command.uncertain;
+  const locked = disabled || busy || uncertain;
   const seriesZone = series.data?.timezone ?? zone;
   const compatibleSeriesZone = supportedBrowserTimezone(seriesZone);
   const stopDate = compatibleSeriesZone ? today(compatibleSeriesZone) : null;
@@ -137,7 +165,7 @@ export function TaskDetail({
       .toFormat("MMM d, yyyy HH:mm");
   const remove = () => {
     setDeleteChoice(false);
-    void runCommand(
+    void save(
       `/tasks/${task.id}`,
       "DELETE",
       { expectedRevision: task.revision },
@@ -156,7 +184,7 @@ export function TaskDetail({
     const seriesId = task.seriesId,
       revision = deletionPreview.data.seriesRevision;
     setDeleteChoice(false);
-    void runCommand(
+    void save(
       `/tasks/${task.id}`,
       "DELETE",
       {
@@ -177,7 +205,7 @@ export function TaskDetail({
       eyebrow={historical ? "HISTORICAL TASK" : "TASK DETAILS"}
       closeLabel="Close details"
       onClose={onClose}
-      disabled={command.busy}
+      disabled={busy}
     >
       <PriorityBadge priority={task.priority} />
       <h2 className={cx("task-title")}>{task.title}</h2>
@@ -276,9 +304,13 @@ export function TaskDetail({
           task={task}
           zone={zone}
           locked={locked}
-          saving={actions.isPending(`POST:/tasks/${task.id}/completion`)}
+          saving={
+            mutation.isPending &&
+            !retrying &&
+            mutation.variables.method === "POST"
+          }
           onSave={(completedAt) =>
-            void runCommand(
+            void save(
               `/tasks/${task.id}/completion`,
               "POST",
               { complete: true, completedAt, expectedRevision: task.revision },
@@ -296,9 +328,9 @@ export function TaskDetail({
         />
       )}
       <TaskFocusHistory focus={focus} zone={zone} />
-      {command.error && (
+      {mutation.isError && (
         <Alert tone="error" role="alert">
-          {command.error}
+          {errorMessage(mutation.error)}
         </Alert>
       )}
       <Button
@@ -310,15 +342,21 @@ export function TaskDetail({
           if (task.seriesId) setDeleteChoice(true);
           else remove();
         }}
-        loading={Boolean(actions.isPending(`DELETE:/tasks/${task.id}`))}
+        loading={
+          mutation.isPending &&
+          !retrying &&
+          mutation.variables.method === "DELETE"
+        }
       >
         Delete task
       </Button>
-      {command.uncertain && (
+      {(uncertain || retrying) && (
         <Button
-          disabled={command.busy}
-          onClick={() => void runCommand("", "", null)}
-          loading={Boolean(actions.isPending(":"))}
+          disabled={disabled || busy}
+          onClick={() => {
+            if (uncertain) submit({ ...mutation.variables, retry: true });
+          }}
+          loading={Boolean(retrying)}
         >
           Retry request
         </Button>

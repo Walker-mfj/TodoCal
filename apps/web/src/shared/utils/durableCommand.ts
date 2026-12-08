@@ -1,5 +1,6 @@
 export type Operation =
   | "workspace-settings"
+  | "timer"
   | "groups"
   | "notification-devices";
 export type DurableCommand<T> = {
@@ -36,7 +37,7 @@ export function decodeCommand<T>(
   if (raw === null) return null;
   try {
     const saved = JSON.parse(raw);
-    // Legacy useCommand serialized {path,options} under the same owner key.
+    // Older clients serialized {path,options} under the same owner key.
     const legacy = saved.schemaVersion === undefined && saved.options;
     const command = legacy
       ? {

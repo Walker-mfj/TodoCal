@@ -1,3 +1,4 @@
+import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ it("restores the deleted revision and dismisses only after success", async () =>
   render(
     <ToastProvider>
       <RecoveryToast
+        owner="owner"
         item={{ kind: "task", id: "task-1", revision: 8 }}
         execute={execute}
         connected
@@ -17,6 +19,7 @@ it("restores the deleted revision and dismisses only after success", async () =>
         onDismiss={() => {}}
       />
     </ToastProvider>,
+    { wrapper: QueryProvider },
   );
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   await waitFor(() =>
@@ -39,6 +42,7 @@ it("keeps retry available with the same idempotency key after an uncertain respo
   render(
     <ToastProvider>
       <RecoveryToast
+        owner="owner"
         item={{ kind: "series", id: "series-1", revision: 3 }}
         execute={execute}
         connected
@@ -46,6 +50,7 @@ it("keeps retry available with the same idempotency key after an uncertain respo
         onDismiss={() => {}}
       />
     </ToastProvider>,
+    { wrapper: QueryProvider },
   );
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   await userEvent.click(

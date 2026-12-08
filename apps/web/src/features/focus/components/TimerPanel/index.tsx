@@ -19,6 +19,7 @@ import { useRemaining } from "../../hooks/useRemaining";
 import { useFocusTasks } from "../../hooks/useFocusTasks";
 import { TimerTaskPicker } from "./timerTaskPicker";
 import { TimerClock } from "./timerClock";
+import { TimerRecoveryActions } from "../TimerRecoveryActions";
 export function TimerPanel({
   focus,
   task,
@@ -223,15 +224,7 @@ export function TimerPanel({
             {focus.command.error}
           </Alert>
         )}
-        {focus.command.uncertain && (
-          <Button
-            disabled={!focus.connected || focus.command.busy}
-            onClick={() => void actions.run("retry", focus.retry)}
-            loading={Boolean(actions.isPending("retry") && focus.connected)}
-          >
-            Retry timer action
-          </Button>
-        )}
+        <TimerRecoveryActions focus={focus} />
         {focus.query.error && (
           <Button
             onClick={() =>

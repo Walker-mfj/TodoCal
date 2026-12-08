@@ -16,7 +16,12 @@ import {
   SkeletonStack,
 } from "../../../../shared/components/Skeleton";
 import { useEffect, useRef, useState } from "react";
-import { useCommand } from "../../../../shared/hooks/useCommand";
+import { useDurableMutation } from "../../../../shared/hooks/useDurableMutation";
+import {
+  isDeviceChange,
+  subscriptionPath,
+  type DeviceChange,
+} from "./deviceCommand";
 import { errorMessage, type Execute } from "../../../../shared/api/apiClient";
 import {
   currentBrowserPushHash,
@@ -47,24 +52,32 @@ export function NotificationSettings({
   draft: NotificationPreferences;
   setDraft: (draft: NotificationPreferences) => void;
   execute: Execute;
-  reload: () => Promise<unknown>;
+  reload: () => Promise<NotificationState | null>;
   disabled: boolean;
   deviceActionsDisabled?: boolean;
   onPendingChange: (pending: boolean) => void;
 }) {
-  const [localHash, setLocalHash] = useState<string | null>(null);
-  const [checking, setChecking] = useState(true);
+  const devices = state.subscriptions;
+  const [inspection, setInspection] = useState<{
+    devices: NotificationState["subscriptions"];
+    hash: string | null;
+  } | null>(null);
+  const checking = inspection === null;
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
   const notifySuccess = useSuccessToast();
   const alive = useRef(false);
-  const command = useCommand(
+  const command = useDurableMutation<DeviceChange, unknown>({
+    owner,
+    operation: "notification-devices",
     execute,
-    `focus:command:${owner}:notification-devices`,
-  );
+    validate: isDeviceChange,
+  });
   const actions = usePendingAction();
-  const runCommand = (...args: Parameters<typeof command.run>) =>
-    actions.run(`${args[1]}:${args[0]}`, () => command.run(...args));
+  const preparingRef = useRef(false);
+  const refreshing = actions.isPending("refresh-devices");
+  const activeCommand =
+    command.busy && !command.retrying ? command.record?.command : null;
 
   useEffect(() => {
     alive.current = true;
@@ -75,14 +88,8 @@ export function NotificationSettings({
   useEffect(() => {
     let active = true;
     const check = async () => {
-      try {
-        const hash = await currentBrowserPushHash();
-        if (active) setLocalHash(hash);
-      } catch {
-        if (active) setLocalHash(null);
-      } finally {
-        if (active) setChecking(false);
-      }
+      const hash = await currentBrowserPushHash().catch(() => null);
+      if (active) setInspection({ devices, hash });
     };
     void check();
     window.addEventListener("focus", check);
@@ -92,59 +99,70 @@ export function NotificationSettings({
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [state]);
-  const pending = preparing || command.busy || command.uncertain;
+  }, [devices]);
+  const pending = preparing || command.busy || command.uncertain || refreshing;
   useEffect(() => {
     onPendingChange(pending);
   }, [pending, onPendingChange]);
-  const busy = disabled || pending || deviceActionsDisabled;
+  const deviceActionLocked =
+    disabled ||
+    deviceActionsDisabled ||
+    pending ||
+    command.blocked ||
+    command.conflict;
   const currentDevice = state.subscriptions.find(
-    (device) => device.endpointHash === localHash && device.currentDevice,
+    (device) =>
+      device.endpointHash === inspection?.hash && device.currentDevice,
   );
   function revokeButton(device: NotificationState["subscriptions"][number]) {
+    const path = `${subscriptionPath}/${device.id}`;
     return (
       <Button
         type="button"
-        disabled={busy}
+        disabled={deviceActionLocked}
         aria-label={`Revoke notifications for ${device.deviceName || "browser"}`}
-        onClick={() =>
-          void runCommand(
-            `/notifications/subscriptions/${device.id}`,
-            "DELETE",
-            {},
-            () => {
-              notifySuccess("Device notifications revoked.");
-              void reload();
-            },
-          )
-        }
-        loading={Boolean(
-          actions.isPending(`DELETE:/notifications/subscriptions/${device.id}`),
-        )}
+        onClick={() => {
+          setError("");
+          void command.run(path, "DELETE", {}, () =>
+            notifySuccess("Device notifications revoked."),
+          );
+        }}
+        loading={activeCommand?.path === path}
       >
         Revoke
       </Button>
     );
   }
   async function enable() {
+    if (
+      deviceActionLocked ||
+      inspection?.devices !== devices ||
+      preparingRef.current
+    )
+      return;
+    preparingRef.current = true;
     setPreparing(true);
     setError("");
     try {
       const subscription = await subscribeBrowserPush(state.publicKey || "");
       if (!alive.current) return;
-      await runCommand(
-        "/notifications/subscriptions",
-        "POST",
-        subscription,
-        () => {
-          notifySuccess("Device notifications enabled.");
-          void reload();
-        },
+      await command.run(subscriptionPath, "POST", subscription, () =>
+        notifySuccess("Device notifications enabled."),
       );
     } catch (e) {
       if (alive.current) setError(errorMessage(e));
     } finally {
+      preparingRef.current = false;
       if (alive.current) setPreparing(false);
+    }
+  }
+  async function refreshDevices() {
+    setError("");
+    try {
+      const latest = await reload();
+      if (alive.current && latest) command.dismiss();
+    } catch (e) {
+      if (alive.current) setError(errorMessage(e));
     }
   }
   return (
@@ -187,9 +205,9 @@ export function NotificationSettings({
             supportsBrowserPush() && (
               <Button
                 type="button"
-                disabled={busy}
+                disabled={deviceActionLocked || inspection?.devices !== devices}
                 onClick={() => void enable()}
-                loading={Boolean(preparing)}
+                loading={preparing || activeCommand?.method === "POST"}
               >
                 Enable on this device
               </Button>
@@ -314,27 +332,35 @@ export function NotificationSettings({
             ))}
           </ul>
         )}
-        {command.conflict && (
+        {(command.conflict || command.record?.status === "rejected") && (
           <Button
             type="button"
-            disabled={busy}
-            onClick={() =>
-              void actions.run("refresh-devices", async () => {
-                await reload();
-                command.dismissError();
-              })
-            }
-            loading={Boolean(actions.isPending("refresh-devices"))}
+            disabled={disabled || pending}
+            onClick={() => void actions.run("refresh-devices", refreshDevices)}
+            loading={refreshing}
           >
             Refresh devices
           </Button>
         )}
-        {command.uncertain && (
+        {command.blocked && (
+          <Button type="button" onClick={() => command.dismiss()}>
+            Discard saved device change
+          </Button>
+        )}
+        {(command.uncertain || command.retrying) && (
           <Button
             type="button"
             disabled={disabled || command.busy}
-            onClick={() => void runCommand("", "", {}, () => void reload())}
-            loading={Boolean(actions.isPending(":"))}
+            onClick={() =>
+              void command.retry(() =>
+                notifySuccess(
+                  command.record?.command.method === "POST"
+                    ? "Device notifications enabled."
+                    : "Device notifications revoked.",
+                ),
+              )
+            }
+            loading={command.retrying}
           >
             Retry unconfirmed device change
           </Button>

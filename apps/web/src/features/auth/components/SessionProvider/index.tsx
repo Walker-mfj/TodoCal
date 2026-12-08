@@ -12,7 +12,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { CancelledError, useQueryClient } from "@tanstack/react-query";
+import {
+  CancelledError,
+  useQueryClient,
+  type QueryFilters,
+} from "@tanstack/react-query";
 import {
   apiFetch,
   ApiError,
@@ -228,22 +232,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!navigator.onLine || !connected) throw new TypeError("Offline");
       const version = epoch.current;
       const owner = current.current?.user.id;
-      const invalidate = () =>
-        client.invalidateQueries({
-          queryKey: [owner],
+      const affected = {
+        queryKey: [owner],
+        predicate: (query) =>
+          !(
+            options.backgroundInvalidation &&
+            path === "/settings/workspace" &&
+            query.queryKey[1] === "notifications"
+          ),
+      } satisfies QueryFilters;
+      const refreshAfterCommit = async () => {
+        // invalidateQueries can reuse an in-flight *initial* GET. Its snapshot
+        // may predate this write, even when it resolves after the response.
+        await client.cancelQueries({
+          ...affected,
           predicate: (query) =>
-            !(
-              options.backgroundInvalidation &&
-              path === "/settings/workspace" &&
-              query.queryKey[1] === "notifications"
-            ),
+            query.state.data === undefined &&
+            query.state.fetchStatus !== "idle" &&
+            affected.predicate(query),
         });
+        if (version === epoch.current) await client.invalidateQueries(affected);
+      };
       try {
         const result = await request<T>(path, options);
         if (version !== epoch.current)
           throw new ApiError(401, "Account changed", "account_changed");
-        if (options.backgroundInvalidation) void invalidate();
-        else await invalidate();
+        if (options.backgroundInvalidation) void refreshAfterCommit();
+        else await client.invalidateQueries(affected);
         if (version === epoch.current) channel.current?.postMessage("changed");
         return result;
       } catch (error) {

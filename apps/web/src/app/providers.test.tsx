@@ -332,3 +332,51 @@ it("isolates a late group response from a new login by the same owner", async ()
   expect(publish).toHaveBeenCalledTimes(1);
   expect(view.result.current.command.record).toBeNull();
 });
+
+it("supersedes a cold device read that started before the revoke committed", async () => {
+  const { act, renderHook } = await import("@testing-library/react");
+  const owner = "device-cold-cache";
+  const response = (body: unknown) =>
+    Response.json(body, { headers: { "X-Account-ID": owner } });
+  let release!: (reply: Response) => void;
+  let reads = 0;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/auth/me"))
+      return response({ user: { id: owner }, settings, csrfToken: "csrf" });
+    if (init?.method === "DELETE") return response({});
+    reads++;
+    if (reads === 1)
+      return new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    return response({ subscriptions: [] });
+  });
+  const view = renderHook(
+    () => ({
+      auth: useSession(),
+      query: useOwnedQuery<{ subscriptions: string[] }>(
+        "notifications",
+        "/notifications",
+      ),
+    }),
+    { wrapper: Providers },
+  );
+  await waitFor(() => expect(reads).toBe(1));
+  await act(() =>
+    view.result.current.auth.execute("/notifications/subscriptions/device", {
+      owner,
+      method: "DELETE",
+      key: "device-revoke-key",
+      body: {},
+      backgroundInvalidation: true,
+    }),
+  );
+  await waitFor(() =>
+    expect(view.result.current.query.data?.subscriptions).toEqual([]),
+  );
+  await act(async () => {
+    release(response({ subscriptions: ["revoked"] }));
+  });
+  expect(reads).toBe(2);
+  expect(view.result.current.query.data?.subscriptions).toEqual([]);
+});

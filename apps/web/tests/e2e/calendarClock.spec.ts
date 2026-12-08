@@ -56,3 +56,86 @@ test("indicator follows account wall time, navigation and wake from sleep", asyn
   );
   await expectTime("14:30:00", 0.5);
 });
+
+test("automatic scroll follows clock boundaries and viewport height", async ({
+  page,
+  auth,
+}) => {
+  test.setTimeout(180_000);
+  const settings = await (await page.request.get("/api/v1/settings")).json();
+  await auth.send(
+    "/settings",
+    { timezone: "Asia/Ho_Chi_Minh", expectedRevision: settings.revision },
+    "PATCH",
+  );
+  const date = DateTime.now().setZone("Asia/Ho_Chi_Minh").minus({ days: 1 });
+  for (const height of [700, 1000, 1400]) {
+    await page.setViewportSize({ width: 1440, height });
+    for (const time of [
+      "06:30",
+      "06:59",
+      "07:00",
+      "07:01",
+      "12:00",
+      "18:59",
+      "19:00",
+      "19:01",
+    ]) {
+      const hour = Number(time.slice(0, 2));
+      const minute = Number(time.slice(3));
+      await page.clock.setFixedTime(
+        date.set({ hour, minute, second: 0, millisecond: 0 }).toJSDate(),
+      );
+      await page.reload();
+      await expect(page.locator(".fc")).toBeVisible();
+      await expect(page.locator(".calendar-wrap")).not.toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+      for (const mode of ["Week", "Day"]) {
+        await test.step(`${mode} ${time}, viewport ${height}`, async () => {
+          await page.getByRole("button", { name: mode, exact: true }).click();
+          await expect(
+            page.locator(
+              mode === "Week"
+                ? ".fc-timeGridWeek-view"
+                : ".fc-timeGridDay-view",
+            ),
+          ).toBeVisible();
+          await expect
+            .poll(async () =>
+              page.locator(".fc-timegrid-slots").evaluate(
+                (slots, clock) => {
+                  const scroller = slots.closest(".fc-scroller") as HTMLElement;
+                  const scale = (slots as HTMLElement).offsetHeight / 86400;
+                  const visible = scroller.clientHeight / scale;
+                  const seconds = clock.hour * 3600 + clock.minute * 60;
+                  const target =
+                    clock.hour >= 7 && clock.hour < 19
+                      ? Math.max(25200, seconds + 3600 - visible)
+                      : seconds - 3600;
+                  const expected =
+                    Math.max(0, Math.min(target, 86400 - visible)) * scale;
+                  return Math.abs(scroller.scrollTop - expected);
+                },
+                { hour, minute },
+              ),
+            )
+            .toBeLessThan(2);
+          const line = await page
+            .locator(".fc-timegrid-now-indicator-line")
+            .boundingBox();
+          const viewport = await page
+            .locator(".fc-timegrid-slots")
+            .evaluate((el) => {
+              const box = el.closest(".fc-scroller")!.getBoundingClientRect();
+              return { top: box.top, bottom: box.bottom };
+            });
+          expect(line).not.toBeNull();
+          expect(line!.y).toBeGreaterThanOrEqual(viewport.top - 2);
+          expect(line!.y).toBeLessThanOrEqual(viewport.bottom + 2);
+        });
+      }
+    }
+  }
+});

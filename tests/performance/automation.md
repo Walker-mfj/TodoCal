@@ -127,15 +127,20 @@ workflow also supports `benchmark`, `controlled` and individual k6 profiles.
 Manual k6 defaults to advisory timing; choose `enforce` to retain the original
 3-second gates. Local `run.sh load` retains `enforce` by default; opt in with
 `PERF_LATENCY_MODE=advisory`. Correctness and cleanup are mandatory in both modes.
-Manual Controlled requires explicit full baseline/candidate SHAs. The scheduled
-workflow's manual weekly suite instead uses the checked-in baseline.
+Manual Controlled requires explicit full baseline/candidate SHAs. In the
+scheduled workflow's manual weekly suite, the candidate is the dispatched SHA.
+With `calibrate=false` (default), the baseline is the active `perf-baseline`
+tag, falling back to the reviewed JSON revision when the tag is absent or
+predates the latest reviewed reset. With `calibrate=true`, both sides use the
+candidate SHA. The plan summary shows the resolved SHAs.
 
 Use Job Summary for candidate/baseline, status, medians, endpoint p50/p95/p99 and
 benchstat. Download artifacts for full raw samples, environment/fixture metadata,
 throughput/check/error metrics and SQL verification. Scheduled artifacts include
-planning decisions separately; manual artifacts retain the existing seven-day
-policy. Performance workflow failures can notify Slack as described below; no PR
-comments, baseline writes or host collectors are added.
+planning decisions separately. Each measurement attempt retains its own artifact
+for 30 days. The evaluation summary identifies the successful attempt used for
+each measurement. Manual performance experiment artifacts retain the seven-day
+policy. Performance workflow failures can notify Slack as described below.
 
 The planner/reporter and its tests use Node.js 24 built-ins (`node:test`), with no
 extra npm dependencies. Infrastructure tests in ordinary CI cover change detection, failure/missing

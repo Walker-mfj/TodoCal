@@ -8,6 +8,20 @@ import test from 'node:test';
 import { thresholds } from './k6/thresholds.mjs';
 import { benchmarkRows, expectedCases, loadRows, NIGHTLY, plan, relevant, report, WEEKLY } from './ci.mjs';
 
+test('evaluation retries resolve immutable artifacts from each effective measurement job', () => {
+  const job = (experiment, run_attempt, conclusion) => ({ name: `measure (${experiment})`, run_attempt, conclusion });
+  const pages = [{ jobs: [job('controlled', 1, 'success'), job('k6', 1, 'failure')] },
+    { jobs: [job('k6', 2, 'success'), job('controlled', 4, 'failure')] }];
+  const resolve = attempt => spawnSync('jq', ['-er', '--argjson', 'attempt', String(attempt), '-f',
+    fileURLToPath(new URL('./measurement-attempts.jq', import.meta.url))], { input: JSON.stringify(pages), encoding: 'utf8' });
+  const retry = resolve(3);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.stdout.trim(), 'controlled=1\nk6=2');
+  assert.notEqual(resolve(4).status, 0);
+  pages[0].jobs.shift();
+  assert.notEqual(resolve(3).status, 0);
+});
+
 function temporary(t) {
   const root = mkdtempSync(join(tmpdir(), 'todocal-perf-ci-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

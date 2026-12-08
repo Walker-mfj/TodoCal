@@ -31,6 +31,7 @@ import styles from "./index.module.css";
 import { TimezonePicker } from "./timezonePicker";
 import {
   NotificationSettings,
+  isDeviceChange,
   notificationQueryKey,
   publishPreferences,
   useNotificationQuery,
@@ -44,7 +45,11 @@ import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Settings } from "../../../../shared/api/domainTypes";
 import type { Execute } from "../../../../shared/api/apiClient";
-import { useDurableMutation } from "../../../../shared/hooks/useDurableMutation";
+import {
+  useDurableMutation,
+  useCommandAdmission,
+  siblingPreventsSubmit,
+} from "../../../../shared/hooks/useDurableMutation";
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import {
   submittedDraft,
@@ -178,11 +183,18 @@ function SettingsEditor({
 }) {
   const client = useQueryClient();
   const [edits, setEdits] = useState<Partial<WorkspaceDraft> | null>(null);
+  const deviceAdmission = useCommandAdmission(
+    owner,
+    "notification-devices",
+    isDeviceChange,
+  );
+  const notificationSection = useRef<HTMLDetailsElement>(null);
   const command = useDurableMutation<WorkspaceBody, WorkspaceDraft>({
     owner,
     operation: "workspace-settings",
     execute,
     validate: validWorkspaceBody,
+    readSiblingAdmission: deviceAdmission.read,
     admitted: () => setEdits(null),
     publish: (saved, submitted) => {
       publishSettings(submitted.owner, saved.settings);
@@ -358,11 +370,20 @@ function SettingsEditor({
     command.uncertain ||
     command.conflict ||
     command.blocked;
-  const formDisabled = workspaceLocked || devicePending;
+  const siblingBlocksSave = siblingPreventsSubmit(
+    deviceAdmission.state,
+    command.uncertain,
+  );
+  const formDisabled =
+    workspaceLocked ||
+    devicePending ||
+    deviceAdmission.state === "pending" ||
+    deviceAdmission.state === "unresolved";
   const saveDisabled =
     disabled ||
     recovering ||
-    (devicePending && !command.uncertain) ||
+    devicePending ||
+    siblingBlocksSave ||
     command.busy ||
     command.conflict ||
     command.blocked ||
@@ -553,6 +574,7 @@ function SettingsEditor({
           </Collapsible>
         </Fieldset>
         <Collapsible
+          ref={notificationSection}
           className={cx("group")}
           summaryClassName={cx("group-summary")}
           summary={
@@ -572,6 +594,7 @@ function SettingsEditor({
             reload={reload}
             disabled={workspaceLocked}
             deviceActionsDisabled={deviceActionsDisabled}
+            readWorkspaceAdmission={command.readAdmission}
             onPendingChange={setDevicePending}
           />
         </Collapsible>
@@ -632,6 +655,30 @@ function SettingsEditor({
                 Discard draft and reload settings
               </Button>
             </div>
+          </Alert>
+        )}
+        {(siblingBlocksSave || devicePending) && (
+          <Alert tone="info" role="status">
+            {deviceAdmission.state === "blocked"
+              ? "A saved notification device change could not be read. Check your devices before discarding the saved request. Your settings edits will be kept."
+              : deviceAdmission.state === "unresolved"
+                ? "Retry the unconfirmed notification device change before saving settings."
+                : "Wait for the notification device action to finish before saving settings."}
+            {(deviceAdmission.state === "unresolved" ||
+              deviceAdmission.state === "blocked") && (
+              <Button
+                type="button"
+                onClick={() => {
+                  const section = notificationSection.current;
+                  if (section) {
+                    section.open = true;
+                    section.querySelector("summary")?.focus();
+                  }
+                }}
+              >
+                Review notification devices
+              </Button>
+            )}
           </Alert>
         )}
         <div className={cx("save-row")}>

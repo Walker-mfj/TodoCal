@@ -62,6 +62,7 @@ function setup(
   const onPendingChange = vi.fn();
   const editor = (
     <NotificationSettings
+      readWorkspaceAdmission={() => "available"}
       owner="a"
       state={state}
       draft={preferences}
@@ -333,6 +334,7 @@ it("invalidates the absent device list after a same-account renewal replays the 
     return (
       state && (
         <NotificationSettings
+          readWorkspaceAdmission={() => "available"}
           owner="a"
           state={state}
           draft={preferences}

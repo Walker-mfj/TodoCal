@@ -8,3 +8,4 @@ export {
   useNotificationQuery,
   notificationQueryKey,
 } from "./hooks/useNotificationQuery";
+export { isDeviceChange } from "./components/NotificationSettings/deviceCommand";

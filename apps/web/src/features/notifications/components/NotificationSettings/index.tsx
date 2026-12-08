@@ -16,7 +16,10 @@ import {
   SkeletonStack,
 } from "../../../../shared/components/Skeleton";
 import { useEffect, useRef, useState } from "react";
-import { useDurableMutation } from "../../../../shared/hooks/useDurableMutation";
+import {
+  useDurableMutation,
+  type CommandAdmission,
+} from "../../../../shared/hooks/useDurableMutation";
 import {
   isDeviceChange,
   subscriptionPath,
@@ -46,6 +49,7 @@ export function NotificationSettings({
   disabled,
   deviceActionsDisabled = false,
   onPendingChange,
+  readWorkspaceAdmission,
 }: {
   owner: string;
   state: NotificationState;
@@ -55,6 +59,7 @@ export function NotificationSettings({
   reload: () => Promise<NotificationState | null>;
   disabled: boolean;
   deviceActionsDisabled?: boolean;
+  readWorkspaceAdmission: () => CommandAdmission;
   onPendingChange: (pending: boolean) => void;
 }) {
   const devices = state.subscriptions;
@@ -72,6 +77,7 @@ export function NotificationSettings({
     operation: "notification-devices",
     execute,
     validate: isDeviceChange,
+    readSiblingAdmission: readWorkspaceAdmission,
   });
   const actions = usePendingAction();
   const preparingRef = useRef(false);
@@ -102,8 +108,8 @@ export function NotificationSettings({
   }, [devices]);
   const pending = preparing || command.busy || command.uncertain || refreshing;
   useEffect(() => {
-    onPendingChange(pending);
-  }, [pending, onPendingChange]);
+    onPendingChange(preparing || refreshing);
+  }, [preparing, refreshing, onPendingChange]);
   const deviceActionLocked =
     disabled ||
     deviceActionsDisabled ||

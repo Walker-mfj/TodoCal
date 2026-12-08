@@ -11,13 +11,13 @@ import {
   useMutation,
   useMutationState,
   useQueryClient,
+  type MutationCache,
 } from "@tanstack/react-query";
 import { ApiError, errorMessage, type Execute } from "../api/apiClient";
 import { sessionStore } from "../utils/sessionStorage";
 
 import {
   decodeCommand,
-  hasUnresolvedCommand,
   storageKey,
   mutationKey,
   type DurableCommand,
@@ -26,14 +26,92 @@ import {
 } from "../utils/durableCommand";
 export type { DurableCommand } from "../utils/durableCommand";
 
+export type CommandAdmission =
+  | "available"
+  | "pending"
+  | "unresolved"
+  | "blocked";
+
+function readCommandAdmission<T>(
+  cache: MutationCache,
+  owner: string,
+  operation: Operation,
+  validate: Validator<T>,
+): CommandAdmission {
+  if (
+    cache.find({
+      mutationKey: mutationKey(owner, operation),
+      exact: true,
+      status: "pending",
+    })
+  )
+    return "pending";
+  const raw = sessionStore.getItem(storageKey(owner, operation));
+  if (raw === null) return "available";
+  const record = decodeCommand(raw, owner, operation, validate);
+  if (!record) return "blocked";
+  return record.status === "unresolved" ? "unresolved" : "available";
+}
+
+// Render and event handlers use the same snapshot. Read it again on dispatch
+// because another observer can admit a command before React renders the update.
+export function useCommandAdmission<T>(
+  owner: string,
+  operation: Operation,
+  validate: Validator<T>,
+) {
+  const cache = useQueryClient().getMutationCache();
+  const read = useCallback(
+    () => readCommandAdmission(cache, owner, operation, validate),
+    [cache, owner, operation, validate],
+  );
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      const offStorage = sessionStore.subscribeKey(
+        storageKey(owner, operation),
+        notify,
+      );
+      const offCache = cache.subscribe(notify);
+      return () => {
+        offStorage();
+        offCache();
+      };
+    },
+    [cache, owner, operation],
+  );
+  const state = useSyncExternalStore(
+    subscribe,
+    read,
+    () => "available" as const,
+  );
+  return { state, read };
+}
+
+// Two valid uncertain legacy commands may be recovered one at a time.
+export function siblingPreventsSubmit(
+  state: CommandAdmission,
+  replay: boolean,
+) {
+  return (
+    state === "pending" ||
+    state === "blocked" ||
+    (state === "unresolved" && !replay)
+  );
+}
+
 type Config<T, R> = {
   owner: string;
-  operation: Operation;
   execute: Execute;
   validate: Validator<T>;
   admitted?: (command: DurableCommand<T>) => void;
   publish?: (result: R, command: DurableCommand<T>) => void;
-};
+} & (
+  | { operation: "groups"; readSiblingAdmission?: never }
+  | {
+      operation: Exclude<Operation, "groups">;
+      readSiblingAdmission: () => CommandAdmission;
+    }
+);
 
 type Attempt<T> = {
   command: DurableCommand<T>;
@@ -48,6 +126,7 @@ export function useDurableMutation<T, R = unknown>({
   execute,
   validate,
   admitted,
+  readSiblingAdmission,
   publish,
 }: Config<T, R>) {
   const client = useQueryClient();
@@ -184,25 +263,10 @@ export function useDurableMutation<T, R = unknown>({
       cache.find({ ...filters, status: "pending" })
     )
       return false;
-    if (operation !== "groups") {
-      const other =
-        operation === "workspace-settings"
-          ? "notification-devices"
-          : "workspace-settings";
-      if (
-        (!replay &&
-          hasUnresolvedCommand(
-            sessionStore.getItem(storageKey(owner, other)),
-          )) ||
-        cache.find({
-          mutationKey: mutationKey(owner, other),
-          exact: true,
-          status: "pending",
-        })
-      )
-        return false;
-    }
-    return true;
+    return !siblingPreventsSubmit(
+      readSiblingAdmission?.() ?? "available",
+      replay,
+    );
   }
   async function run(
     path: string,
@@ -243,6 +307,8 @@ export function useDurableMutation<T, R = unknown>({
   }
   return {
     record,
+    readAdmission: () =>
+      readCommandAdmission(cache, owner, operation, validate),
     run,
     retry,
     dismiss,

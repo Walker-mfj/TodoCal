@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { canonicalTimezone } from "../../../../shared/utils/timezone";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -1118,4 +1119,110 @@ it("rebases an explicitly reapplied submission onto revisions that advanced duri
     notifications: { expectedRevision: 10, taskStart: true },
   });
   expect(execute.mock.calls[1][1].key).not.toBe(execute.mock.calls[0][1].key);
+});
+
+it.each([
+  [
+    "invalid device payload",
+    JSON.stringify({
+      schemaVersion: 1,
+      status: "unresolved",
+      command: {
+        owner: "device-recovery",
+        operation: "notification-devices",
+        path: "/notifications/subscriptions",
+        method: "POST",
+        key: "original-device-change-key",
+        body: {},
+      },
+    }),
+  ],
+  ["unreadable JSON", "{"],
+])(
+  "explains a blocked save and preserves edits until explicit device recovery (%s)",
+  async (_, raw) => {
+    const owner = "device-recovery";
+    const storage = `focus:command:${owner}:notification-devices`;
+    sessionStorage.setItem(storage, raw);
+    const execute = vi.fn().mockResolvedValue(savedWorkspace);
+    render(
+      <SettingsForm
+        owner={owner}
+        settings={settings}
+        read={read}
+        execute={execute}
+        publishSettings={vi.fn()}
+        disabled={false}
+      />,
+    );
+    const appearance = await screen.findByLabelText("Appearance");
+    fireEvent.change(appearance, { target: { value: "dark" } });
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(sectionSummary("Notifications").parentElement).not.toHaveAttribute(
+      "open",
+    );
+    expect(save).toBeDisabled();
+    expect(
+      screen.getByText(/check your devices before discarding/i),
+    ).toBeVisible();
+    fireEvent.click(save);
+    expect(execute).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(storage)).toBe(raw);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Review notification devices" }),
+    );
+    await waitFor(() =>
+      expect(sectionSummary("Notifications").parentElement).toHaveAttribute(
+        "open",
+      ),
+    );
+    expect(sectionSummary("Notifications")).toHaveFocus();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Discard saved device change" }),
+    );
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(appearance).toHaveValue("dark");
+    expect(sessionStorage.getItem(storage)).toBeNull();
+    expect(execute).not.toHaveBeenCalled();
+    fireEvent.click(save);
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+    expect(execute).toHaveBeenCalledWith(
+      "/settings/workspace",
+      expect.objectContaining({
+        method: "PATCH",
+        body: expect.objectContaining({
+          settings: expect.objectContaining({ appearance: "dark" }),
+        }),
+      }),
+    );
+  },
+);
+
+it("rechecks device recovery when a record changes between render and submit", async () => {
+  const owner = "concurrent-recovery";
+  const execute = vi.fn().mockResolvedValue(savedWorkspace);
+  render(
+    <SettingsForm
+      owner={owner}
+      settings={settings}
+      read={read}
+      execute={execute}
+      publishSettings={vi.fn()}
+      disabled={false}
+    />,
+  );
+  fireEvent.change(await screen.findByLabelText("Appearance"), {
+    target: { value: "dark" },
+  });
+  const save = screen.getByRole("button", { name: "Save changes" });
+  expect(save).toBeEnabled();
+  act(() => {
+    sessionStore.setItem(`focus:command:${owner}:notification-devices`, "{");
+    fireEvent.submit(save.closest("form")!);
+  });
+  expect(save).toBeDisabled();
+  expect(
+    sessionStore.getItem(`focus:command:${owner}:workspace-settings`),
+  ).toBeNull();
+  expect(execute).not.toHaveBeenCalled();
 });

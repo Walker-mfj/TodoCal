@@ -78,15 +78,3 @@ export function decodeCommand<T>(
     return null;
   }
 }
-
-// New actions must wait for an outstanding sibling save. Exact retries are
-// permitted when upgrading a tab that already has both legacy records.
-export function hasUnresolvedCommand(raw: string | null) {
-  if (raw === null) return false;
-  try {
-    const saved = JSON.parse(raw);
-    return saved.schemaVersion === undefined || saved.status === "unresolved";
-  } catch {
-    return false;
-  }
-}

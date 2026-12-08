@@ -91,41 +91,46 @@ export default function Calendar({
   );
   const calendarRef = useRef<FullCalendar>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const previousHeight = useRef(0);
   const scrollFrame = useRef<number | null>(null);
   const scrollToCurrentTime = useCallback(() => {
     if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
     scrollFrame.current = requestAnimationFrame(() => {
-      scrollFrame.current = null;
-      const container = containerRef.current;
-      if (!container) return;
-      const slots = container.querySelector<HTMLElement>(".fc-timegrid-slots");
-      if (slots) {
-        const scroller = slots.closest<HTMLElement>(".fc-scroller");
-        if (!scroller || slots.offsetHeight === 0) return;
-        const pixelsPerSecond = slots.offsetHeight / 86400;
-        scroller.scrollTop =
-          initialCalendarScrollTime(
-            timezoneRef.current,
-            scroller.clientHeight / pixelsPerSecond,
-          ) * pixelsPerSecond;
-        return;
-      }
-      // Month view has day rows. Reveal today's row within its own scroller.
-      const day = container.querySelector<HTMLElement>(
-        ".fc-daygrid-day.fc-day-today",
-      );
-      const scroller = day?.closest<HTMLElement>(".fc-scroller");
-      if (!day || !scroller) return;
-      const row = day.closest("tr") ?? day;
-      const bounds = row.getBoundingClientRect();
-      const viewport = scroller.getBoundingClientRect();
-      if (bounds.top < viewport.top)
-        scroller.scrollTop += bounds.top - viewport.top;
-      else if (bounds.bottom > viewport.bottom)
-        scroller.scrollTop += Math.min(
-          bounds.top - viewport.top,
-          bounds.bottom - viewport.bottom,
+      // FullCalendar completes its own sizing in the next frame.
+      scrollFrame.current = requestAnimationFrame(() => {
+        scrollFrame.current = null;
+        const container = containerRef.current;
+        if (!container) return;
+        const slots =
+          container.querySelector<HTMLElement>(".fc-timegrid-slots");
+        if (slots) {
+          const scroller = slots.closest<HTMLElement>(".fc-scroller");
+          if (!scroller || slots.offsetHeight === 0) return;
+          const pixelsPerSecond = slots.offsetHeight / 86400;
+          scroller.scrollTop =
+            initialCalendarScrollTime(
+              timezoneRef.current,
+              scroller.clientHeight / pixelsPerSecond,
+            ) * pixelsPerSecond;
+          return;
+        }
+        // Month view has day rows. Reveal today's row within its own scroller.
+        const day = container.querySelector<HTMLElement>(
+          ".fc-daygrid-day.fc-day-today",
         );
+        const scroller = day?.closest<HTMLElement>(".fc-scroller");
+        if (!day || !scroller) return;
+        const row = day.closest("tr") ?? day;
+        const bounds = row.getBoundingClientRect();
+        const viewport = scroller.getBoundingClientRect();
+        if (bounds.top < viewport.top)
+          scroller.scrollTop += bounds.top - viewport.top;
+        else if (bounds.bottom > viewport.bottom)
+          scroller.scrollTop += Math.min(
+            bounds.top - viewport.top,
+            bounds.bottom - viewport.bottom,
+          );
+      });
     });
   }, []);
   useEffect(() => {
@@ -133,9 +138,16 @@ export default function Calendar({
   }, [timezone, scrollToCurrentTime]);
   useEffect(() => {
     if (!containerRef.current) return;
+    previousHeight.current = containerRef.current.clientHeight;
     const observer = new ResizeObserver(() => {
       calendarRef.current?.getApi().updateSize();
-      scrollToCurrentTime();
+      const height = containerRef.current?.clientHeight;
+      // Opening the editor or sidebar only changes width. Preserve the
+      // user's selected time while FullCalendar recalculates column widths.
+      if (height !== previousHeight.current) {
+        previousHeight.current = height ?? previousHeight.current;
+        scrollToCurrentTime();
+      }
     });
     observer.observe(containerRef.current);
     return () => {

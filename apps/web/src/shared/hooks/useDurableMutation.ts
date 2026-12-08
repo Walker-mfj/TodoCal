@@ -16,7 +16,7 @@ import {
 import {
   isDefinitiveRejection,
   errorMessage,
-  type Execute,
+  type RequestOptions,
 } from "../api/apiClient";
 import { sessionStore } from "../utils/sessionStorage";
 
@@ -41,6 +41,7 @@ function readCommandAdmission<T>(
   owner: string,
   operation: Operation,
   validate: Validator<T>,
+  read = () => sessionStore.getItem(storageKey(owner, operation)),
 ): CommandAdmission {
   if (
     cache.find({
@@ -50,7 +51,7 @@ function readCommandAdmission<T>(
     })
   )
     return "pending";
-  const raw = sessionStore.getItem(storageKey(owner, operation));
+  const raw = read();
   if (raw === null) return "available";
   const record = decodeCommand(raw, owner, operation, validate);
   if (!record) return "blocked";
@@ -103,17 +104,30 @@ export function siblingPreventsSubmit(
   );
 }
 
+// Some commands live inside a recoverable draft. Subscribe to the containing
+// session key, but compare and settle only its submitted command.
+export type CommandSlot = {
+  key: string;
+  read: () => string | null;
+  write: (value: string, newCommand?: boolean) => void;
+  remove: () => void;
+};
+type IndependentOperation = Exclude<
+  Operation,
+  "workspace-settings" | "notification-devices"
+>;
 type Config<T, R> = {
   owner: string;
-  execute: Execute;
+  execute: (path: string, options: RequestOptions) => Promise<R>;
+  slot?: CommandSlot;
   validate: Validator<T>;
   backgroundInvalidation?: boolean;
   admitted?: (command: DurableCommand<T>) => void;
   publish?: (result: R, command: DurableCommand<T>) => void;
 } & (
-  | { operation: "groups" | "timer"; readSiblingAdmission?: never }
+  | { operation: IndependentOperation; readSiblingAdmission?: never }
   | {
-      operation: Exclude<Operation, "groups" | "timer">;
+      operation: Exclude<Operation, IndependentOperation>;
       readSiblingAdmission: () => CommandAdmission;
     }
 );
@@ -130,6 +144,7 @@ export function useDurableMutation<T, R = unknown>({
   operation,
   execute,
   validate,
+  slot,
   backgroundInvalidation = true,
   admitted,
   readSiblingAdmission,
@@ -137,7 +152,11 @@ export function useDurableMutation<T, R = unknown>({
 }: Config<T, R>) {
   const client = useQueryClient();
   const cache = client.getMutationCache();
-  const key = storageKey(owner, operation);
+  const key = slot?.key ?? storageKey(owner, operation);
+  const read = slot?.read ?? (() => sessionStore.getItem(key));
+  const write =
+    slot?.write ?? ((value: string) => sessionStore.setItem(key, value));
+  const remove = slot?.remove ?? (() => sessionStore.removeItem(key));
   // A confirmation dialog or browser permission prompt may outlive its form.
   const activeKey = useRef<string | null>(null);
   useEffect(() => {
@@ -149,18 +168,23 @@ export function useDurableMutation<T, R = unknown>({
   const filters = { mutationKey: mutationKey(owner, operation), exact: true };
   const raw = useSyncExternalStore(
     useCallback((notify) => sessionStore.subscribeKey(key, notify), [key]),
-    () => sessionStore.getItem(key),
+    read,
     () => null,
   );
   const record = useMemo(
     () => decodeCommand(raw, owner, operation, validate),
     [raw, owner, operation, validate],
   );
-  const pending = useMutationState({
-    filters: { ...filters, status: "pending" },
+  const attempts = useMutationState({
+    filters,
     select: (mutation) => {
-      const attempt = mutation.state.variables as Attempt<T>;
-      return { key: attempt.command.key, retry: attempt.retry };
+      const attempt = mutation.state.variables as Attempt<T> | undefined;
+      return {
+        key: attempt?.command.key,
+        retry: attempt?.retry,
+        pending: mutation.state.status === "pending",
+        confirmed: mutation.state.status === "success" && attempt?.published,
+      };
     },
   });
   // SessionProvider clears the cache on every auth boundary, including re-login
@@ -171,7 +195,7 @@ export function useDurableMutation<T, R = unknown>({
       predicate: (m) => m.state.variables === attempt,
     });
   const ownsRecord = (attempt: Attempt<T>) =>
-    live(attempt) && sessionStore.getItem(key) === attempt.serialized;
+    live(attempt) && read() === attempt.serialized;
   const mutation = useMutation({
     ...filters,
     retry: false,
@@ -181,7 +205,7 @@ export function useDurableMutation<T, R = unknown>({
       if (!ownsRecord(attempt))
         throw new DOMException("Command superseded", "AbortError");
       const { path, method, body, key: id } = attempt.command;
-      return execute<R>(path, {
+      return execute(path, {
         method,
         body,
         key: id,
@@ -195,7 +219,7 @@ export function useDurableMutation<T, R = unknown>({
         publish?.(result, attempt.command);
         attempt.published = true;
       } finally {
-        if (ownsRecord(attempt)) sessionStore.removeItem(key);
+        if (ownsRecord(attempt)) remove();
       }
     },
     onError: (error, attempt) => {
@@ -210,8 +234,7 @@ export function useDurableMutation<T, R = unknown>({
         definitive && error.status === 409 && status !== "conflict"
           ? error.message
           : errorMessage(error);
-      sessionStore.setItem(
-        key,
+      write(
         JSON.stringify({
           schemaVersion: 1,
           command: attempt.command,
@@ -225,7 +248,7 @@ export function useDurableMutation<T, R = unknown>({
   function dispatch(
     command: DurableCommand<T>,
     retry: boolean,
-    onSuccess?: () => void,
+    onSuccess?: (result: R) => void,
   ) {
     const serialized = JSON.stringify({
       schemaVersion: 1,
@@ -239,17 +262,13 @@ export function useDurableMutation<T, R = unknown>({
       serialized,
       published: false,
     };
-    sessionStore.setItem(key, serialized);
+    write(serialized, !retry);
     if (!retry) admitted?.(attempt.command);
     return mutation
       .mutateAsync(attempt, {
-        onSuccess: () => {
-          if (
-            attempt.published &&
-            live(attempt) &&
-            sessionStore.getItem(key) === null
-          )
-            onSuccess?.();
+        onSuccess: (result) => {
+          if (attempt.published && live(attempt) && read() === null)
+            onSuccess?.(result);
         },
       })
       .then(
@@ -273,43 +292,53 @@ export function useDurableMutation<T, R = unknown>({
     path: string,
     method: string,
     body: T,
-    onSuccess?: () => void,
+    onSuccess?: (result: R) => void,
+    label?: string,
   ) {
     if (!canStart(false) || !validate(path, method, body)) return;
-    const current = sessionStore.getItem(key);
+    const current = read();
     if (current !== raw || (current !== null && record?.status !== "rejected"))
       return;
     await dispatch(
-      { path, method, body, key: crypto.randomUUID(), owner, operation },
+      {
+        path,
+        method,
+        body,
+        key: crypto.randomUUID(),
+        owner,
+        operation,
+        ...(label === undefined ? {} : { label }),
+      },
       false,
       onSuccess,
     );
   }
-  async function retry(onSuccess?: () => void) {
-    if (
-      !canStart(true) ||
-      record?.status !== "unresolved" ||
-      sessionStore.getItem(key) !== raw
-    )
+  async function retry(onSuccess?: (result: R) => void) {
+    if (!canStart(true) || record?.status !== "unresolved" || read() !== raw)
       return;
     await dispatch(record.command, true, onSuccess);
   }
   const active =
-    record?.status === "unresolved"
-      ? pending.find((item) => item.key === record.command.key)
+    record?.status === "unresolved" && record.message === undefined
+      ? attempts.find((item) => item.pending && item.key === record.command.key)
       : undefined;
   const blocked = raw !== null && !record;
   function dismiss() {
     if (
       (blocked || (record && record.status !== "unresolved")) &&
-      sessionStore.getItem(key) === raw
+      read() === raw
     )
-      sessionStore.removeItem(key);
+      remove();
   }
   return {
     record,
+    lastConfirmedKey: attempts.findLast((item) => item.confirmed)?.key,
+    cause:
+      mutation.variables?.command.key === record?.command.key
+        ? mutation.error
+        : null,
     readAdmission: () =>
-      readCommandAdmission(cache, owner, operation, validate),
+      readCommandAdmission(cache, owner, operation, validate, read),
     run,
     retry,
     dismiss,

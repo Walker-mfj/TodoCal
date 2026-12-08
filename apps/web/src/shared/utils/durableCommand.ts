@@ -1,5 +1,7 @@
 export type Operation =
   | "workspace-settings"
+  | "schedule"
+  | `task-save:${string}`
   | "timer"
   | "groups"
   | "notification-devices";
@@ -10,6 +12,7 @@ export type DurableCommand<T> = {
   method: string;
   body: T;
   key: string;
+  label?: string;
 };
 type RecordState<T> = {
   schemaVersion: 1;
@@ -43,6 +46,9 @@ export function decodeCommand<T>(
       ? {
           owner,
           operation,
+          ...(operation === "schedule" && typeof saved.label === "string"
+            ? { label: saved.label }
+            : {}),
           path: saved.path,
           method: saved.options.method,
           key: saved.options.key,
@@ -57,6 +63,11 @@ export function decodeCommand<T>(
         saved.options.owner !== owner) ||
       Object.keys(command).some(
         (field) =>
+          !(
+            field === "label" &&
+            operation === "schedule" &&
+            typeof command.label === "string"
+          ) &&
           !["owner", "operation", "path", "method", "body", "key"].includes(
             field,
           ),

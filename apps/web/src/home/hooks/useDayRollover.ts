@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { dayReportQueryName } from "../../features/analytics";
+
 export function useDayRollover(owner: string, date: string) {
   const client = useQueryClient();
   const previous = useRef({ owner, date });
@@ -13,7 +15,9 @@ export function useDayRollover(owner: string, date: string) {
     void client.invalidateQueries({
       predicate: ({ queryKey }) =>
         queryKey[0] === owner &&
-        ["calendar", "period", "day", "tasks"].includes(String(queryKey[1])),
+        ["calendar", "period", dayReportQueryName, "tasks"].includes(
+          String(queryKey[1]),
+        ),
     });
   }, [client, owner, date]);
 }

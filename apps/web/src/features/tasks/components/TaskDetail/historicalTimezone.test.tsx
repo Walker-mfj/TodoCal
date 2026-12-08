@@ -41,7 +41,7 @@ vi.mock("../../../auth", () => ({
     isFetching: false,
     error: null,
     data:
-      name === "historical-day"
+      name === "day"
         ? day
         : name === "series"
           ? {

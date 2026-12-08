@@ -1,12 +1,24 @@
 import { beforeEach, it, expect, vi } from "vitest";
 import {
   act,
-  render,
+  render as renderView,
   screen,
   fireEvent,
   waitFor,
 } from "@testing-library/react";
+import { taskPayload } from "../../utils/taskPayload";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import { AppDialogProvider } from "../../../../shared/components/AppDialog";
+import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { TaskEditor } from "./index";
+import { apiFetch, ApiError } from "../../../../shared/api/apiClient";
+
+vi.mock("../../../auth/components/SessionProvider", () => ({
+  useSession: () => ({ session: { user: { id: "user-one" } }, read: apiFetch }),
+}));
+const render = (view: ReactElement) =>
+  renderView(view, { wrapper: QueryProvider });
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true,
@@ -573,13 +585,178 @@ it("keeps the initiating label while saving and retrying", async () => {
   expect(create).toHaveAccessibleName("Create task");
   expect(create).toHaveAttribute("aria-busy", "true");
   expect(create).toBeDisabled();
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
   await act(async () => reject(new TypeError("Lost response")));
   const retry = screen.getByRole("button", { name: "Retry save" });
   expect(retry).toBeEnabled();
   fireEvent.click(retry);
   expect(retry).toHaveAccessibleName("Retry save");
   expect(retry).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
   await act(async () => reject(new TypeError("Still offline")));
   expect(retry).toBeEnabled();
   expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+});
+
+it("restores a legacy submitted draft and sends exactly its stored request on explicit retry", async () => {
+  const draft = { title: "Old pending task" };
+  const options = {
+    key: "legacy-task-save-key",
+    method: "POST",
+    body: taskPayload(draft, base.zone),
+  };
+  const key = "focus:draft:user-one:new";
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({
+      draft,
+      baseline: { title: "" },
+      pending: { path: "/tasks", options },
+    }),
+  );
+  const execute = vi.fn().mockResolvedValue({});
+  render(<TaskEditor {...base} execute={execute} />);
+  expect(screen.getByLabelText("Task title")).toBeDisabled();
+  expect(execute).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+  await waitFor(() =>
+    expect(execute).toHaveBeenCalledWith(
+      "/tasks",
+      expect.objectContaining({ ...options, owner: "user-one" }),
+    ),
+  );
+  await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull());
+});
+
+it.each(["current", "legacy"])(
+  "keeps newer unsaved edits when retry confirms a %s request",
+  async (format) => {
+    const saved = vi.fn();
+    const execute = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Disconnected"))
+      .mockResolvedValue({});
+    const first = render(
+      <TaskEditor {...base} execute={execute} onSaved={saved} />,
+    );
+    fireEvent.change(screen.getByLabelText("Task title"), {
+      target: { value: "Submitted" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+    await screen.findByText(/has not been confirmed/);
+    first.unmount();
+    const key = "focus:draft:user-one:new";
+    const stored = JSON.parse(sessionStorage.getItem(key)!);
+    stored.draft.title = "Later edit";
+    if (format === "legacy") {
+      const [path, { key: id, method, body }] = execute.mock.calls[0];
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          draft: stored.draft,
+          baseline: stored.baseline,
+          pending: { path, options: { key: id, method, body } },
+        }),
+      );
+    } else sessionStorage.setItem(key, JSON.stringify(stored));
+    render(<TaskEditor {...base} execute={execute} onSaved={saved} />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Task title")).toBeEnabled(),
+    );
+    expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+    expect(JSON.parse(sessionStorage.getItem(key)!)).toMatchObject({
+      draft: { title: "Later edit" },
+    });
+    expect(saved).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps edits made after a revision conflict across reopening", async () => {
+  const save = vi
+    .fn()
+    .mockRejectedValue(new ApiError(409, "Changed", "revision_conflict"));
+  const first = render(<TaskEditor {...base} execute={save} />);
+  fireEvent.change(screen.getByLabelText("Task title"), {
+    target: { value: "Submitted" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+  await screen.findByRole("button", { name: "Discard draft and reload" });
+  fireEvent.change(screen.getByLabelText("Task title"), {
+    target: { value: "Keep my correction" },
+  });
+  first.unmount();
+  render(<TaskEditor {...base} execute={save} />);
+  expect(screen.getByLabelText("Task title")).toHaveValue("Keep my correction");
+  expect(screen.getByRole("button", { name: "Create task" })).toBeDisabled();
+});
+it("identifies a rejected server field and allows a corrected save", async () => {
+  const save = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new ApiError(422, "Title is too long.", "validation"),
+    )
+    .mockResolvedValue({});
+  render(<TaskEditor {...base} execute={save} />);
+  const title = screen.getByLabelText("Task title");
+  fireEvent.change(title, { target: { value: "Original" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+  await waitFor(() => expect(title).toHaveAttribute("aria-invalid", "true"));
+  expect(await screen.findByText("Title is too long.")).toBeVisible();
+  fireEvent.change(title, { target: { value: "Corrected" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[1][1].body.title).toBe("Corrected");
+  expect(save.mock.calls[1][1].key).not.toBe(save.mock.calls[0][1].key);
+});
+
+it("closes the recovered editor when its already in-flight create succeeds", async () => {
+  let finish!: (value: unknown) => void;
+  const execute = vi.fn(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const client = new QueryClient();
+  const originalSaved = vi.fn(),
+    reopenedSaved = vi.fn();
+  const editor = (onSaved: () => void) =>
+    renderView(
+      <QueryClientProvider client={client}>
+        <TaskEditor {...base} execute={execute as never} onSaved={onSaved} />
+      </QueryClientProvider>,
+    );
+  const first = editor(originalSaved);
+  fireEvent.change(screen.getByLabelText("Task title"), {
+    target: { value: "In flight" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+  await waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+  first.unmount();
+  editor(reopenedSaved);
+  expect(screen.getByRole("button", { name: "Create task" })).toBeDisabled();
+  await act(async () => finish({}));
+  await waitFor(() =>
+    expect(reopenedSaved).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: "In flight" }),
+    ),
+  );
+  expect(originalSaved).not.toHaveBeenCalled();
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it("keeps an unreadable saved draft until the user confirms discarding it", async () => {
+  const key = "focus:draft:user-one:new";
+  sessionStorage.setItem(key,"not JSON");
+  const save = vi.fn(), saved = vi.fn();
+  render(<AppDialogProvider><TaskEditor {...base} execute={save} onSaved={saved}/></AppDialogProvider>);
+  expect(screen.getByLabelText("Task title")).toBeDisabled();
+  expect(screen.getByRole("button",{name:"Create task"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Discard draft and reload"}));
+  expect(sessionStorage.getItem(key)).toBe("not JSON");
+  fireEvent.click(await screen.findByRole("button",{name:"Discard and reload"}));
+  await waitFor(() => expect(sessionStorage.getItem(key)).toBeNull());
+  expect(saved).toHaveBeenCalledOnce();
+  expect(save).not.toHaveBeenCalled();
 });

@@ -6,14 +6,14 @@ import { ToastProvider, ToastNotice } from "../../../shared/components/Toast";
 import type { CalendarDraft } from "../../../features/calendar";
 import { useConfirm } from "../../../shared/components/AppDialog";
 import { sessionStore } from "../../../shared/utils/sessionStorage";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DateTime } from "luxon";
-import type { PeriodReport, AnalyticsDay } from "../../../features/analytics";
+import { useDayReport, type PeriodReport } from "../../../features/analytics";
 import { useFocus } from "../../../features/focus";
 import { FloatingFocus } from "../../../features/focus";
 import { TimerPanel, TimerRecoveryActions } from "../../../features/focus";
 import { useSession } from "../../../features/auth";
-import { useOwnedQuery } from "../../../features/auth";
+import { ownedQueryOptions, useOwnedQuery } from "../../../features/auth";
 import { AuthScreen } from "../../../features/auth";
 import { TaskEditor } from "../../../features/tasks";
 import { RecoveryToast, type RecoveryItem } from "../../../features/tasks";
@@ -27,7 +27,6 @@ import { type Draft } from "../../../features/tasks";
 import {
   type Task,
   type Group,
-  type Day,
   type CalendarRange,
 } from "../../../shared/api/domainTypes";
 import {
@@ -106,7 +105,18 @@ function AccountWorkspace() {
   const [focusTask, setFocusTask] = useState<Task | null>(null);
   const date = useToday(account.settings.timezone);
   useDayRollover(account.user.id, date);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, updatePanel] = useState<Panel>(null);
+  const pendingTaskRead = useRef<Promise<Task> | null>(null);
+  const setPanel = useCallback((next: Panel) => {
+    pendingTaskRead.current = null;
+    updatePanel(next);
+  }, []);
+  useEffect(
+    () => () => {
+      pendingTaskRead.current = null;
+    },
+    [],
+  );
   const [message, setMessage] = useState("");
   const {
     search,
@@ -180,18 +190,14 @@ function AccountWorkspace() {
       (panel.date < reportFrom || panel.date >= reportTo)
     )
       setPanel({ type: "day", date: reportFrom });
-  }, [page, reportFrom, reportTo, panel, selectedReportDate]);
+  }, [page, reportFrom, reportTo, panel, selectedReportDate, setPanel]);
   const calendar = useOwnedQuery<CalendarRange>(
     "calendar",
     `/calendar?from=${page === "progress" ? reportFrom : range.from}&to=${page === "progress" ? reportTo : range.to}`,
   );
   const groups = useOwnedQuery<{ items: Group[] }>("groups", "/groups");
-  const todayReport = useOwnedQuery<Day>("today", `/reports/days/${date}`);
-  const day = useOwnedQuery<AnalyticsDay>(
-    "day",
-    `/reports/days/${panel?.type === "day" ? panel.date : date}`,
-    panel?.type === "day",
-  );
+  const todayReport = useDayReport(date);
+  const day = useDayReport(panel?.type === "day" ? panel.date : null);
   const tasks = useOwnedQuery<{ items: Task[]; nextCursor: string | null }>(
     "tasks",
     `/tasks?${params}`,
@@ -216,13 +222,14 @@ function AccountWorkspace() {
   useEffect(() => {
     if (sessionStore.getItem(`focus:draft:${account.user.id}:new`))
       setPanel({ type: "new" });
-  }, [account.user.id]);
+  }, [account.user.id, setPanel]);
   const setRangeStable = useCallback(
     (from: string, to: string) =>
       setRange((r) => (r.from === from && r.to === to ? r : { from, to })),
     [],
   );
   const open = async (next: Panel) => {
+    pendingTaskRead.current = null;
     if (
       (panel?.type === "edit" || panel?.type === "new") &&
       editorState.dirty
@@ -282,14 +289,21 @@ function AccountWorkspace() {
     });
   };
   const openCurrent = async (
-    task: Task,
+    id: string,
     type: "edit" | "detail" = "detail",
   ) => {
+    const request = client.fetchQuery({
+      ...ownedQueryOptions<Task>(account.user.id, "task", `/tasks/${id}`, read),
+      staleTime: 0,
+    });
+    pendingTaskRead.current = request;
     try {
-      const fresh = await read<Task>(`/tasks/${task.id}`);
-      open({ type, task: fresh });
+      const task = await request;
+      if (pendingTaskRead.current === request) await open({ type, task });
     } catch (e) {
-      setMessage(errorMessage(e));
+      if (pendingTaskRead.current === request) setMessage(errorMessage(e));
+    } finally {
+      if (pendingTaskRead.current === request) pendingTaskRead.current = null;
     }
   };
   const restoredDrafts =
@@ -355,7 +369,11 @@ function AccountWorkspace() {
           </ToastNotice>
         )}
         {scheduling.error && (
-          <ToastNotice tone="error" resetKey={scheduling.error}>
+          <ToastNotice
+            tone="error"
+            resetKey={scheduling.error}
+            dismissible={!scheduling.needsRecovery}
+          >
             {scheduling.error}
             {scheduling.pending ? (
               <Button
@@ -365,7 +383,9 @@ function AccountWorkspace() {
                 Retry calendar change
               </Button>
             ) : (
-              <Button onClick={scheduling.dismiss}>Dismiss</Button>
+              <Button onClick={scheduling.dismiss}>
+                {scheduling.discardLabel}
+              </Button>
             )}
           </ToastNotice>
         )}
@@ -459,15 +479,14 @@ function AccountWorkspace() {
             <Button
               onClick={() => {
                 const id = restoredDrafts[0].split(":").pop();
-                void read<Task>(`/tasks/${id}`)
-                  .then((task) => open({ type: "edit", task }))
-                  .catch((e) => setMessage(errorMessage(e)));
+                if (id) void openCurrent(id, "edit");
               }}
             >
               Resume draft
             </Button>
             <Button
               onClick={async () => {
+                pendingTaskRead.current = null;
                 if (
                   await confirm("Discard saved task drafts?", {
                     title: "Discard drafts?",
@@ -692,12 +711,8 @@ function AccountWorkspace() {
             !connected || completing || unconfirmed || scheduling.blocked
           }
           onClose={() => setPanel(null)}
-          onEdit={() =>
-            panel.historical
-              ? void openCurrent(panel.task, "edit")
-              : void open({ type: "edit", task: panel.task })
-          }
-          onCurrent={() => void openCurrent(panel.task)}
+          onEdit={() => void openCurrent(panel.task.id, "edit")}
+          onCurrent={() => void openCurrent(panel.task.id)}
           onComplete={complete}
           onFocus={() => {
             setFocusTask(panel.task);

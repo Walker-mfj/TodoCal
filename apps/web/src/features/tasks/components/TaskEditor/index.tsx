@@ -13,18 +13,15 @@ import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useEffect, useRef, useState } from "react";
 import { Repeat2 } from "lucide-react";
-import { apiFetch, errorMessage } from "../../../../shared/api/apiClient";
+import { useTaskSeries } from "../../hooks/useTaskSeries";
+import { errorMessage } from "../../../../shared/api/apiClient";
 import {
   FieldError,
   sameDraftSchedule,
   taskPayload,
 } from "../../utils/taskPayload";
 import { type Draft } from "../../types/taskTypes";
-import {
-  type Task,
-  type Group,
-  type RecurrenceRule,
-} from "../../../../shared/api/domainTypes";
+import { type Task, type Group } from "../../../../shared/api/domainTypes";
 import type { Execute } from "../../../../shared/api/apiClient";
 import { useTaskDraft } from "../../hooks/useTaskDraft";
 import { useTaskSave } from "../../hooks/useTaskSave";
@@ -64,8 +61,8 @@ export function TaskEditor({
 }) {
   const confirm = useConfirm();
   const [scopePrompt, setScopePrompt] = useState(false);
-  const [seriesError, setSeriesError] = useState("");
-  const [seriesRule, setSeriesRule] = useState<RecurrenceRule | null>(null);
+  const series = useTaskSeries(task?.seriesId);
+  const seriesRule = series.data ?? null;
   const lastSeed = useRef(seed);
   const {
     draft,
@@ -76,15 +73,15 @@ export function TaskEditor({
     setPlanFocus,
     ready,
     baseRevision,
-    pending,
-    setPending,
+    slot,
     seriesRevision,
     setSeriesRevision,
     storageKey,
-    dirty,
+    dirty: edited,
   } = useTaskDraft({ owner, task, zone, seed, defaultFocusMinutes });
   const {
     save,
+    pending,
     busy,
     retrying,
     error,
@@ -93,40 +90,28 @@ export function TaskEditor({
     fieldError,
     setFieldError,
   } = useTaskSave({
+    owner,
     task,
     draft,
     baseline,
     zone,
-    pending,
-    setPending,
     baseRevision,
     seriesRevision,
     seriesRule,
-    storageKey,
+    slot,
     execute,
     onSaved,
     setScopePrompt,
   });
+  const dirty = edited || pending;
   useEffect(() => {
-    if (!task?.seriesId || !ready || seriesRule !== null) return;
-    let active = true;
-    apiFetch<RecurrenceRule & { revision: number }>(
-      `/series/${task.seriesId}`,
-      { owner },
-    )
-      .then((data) => {
-        if (active) {
-          setSeriesRevision((previous) => previous ?? data.revision);
-          setSeriesRule(data);
-        }
-      })
-      .catch((e) => {
-        if (active) setSeriesError(errorMessage(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [task?.seriesId, ready, owner, seriesRule, setSeriesRevision]);
+    if (ready && seriesRule) {
+      // A restored or edited draft keeps the revision against which it was made.
+      setSeriesRevision((previous) =>
+        dirty && previous !== null ? previous : seriesRule.revision,
+      );
+    }
+  }, [dirty, ready, seriesRule, setSeriesRevision]);
   useEffect(() => {
     if (ready) onDraftChange?.(draft);
   }, [draft, task?.id, ready, onDraftChange]);
@@ -247,6 +232,7 @@ export function TaskEditor({
             planFocus={planFocus}
             defaultFocusMinutes={defaultFocusMinutes}
             onPlanFocusChange={(checked) => {
+              setError("");
               setPlanFocus(checked);
               setDraft((d) => ({
                 ...d,
@@ -304,7 +290,7 @@ export function TaskEditor({
           task={task}
           draft={draft}
           seriesRevision={seriesRevision}
-          seriesError={seriesError}
+          seriesError={series.error ? errorMessage(series.error) : ""}
           onDismiss={() => setScopePrompt(false)}
           onSave={(scope) => void save(scope)}
         />

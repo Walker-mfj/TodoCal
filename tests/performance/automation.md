@@ -89,6 +89,33 @@ checks. For an intentional incompatible change, review the new behavior and
 measurement evidence, then update the baseline SHA and reason in a PR. This does
 not update the independent SQL-count regression baseline.
 
+### Acceptance criteria for automatic promotion
+
+The following policy defines eligibility for a future automatic update. The
+current scheduler still uses the checked-in revision. The percentage thresholds
+are initial engineering choices. Validate them with repeated same-SHA weekly
+comparisons on the CI runner before enabling writes.
+
+- Evaluate only a completed weekly scheduled run on the default branch. Require
+  successful controlled and k6 read/mixed results, equivalence checks, fixture
+  verification and cleanup, plus a passing SQL-count regression check for the
+  candidate SHA. Missing, skipped or incompatible evidence keeps the baseline.
+- For each of the 40 controlled cases, divide candidate ns/op by baseline ns/op
+  within each of the six measured pairs, excluding warmups. Require six finite
+  positive ratios. Use their median as the case ratio. Every case must have a
+  median at most 1.05 and at least five of its six ratios at most 1.10.
+- For each family (Calendar and Transactional), compute the geometric mean of
+  its case ratios with equal weight per case. Require both family ratios at
+  most 1.00 and at least one at most 0.95. This requires a measured gain before
+  advancing the reference and limits how much a slower case can be averaged away.
+- For both k6 profiles, require the existing correctness checks and the same
+  workload and selected endpoint p95 limits as local enforce mode (below 3 s).
+  Evaluate only limits applicable to that profile and require observations for
+  each applicable limit.
+- Record both SHAs, per-case and family ratios, k6 gate results and the reason
+  for the decision in the run summary. Advance only to the measured candidate,
+  and only if the current baseline still equals the SHA used in the comparison.
+
 ## Manual use and artifacts
 
 The existing [Manual performance experiments](../../.github/workflows/performance.yml)

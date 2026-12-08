@@ -138,7 +138,18 @@ func (f *committedPerformanceFixture) reset(ctx context.Context) error {
 	if err = tx.Commit(ctx); err != nil {
 		return err
 	}
-	_, err = f.pool.Exec(ctx, "ANALYZE")
+	return vacuumPerformanceDatabase(ctx, f.pool)
+}
+
+// Only callers with a perftest.Open-guarded disposable pool may use this.
+// Run without an open fixture transaction and outside benchmark timers. Unlike
+// repeated ANALYZE alone, synchronous VACUUM completes reclamation itself even
+// when its lock request interrupts an ordinary autovacuum. Never use VACUUM FULL:
+// this is maintenance of reusable pages, not a physical snapshot/cache reset.
+func vacuumPerformanceDatabase(ctx context.Context, pool *pgxpool.Pool) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	_, err := pool.Exec(ctx, "VACUUM (ANALYZE)")
 	return err
 }
 
@@ -151,6 +162,58 @@ func (f *committedPerformanceFixture) calendar(ctx context.Context, days int) (a
 		return err
 	})
 	return out, err
+}
+
+// A fixture reset must manually vacuum committed delete/reseed churn, not
+// merely refresh planner estimates. Autovacuum cannot satisfy this test, and
+// truncation is disabled: successful vacuum need not shrink the heap file.
+func TestPerformanceTransactionResetReclaimsDeadRows(t *testing.T) {
+	f := newCommittedPerformanceFixture(t, 150, "unsettled")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if _, err := f.pool.Exec(ctx, "CREATE TABLE public.performance_vacuum_probe (id integer) WITH (autovacuum_enabled=false, vacuum_truncate=false)"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if _, err := f.pool.Exec(cleanup, "DROP TABLE public.performance_vacuum_probe"); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := f.pool.Exec(ctx, "INSERT INTO public.performance_vacuum_probe SELECT generate_series(1,10000)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, "DELETE FROM public.performance_vacuum_probe"); err != nil {
+		t.Fatal(err)
+	}
+	var before, after int64
+	const vacuumCount = "SELECT vacuum_count FROM pg_stat_user_tables WHERE relid='public.performance_vacuum_probe'::regclass"
+	if err := f.pool.QueryRow(ctx, vacuumCount).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.reset(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Cumulative statistics can lag behind completed VACUUM. Each pool query
+	// has its own autocommit transaction, so no stale stats snapshot is held.
+	pollCtx, stopPolling := context.WithTimeout(ctx, 5*time.Second)
+	defer stopPolling()
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if err := f.pool.QueryRow(pollCtx, vacuumCount).Scan(&after); err != nil {
+			t.Fatalf("read manual vacuum count: before=%d after=%d err=%v", before, after, err)
+		}
+		if after > before {
+			break
+		}
+		select {
+		case <-pollCtx.Done():
+			t.Fatalf("fixture reset did not advance manual vacuum count: before=%d after=%d", before, after)
+		case <-ticker.C:
+		}
+	}
 }
 
 func TestPerformanceTransactionRestoresColdState(t *testing.T) {

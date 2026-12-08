@@ -28,6 +28,11 @@ func BenchmarkCalendarPerformance(b *testing.B) {
 	for _, size := range []int{150, 1000} {
 		for _, state := range []string{"settled", "unsettled"} {
 			b.Run(fmt.Sprintf("tasks_%d/%s", size, state), func(b *testing.B) {
+				// Reclaim prior rollback/committed fixture churn before opening
+				// this group's long-lived transaction, outside all leaf timers.
+				if err := vacuumPerformanceDatabase(ctx, pool); err != nil {
+					b.Fatal(err)
+				}
 				tx, err := pool.Begin(ctx)
 				if err != nil {
 					b.Fatal(err)

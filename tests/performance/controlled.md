@@ -69,6 +69,19 @@ includes full transaction commits; CalendarPerformance retains its rollback and
 savepoint measurement boundary. These are service measurements, not HTTP latency,
 worker throughput, or concurrent load.
 
+Protocol `controlled-v2` completes synchronous `VACUUM (ANALYZE)` outside
+measurement: before each Calendar size/state fixture transaction and after every
+Transactional fixture reset. Each maintenance call has a two-minute deadline;
+failure aborts the run. Both revisions receive the identical current harness.
+This replaces ANALYZE-only transaction setup, which could repeatedly interrupt
+autovacuum and accumulate dead-row/index churn. Ordinary vacuum reclaims reusable
+space and updates planner statistics; it does not reset caches or make the two
+physical layouts identical. No VACUUM FULL or autovacuum setting changes are used.
+Calendar's savepoint iterations still share a transaction and cannot vacuum until
+that transaction ends. Setup wall time increases and remains excluded from
+`ns/op`, allocations and query budgets. Do not combine v1 and v2 timing samples or
+attribute differences between those protocols to application changes.
+
 No cache flush is attempted. Operating system and PostgreSQL caches persist across
 processes and revisions; cache state is unmeasured. Warmups and alternating order
 reduce some first-run and drift effects but cannot prove equivalent cache state or

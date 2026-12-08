@@ -38,7 +38,7 @@ test('aggregate message uses safe run link and plain text without mentions', () 
   assert.equal(p.blocks[0].text.type, 'plain_text');
   assert.match(p.text, /&lt;!channel&gt;/);
   assert.doesNotMatch(p.text, /passed/);
-  assert.equal(p.blocks[1].elements[0].url, `https://github.com/${repo}/actions/runs/123/attempts/2`);
+  assert.equal(p.blocks.find(block => block.type === 'actions').elements[0].url, `https://github.com/${repo}/actions/runs/123/attempts/2`);
   assert.doesNotMatch(JSON.stringify(p), /fake-github-token|LOCALTESTONLY/);
 });
 test('one Slack POST aggregates failed jobs from the exact source attempt', async () => {
@@ -60,7 +60,7 @@ test('one Slack POST aggregates failed jobs from the exact source attempt', asyn
   assert.ok(calls[1].options.signal);
   assert.equal(calls[1].options.headers.Authorization, undefined);
   const message = JSON.parse(calls[1].options.body);
-  assert.match(message.text, /measure \(controlled\).*measure \(k6\)/);
+  assert.match(message.text, /measure \(controlled\)[\s\S]*measure \(k6\)/);
 });
 test('GitHub job lookup failure does not suppress the Slack alert', async () => {
   let count = 0;
@@ -99,8 +99,10 @@ test('timeout does not retry or print credential-bearing fetch errors', async ()
   assert.equal(count, 1);
 });
 test('long job lists stay within Slack section limits', () => {
-  const jobs = Array.from({ length: 200 }, () => ({ name: 'x'.repeat(500), conclusion: 'failure' }));
-  assert.ok(payload(event().workflow_run, repo, jobs).blocks[0].text.text.length < 3000);
+  const jobs = Array.from({ length: 200 }, () => ({ name: 'x'.repeat(500), conclusion: 'failure', steps: Array.from({ length: 10 }, () => ({ name: 's'.repeat(500), conclusion: 'failure' })) }));
+  for (const block of payload(event().workflow_run, repo, jobs).blocks) {
+    if (block.type === 'section' && block.text) assert.ok(block.text.text.length <= 3000);
+  }
 });
 
 test('dynamic scheduled run names still deliver failure alerts', async () => {
@@ -114,4 +116,15 @@ test('dynamic scheduled run names still deliver failure alerts', async () => {
     assert.equal(posts, 1);
   }
   assert.equal(failedRun(event({ name: 'Scheduled performance measurements', path: '.github/workflows/ci.yml' }), repo), null);
+});
+
+test('alert layout separates identity, fields and failing steps', () => {
+  const p = payload(event().workflow_run, repo, [{ name: 'experiment', conclusion: 'failure', steps: [
+    { name: 'Validate bounded inputs', conclusion: 'failure' }, { name: 'Checkout', conclusion: 'success' },
+  ] }]);
+  assert.equal(p.blocks[0].type, 'header');
+  assert.match(p.blocks[1].elements[0].text, /Run 123 · attempt 2/);
+  assert.equal(p.blocks[2].fields.length, 6);
+  assert.match(p.blocks[3].text.text, /experiment: Validate bounded inputs/);
+  assert.doesNotMatch(p.blocks[3].text.text, /Checkout/);
 });

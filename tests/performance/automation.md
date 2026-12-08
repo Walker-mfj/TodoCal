@@ -171,3 +171,5 @@ the failed workflow and notification failure remain visible in GitHub Actions.
 
 No live webhook is provisioned by this PR. Until the secret is configured and a
 real delivery is verified, Slack alerting must not be considered active.
+
+See [the December 8 investigation](investigation.md) for verified Slack delivery, login hashing measurements and Controlled timing variance.

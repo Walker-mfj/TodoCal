@@ -32,11 +32,13 @@ func TestForwardZoneChangeDoesNotHideRecurringCatchup(t *testing.T) {
 	batches := 0
 	for i := 0; i < 2; i++ {
 		err := services.WithTx(ctx, pool, user, func() time.Time { batches++; return now }, func(tx pgx.Tx, zone string, at time.Time) error {
-			for _, date := range []string{"2030-12-01", "2030-12-02", "2031-01-05"} {
-				day, err := services.DayReport(ctx, tx, user, zone, date, at)
-				if err != nil {
-					return err
-				}
+			dates := []string{"2030-12-01", "2030-12-02", "2031-01-05"}
+			days, err := services.LoadDayReports(ctx, tx, user, zone, dates, at)
+			if err != nil {
+				return err
+			}
+			for _, date := range dates {
+				day := days[date]
 				if day.Planned != 1 || len(day.Entries) != 1 {
 					return fmt.Errorf("lost recurring day %s: %+v", date, day)
 				}

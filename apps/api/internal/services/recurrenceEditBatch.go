@@ -55,7 +55,7 @@ func saveOccurrenceEdits(ctx context.Context, tx pgx.Tx, user, seriesZone string
 		if err != nil {
 			return Task{}, err
 		}
-		rows, err := tx.Query(ctx, `UPDATE tasks SET
+		rows, err := tx.Query(ctx, repository.ProjectTasks(`UPDATE tasks SET
 			title=p->>'title',description=p->>'description',group_id=(p->>'groupId')::uuid,priority=p->>'priority',
 			scheduled_date=(p->>'scheduledDate')::date,start_time=(p->>'startTime')::time,end_time=(p->>'endTime')::time,
 			scheduled_end_date=(p->>'scheduledEndDate')::date,scheduled_start_at=(p->>'startAt')::timestamptz,
@@ -63,7 +63,7 @@ func saveOccurrenceEdits(ctx context.Context, tx pgx.Tx, user, seriesZone string
 			estimated_pomodoros=(p->>'estimatedPomodoros')::integer,focus_minutes=(p->>'focusMinutes')::integer,
 			updated_at=$3,revision=revision+1
 			FROM jsonb_array_elements($2::jsonb) AS patch(p)
-			WHERE user_id=$1 AND id=(p->>'id')::uuid RETURNING `+repository.TaskColumns, user, raw, now)
+			WHERE user_id=$1 AND id=(p->>'id')::uuid RETURNING tasks.*`), user, raw, now)
 		if err != nil {
 			return Task{}, err
 		}

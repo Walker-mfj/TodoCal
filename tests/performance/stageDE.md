@@ -12,8 +12,8 @@ Settlement write batching is explicitly deferred. Fewer SQL statements are not a
 ## Correctness verification
 
 - `TestRecurrenceBatchBoundsRepeatedMaterialization`: repeated 93-day materialization previously executed 94 queries; now at most 2, with exactly 93 tasks and 93 events.
-- `TestRecurrenceBatchGuardMatchesScalar`: compare 501 slots against the original scalar guard, including deleted occurrences, durable exceptions, inclusive original cutoff, snapshot suppression, explicit-series bypass, cross-zone late-start exception, nil start, empty input and cancellation. Two statements for 501 slots.
-- `TestAnalyticsRangeMatchesLegacyAndBoundsQueries`: compare full day results and metrics against the frozen pre-E day/aggregate path for weekly/monthly, future, historical and partial comparison ranges in UTC, America/New_York and Asia/Tokyo. Includes sessions spanning a month boundary and spring DST; the ordinary-period fixture drops from up to 130 queries to <=16.
+- `TestRecurrenceBatchGuardAcrossChunks`: check suppression decisions across 501 slots, including deleted occurrences, durable exceptions, inclusive original cutoff, snapshot suppression, explicit-series bypass, cross-zone late-start exception, nil start, empty input and cancellation. Two statements for 501 slots.
+- `TestAnalyticsRangeAttributesFocusAndCompletionsWithinBudget`: check expected focus attribution, completion IDs and period metrics for weekly/monthly, future, historical and partial comparison ranges in UTC, America/New_York and Asia/Tokyo. Includes sessions spanning a month boundary and spring DST; the ordinary-period fixture drops from up to 130 queries to <=16.
 - Full Go/PostgreSQL race suite, separately guarded performance fixture/transaction tests, Go vet/build, format, architecture and golangci-lint passed. Existing controller coverage exercises recurrence split/stop/undo, historical attribution, cross-midnight focus, exact-midnight pomodoros, timezone changes and tenant isolation.
 - Stage D alone also passed its recurrence/timezone/snapshot/undo tests before the combined benchmark.
 
@@ -78,5 +78,5 @@ The runner defaults may use more samples than this exploratory run. This run use
 - Settlement still performs sequential snapshot/event writes; its query volume remains visible separately.
 - Recurrence batching preserves the original SQL predicates, including correlated existence checks; it is not a claim of constant database CPU cost.
 - Focus assembly checks fetched intervals against each day (up to 31 days for a month), preserving the previous predicate. The full period's intervals are held in memory.
-- Minor deferred optimization: a wholly future period still issues one completed-ID query even though the cutoff precedes the first day. Results remain empty and parity-tested.
+- Minor deferred optimization: a wholly future period still issues one completed-ID query even though the cutoff precedes the first day. The regression test checks the empty result.
 - No production capacity claim or rollout validation. Browser/Compose lifecycle validation is delegated to the existing CI jobs.

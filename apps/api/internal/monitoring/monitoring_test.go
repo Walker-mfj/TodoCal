@@ -83,7 +83,7 @@ func TestTransportSendsOneScrubbedEventAndDoesNotRetry(t *testing.T) {
 	transport := sentry.NewHTTPSyncTransport()
 	transport.Configure(sentry.ClientOptions{Dsn: strings.Replace(srv.URL, "https://", "https://public@", 1) + "/1", HTTPClient: srv.Client()})
 	r := newReporter("release", func(context.Context) bool { return true }, transport.SendEvent)
-	r.Capture(errors.New("password=secret"))
+	r.CaptureContext(errors.New("password=secret"), nil)
 	r.Close()
 	if calls.Load() != 1 {
 		t.Fatal("missing send or retried", calls.Load())

@@ -45,7 +45,7 @@ func followingSeries(ctx context.Context, tx pgx.Tx, user, zone string, now time
 }
 
 func tailTasks(ctx context.Context, tx pgx.Tx, user, id, cutoff string) ([]Task, error) {
-	rows, err := tx.Query(ctx, `SELECT `+repository.TaskColumns+` FROM tasks WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date >= $3::date ORDER BY original_occurrence_date`, user, id, cutoff)
+	rows, err := tx.Query(ctx, repository.ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date >= $3::date`)+` ORDER BY original_occurrence_date`, user, id, cutoff)
 	if err != nil {
 		return nil, err
 	}

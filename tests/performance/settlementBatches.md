@@ -12,7 +12,7 @@ Follow-up to [Stage D/E](stageDE.md), based on merged PR #80 (`8d4bc75`).
 
 ## Verification
 
-`settlementLegacy_test.go` freezes the old scalar path. Integration parity compares complete persisted snapshot/entry JSON for 1,001 tasks, mixed completed/incomplete state and shared/null groups, both for a new snapshot and supplementation of an existing snapshot with an accepted entry. Repeating finalization must not alter accepted data. Both scalar and candidate are measured with separate diagnostics contexts on the same fixture, around finalization only; setup, savepoints, parity reads and retries are excluded. The scalar counts are asserted, and the candidate retains a <=8-query budget.
+Integration tests check the persisted snapshot header and entries for 1,001 tasks with mixed completion and group membership. They exercise a new snapshot, supplementation of an existing snapshot, and repeat finalization. The query budget for each measured finalization is eight statements. The table records the original same-fixture comparison.
 
 | Same-fixture case | Scalar queries | Candidate queries |
 | --- | ---: | ---: |
@@ -62,7 +62,7 @@ All 24 scenarios completed on each revision (72 samples each); post-run cleanup 
 | B/op | 9,691,992 | 11,069,392 |
 | allocs/op | 86,392 | 77,342 |
 
-Full Go/PostgreSQL race and guarded performance correctness tests passed, as did vet/build, format, architecture and golangci-lint (zero issues). Same-fixture measurements in the 1,001-task parity test are 1,505 → 7 queries for new snapshots and 1,503 → 6 for supplementation (one grouped entry already accepted). A read-only review found no P1/P2; the suggested multi-chunk group coverage was added and also exposed the UUID lookup spelling issue now covered by regression tests.
+Full Go/PostgreSQL race and guarded performance correctness tests passed, as did vet/build, format, architecture and golangci-lint (zero issues). The original comparison on the 1,001-task fixture recorded 1,505 → 7 queries for new snapshots and 1,503 → 6 for supplementation (one grouped entry already accepted). A read-only review found no P1/P2; the suggested multi-chunk group coverage was added and also exposed the UUID lookup spelling issue now covered by regression tests.
 
 Tradeoff: the unsettled monthly sample allocates about 14% more bytes per operation, despite fewer allocations, because batched serialization retains multiple payloads. Each write batch is capped at 500 entries. The one-day Calendar median increased in this run, so the data does not establish a universal latency improvement.
 

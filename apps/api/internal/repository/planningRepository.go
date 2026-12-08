@@ -2,72 +2,10 @@ package repository
 
 import (
 	"context"
-	"time"
-
-	"focuscalendar/internal/models"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
-
-func ReadGroupPresentation(ctx context.Context, db DBTX, userID string, groupID *string, resultGroupName **string, resultGroupColor **string) error {
-	return db.QueryRow(ctx, `SELECT name,color FROM groups WHERE user_id=$1 AND id=$2`, userID, groupID).Scan(resultGroupName, resultGroupColor)
-}
-
-func ListScheduledTasks(ctx context.Context, db DBTX, userID string, date string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=$2::date AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>$2::date) ORDER BY start_time NULLS FIRST,id`, userID, date)
-	if err != nil {
-		return nil, err
-	}
-	return collectTasks(rows)
-}
-
-func ListHistoricalTaskStates(ctx context.Context, db DBTX, userID string, date string, cutoff time.Time, zone string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `WITH latest AS (SELECT DISTINCT ON(task_id) task_id,kind,after_state FROM task_events WHERE user_id=$1 AND (occurred_at<$3 OR historical_adjustment) ORDER BY task_id,occurred_at DESC,(after_state->>'revision')::bigint DESC) SELECT after_state FROM latest WHERE kind<>'deleted' AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=$1 AND p.task_id=latest.task_id AND p.date<>$2::date) AND COALESCE(((after_state->>'scheduledStartAt')::timestamptz AT TIME ZONE $4)::date,(after_state->>'scheduledDate')::date)=$2::date ORDER BY after_state->>'startTime' NULLS FIRST,task_id`, userID, date, cutoff, zone)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[models.Task])
-}
-
-func SnapshotExists(ctx context.Context, db DBTX, userID string, date string, resultExists *bool) error {
-	return db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM daily_snapshots WHERE user_id=$1 AND date=$2)`, userID, date).Scan(resultExists)
-}
-
-func DayHasHistory(ctx context.Context, db DBTX, userID string, date string, resultTouched *bool) error {
-	return db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM task_events WHERE user_id=$1 AND after_state->>'scheduledDate'=$2) OR EXISTS(SELECT 1 FROM recurrence_exceptions WHERE user_id=$1 AND original_occurrence_date=$2::date)`, userID, date).Scan(resultTouched)
-}
-
-func InsertSnapshot(ctx context.Context, db DBTX, userID string, date string, zone string, planned int, completed int, now time.Time) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `INSERT INTO daily_snapshots(user_id,date,timezone,planned,completed,finalized_at) VALUES($1,$2,$3,$4,$5,$6)`, userID, date, zone, planned, completed, now)
-}
-
-func InsertSnapshotEntry(ctx context.Context, db DBTX, userID string, date string, taskID string, state []byte) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `INSERT INTO daily_plan_entries(user_id,date,task_id,task_state) VALUES($1,$2,$3,$4)`, userID, date, taskID, state)
-}
-
-// SnapshotEntryInsert is a pre-serialized accepted entry. Services bound each
-// call to 500 entries; conflict suppression is only for supplemental writes.
-type SnapshotEntryInsert struct {
-	TaskID string
-	State  []byte
-}
-
-func InsertSnapshotEntries(ctx context.Context, db DBTX, user, date string, entries []SnapshotEntryInsert, supplemental bool) (int64, error) {
-	if len(entries) == 0 {
-		return 0, nil
-	}
-	ids, states := make([]string, len(entries)), make([]string, len(entries))
-	for i, entry := range entries {
-		ids[i], states[i] = entry.TaskID, string(entry.State)
-	}
-	query := `INSERT INTO daily_plan_entries(user_id,date,task_id,task_state) SELECT $1,$2,v.id::uuid,v.state::jsonb FROM unnest($3::text[],$4::text[]) AS v(id,state)`
-	if supplemental {
-		query += ` ON CONFLICT DO NOTHING`
-	}
-	tag, err := db.Exec(ctx, query, user, date, ids, states)
-	return tag.RowsAffected(), err
-}
 
 func ReadPlanningCursor(ctx context.Context, db DBTX, userID string, resultThrough **string) error {
 	return db.QueryRow(ctx, `SELECT caught_up_through::text FROM planning_state WHERE user_id=$1`, userID).Scan(resultThrough)
@@ -87,22 +25,6 @@ func AdvancePlanningCursor(ctx context.Context, db DBTX, userID string, through 
 	return db.Exec(ctx, `INSERT INTO planning_state(user_id,caught_up_through) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET caught_up_through=GREATEST(planning_state.caught_up_through,EXCLUDED.caught_up_through)`, userID, through)
 }
 
-func ReadSnapshotSummary(ctx context.Context, db DBTX, userID string, date string, out *models.Day) error {
-	return db.QueryRow(ctx, `SELECT timezone,planned,completed FROM daily_snapshots WHERE user_id=$1 AND date=$2`, userID, date).Scan(&out.Timezone, &out.Planned, &out.Completed)
-}
-
-func ListSnapshotEntries(ctx context.Context, db DBTX, userID string, date string) ([]models.Entry, error) {
-	rows, err := db.Query(ctx, `SELECT task_state FROM daily_plan_entries WHERE user_id=$1 AND date=$2 ORDER BY task_state->'task'->>'startTime' NULLS FIRST,task_id`, userID, date)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[models.Entry])
-}
-
-func ClearInvalidTimeExceptions(ctx context.Context, db DBTX, userID string, today string) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `DELETE FROM recurrence_exceptions e WHERE e.user_id=$1 AND e.reason='invalid_local_time' AND e.original_occurrence_date >= $2::date AND NOT EXISTS(SELECT 1 FROM daily_snapshots s WHERE s.user_id=e.user_id AND s.date=e.original_occurrence_date)`, userID, today)
-}
-
 // Historical overnight events retain their saved zone even when their reporting
 // day is before the requested calendar range.
 func ListOverlappingHistoricalDates(ctx context.Context, db DBTX, user, from string) ([]string, error) {
@@ -111,14 +33,4 @@ func ListOverlappingHistoricalDates(ctx context.Context, db DBTX, user, from str
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
-}
-
-// Supplemental contributions are accepted live state, not a reconstruction
-// limited by a midnight that may precede their creation in the former zone.
-func ListUnattributedTasks(ctx context.Context, db DBTX, user, date string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=$2::date AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id)`, user, date)
-	if err != nil {
-		return nil, err
-	}
-	return collectTasks(rows)
 }

@@ -9,8 +9,7 @@ import (
 )
 
 // Explain runs only SELECTs, in a read-only transaction on the guarded DB.
-// Shapes mirror ListSnapshotSummaries and ListDateScheduledTasks; include the
-// real TaskColumns so correlated projections aren't hidden by SELECT id alone.
+// The scheduled-task plan uses the same SQL as the production range read.
 func Explain(ctx context.Context, pool *pgxpool.Pool) (map[string]json.RawMessage, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -30,7 +29,7 @@ func Explain(ctx context.Context, pool *pgxpool.Pool) (map[string]json.RawMessag
 	}
 	queries := map[string]string{
 		"snapshotSummaries": `SELECT date::text,timezone,planned,completed FROM daily_snapshots WHERE user_id=$1 AND date=ANY($2::text[]::date[])`,
-		"scheduledTasks":    `SELECT ` + repository.TaskColumns + ` FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=ANY($2::text[]::date[]) AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>task_local_date(tasks)) ORDER BY start_time NULLS FIRST,id`,
+		"scheduledTasks":    repository.DateScheduledTasksSQL(),
 	}
 	out := map[string]json.RawMessage{}
 	for name, query := range queries {

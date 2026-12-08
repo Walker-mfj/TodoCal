@@ -30,11 +30,11 @@ func RecountSnapshot(ctx context.Context, db DBTX, userID string, date string) (
 }
 
 func FindDeletedTask(ctx context.Context, db DBTX, userID string, taskID string) (models.Task, error) {
-	return ScanTask(db.QueryRow(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND id=$2 AND deleted_at IS NOT NULL`, userID, taskID))
+	return ScanTask(db.QueryRow(ctx, ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND id=$2 AND deleted_at IS NOT NULL`), userID, taskID))
 }
 
 func RestoreTask(ctx context.Context, db DBTX, userID string, taskID string, now time.Time) (models.Task, error) {
-	return ScanTask(db.QueryRow(ctx, `UPDATE tasks SET deleted_at=NULL,updated_at=$3,revision=revision+1 WHERE user_id=$1 AND id=$2 RETURNING `+TaskColumns, userID, taskID, now))
+	return ScanTask(db.QueryRow(ctx, ProjectTasks(`UPDATE tasks SET deleted_at=NULL,updated_at=$3,revision=revision+1 WHERE user_id=$1 AND id=$2 RETURNING tasks.*`), userID, taskID, now))
 }
 
 func DeleteTaskDeletionException(ctx context.Context, db DBTX, userID string, taskID string) (pgconn.CommandTag, error) {

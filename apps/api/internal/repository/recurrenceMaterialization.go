@@ -87,7 +87,7 @@ func InsertOccurrences(ctx context.Context, db DBTX, user string, occurrences []
 			"scheduledDate" date,"startTime" time,"endTime" time,deadline timestamptz,"estimatedPomodoros" integer,
 			"createdAt" timestamptz,"seriesId" uuid,original date,"focusMinutes" integer,
 			"scheduledEndDate" date,"startAt" timestamptz,"endAt" timestamptz)
-		RETURNING `+TaskColumns, user, occurrences)
+		RETURNING `+insertedTaskColumns, user, occurrences)
 	if err != nil {
 		return nil, err
 	}

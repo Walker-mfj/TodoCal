@@ -42,7 +42,7 @@ func (c *cursor) Scan(dest ...any) error {
 }
 func (c *cursor) Close()     { c.closed = true }
 func (c *cursor) Err() error { return c.terminalErr }
-func TestListCompletedTaskIDsClosesCursorOnSuccessAndFailure(t *testing.T) {
+func TestListOverlappingHistoricalDatesClosesCursorOnSuccessAndFailure(t *testing.T) {
 	failure := errors.New("storage failure")
 	for _, tc := range []struct {
 		name   string
@@ -56,7 +56,7 @@ func TestListCompletedTaskIDsClosesCursorOnSuccessAndFailure(t *testing.T) {
 		{"terminal failure", cursor{remaining: 1, terminalErr: failure}, failure, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			values, err := ListCompletedTaskIDs(t.Context(), listDB{rows: &tc.rows}, "account", "2024-08-01", time.Time{}, "UTC")
+			values, err := ListOverlappingHistoricalDates(t.Context(), listDB{rows: &tc.rows}, "account", "2024-08-01")
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error: %v", err)
 			}
@@ -71,7 +71,7 @@ func TestListCompletedTaskIDsClosesCursorOnSuccessAndFailure(t *testing.T) {
 }
 func TestEmptyCollectionSerializesAsArray(t *testing.T) {
 	rows := &cursor{}
-	values, err := ListCompletedTaskIDs(t.Context(), listDB{rows: rows}, "account", "2024-08-01", time.Time{}, "UTC")
+	values, err := ListOverlappingHistoricalDates(t.Context(), listDB{rows: rows}, "account", "2024-08-01")
 	if err != nil || values == nil || len(values) != 0 {
 		t.Fatalf("empty collection: %#v %v", values, err)
 	}
@@ -89,8 +89,8 @@ func (r jsonbRow) Scan(dest ...any) error {
 	if data != nil && r.format == pgtype.BinaryFormatCode {
 		data = append([]byte{1}, data...)
 	}
-	fields := []pgconn.FieldDescription{{DataTypeOID: pgtype.JSONBOID, Format: r.format}}
-	return pgx.ScanRow(pgtype.NewMap(), fields, [][]byte{data}, dest...)
+	fields := []pgconn.FieldDescription{{DataTypeOID: pgtype.TextOID}, {DataTypeOID: pgtype.JSONBOID, Format: r.format}}
+	return pgx.ScanRow(pgtype.NewMap(), fields, [][]byte{[]byte("2024-08-01"), data}, dest...)
 }
 
 func TestHistoricalAndSnapshotRowsDecodeLegacyJSONB(t *testing.T) {
@@ -100,7 +100,9 @@ func TestHistoricalAndSnapshotRowsDecodeLegacyJSONB(t *testing.T) {
 		db := func(data []byte) listDB {
 			return listDB{rows: jsonbRow{&cursor{remaining: 1}, format, data}}
 		}
-		tasks, err := ListHistoricalTaskStates(t.Context(), db([]byte(historical)), "account", "2024-08-01", time.Time{}, "UTC")
+		const date = "2024-08-01"
+		byDate, err := ListSettlementStates(t.Context(), db([]byte(historical)), "account", "UTC", []string{date}, []time.Time{{}})
+		tasks := byDate[date]
 		if err != nil || len(tasks) != 1 {
 			t.Fatalf("historical task (format %d): %#v, %v", format, tasks, err)
 		}
@@ -110,7 +112,8 @@ func TestHistoricalAndSnapshotRowsDecodeLegacyJSONB(t *testing.T) {
 			task.Deadline.Hour() != 23 || task.GroupID != nil || task.ScheduledStartAt != nil {
 			t.Fatalf("historical task (format %d): %+v", format, task)
 		}
-		entries, err := ListSnapshotEntries(t.Context(), db([]byte(snapshot)), "account", "2024-08-01")
+		snapshots, err := ListDateSnapshotEntries(t.Context(), db([]byte(snapshot)), "account", []string{date})
+		entries := snapshots[date]
 		if err != nil || len(entries) != 1 {
 			t.Fatalf("snapshot (format %d): %#v, %v", format, entries, err)
 		}
@@ -120,7 +123,7 @@ func TestHistoricalAndSnapshotRowsDecodeLegacyJSONB(t *testing.T) {
 			t.Fatalf("snapshot entry (format %d): %+v", format, entry)
 		}
 		for _, invalid := range [][]byte{nil, []byte(`{"task":{"revision":"invalid"}}`)} {
-			if _, err := ListSnapshotEntries(t.Context(), db(invalid), "account", "2024-08-01"); err == nil {
+			if _, err := ListDateSnapshotEntries(t.Context(), db(invalid), "account", []string{date}); err == nil {
 				t.Fatalf("invalid snapshot %q accepted in format %d", invalid, format)
 			}
 		}

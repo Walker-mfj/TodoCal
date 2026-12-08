@@ -31,7 +31,7 @@ func UpdateGroup(ctx context.Context, db DBTX, userID string, groupID string, na
 }
 
 func ListGroupTasks(ctx context.Context, db DBTX, userID string, groupID string) ([]models.Task, error) {
-	rows, err := db.Query(ctx, `SELECT `+TaskColumns+` FROM tasks WHERE user_id=$1 AND group_id=$2 AND deleted_at IS NULL`, userID, groupID)
+	rows, err := db.Query(ctx, ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND group_id=$2 AND deleted_at IS NULL`), userID, groupID)
 	if err != nil {
 		return nil, err
 	}

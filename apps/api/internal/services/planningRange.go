@@ -12,8 +12,7 @@ import (
 	"time"
 )
 
-// LoadDayReports keeps the transaction and projection semantics of DayReport,
-// but reads explicit date/ID sets rather than making a query for each entry.
+// LoadDayReports loads saved and live entries for the requested dates in one transaction.
 func LoadDayReports(ctx context.Context, tx pgx.Tx, user, zone string, dates []string, now time.Time) (map[string]Day, error) {
 	ctx, finish := diagnostics.StartStage(ctx, diagnostics.CalendarLoadDays)
 	defer finish()

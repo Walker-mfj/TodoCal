@@ -71,7 +71,7 @@ latency percentage threshold is introduced until variance is measured. Do not
 compare k6 runs with different dates/fixtures as if they were a controlled pair;
 HTTP uses wall-clock dates and settled fixtures, as documented in the load runbook.
 
-Routine benchmark validation requires 52 cases: 12 report, 16 Calendar and 24 transactional cases. Scalar implementations are retained only for behavioral parity tests. Controlled comparisons retain their 40-case matrix and compare Git revisions.
+Routine benchmark validation requires 52 cases: 12 report, 16 Calendar and 24 transactional cases. Controlled comparisons retain their 40-case matrix and compare Git revisions.
 
 ## Controlled baseline
 

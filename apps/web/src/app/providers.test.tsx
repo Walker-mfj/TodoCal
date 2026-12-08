@@ -1,5 +1,12 @@
 import { it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { Providers } from "./providers";
 import { useSession } from "../features/auth";
 import { useOwnedQuery } from "../features/auth";
@@ -131,6 +138,47 @@ it("coalesces session refresh and avoids starting requests canceled by Strict Mo
   await waitFor(() => expect(meCalls).toBe(2));
   expect(dataCalls).toBe(1);
   view.unmount();
+});
+
+it("ignores a previous session's refresh while the new account is signing in", async () => {
+  const previous = Promise.withResolvers<Response>();
+  const next = Promise.withResolvers<Response>();
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockReturnValueOnce(previous.promise)
+    .mockResolvedValueOnce(new Response("{}"))
+    .mockReturnValueOnce(next.promise);
+  const { result } = renderHook(useSession, { wrapper: Providers });
+  const oldRefresh = result.current.refresh();
+  let signingIn!: Promise<void>;
+  act(() => {
+    signingIn = result.current.authenticate(
+      "next@example.com",
+      "password",
+      false,
+    );
+  });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  const newRefresh = result.current.refresh();
+  await act(async () => {
+    previous.resolve(new Response("{}", { status: 401 }));
+    await oldRefresh;
+  });
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(result.current.refresh()).toBe(newRefresh);
+  expect(result.current.loading).toBe(true);
+  await act(async () => {
+    next.resolve(
+      Response.json({
+        user: { id: "next", email: "next@example.com" },
+        csrfToken: "next-csrf",
+        settings,
+      }),
+    );
+    await signingIn;
+  });
+  expect(result.current.session?.user.id).toBe("next");
+  expect(result.current.loading).toBe(false);
 });
 
 it("normalizes canceled reads without marking the session offline", async () => {

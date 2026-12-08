@@ -54,16 +54,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
   const client = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
-  const current = useRef<Session | null>(null);
+  const current = useRef<{
+    session: Session | null;
+    refreshing: Promise<void> | null;
+  }>({ session: null, refreshing: null });
   const [loading, setLoading] = useState(true),
     [connected, setConnected] = useState(true),
     [expired, setExpired] = useState(false);
-  const epoch = useRef(0),
-    channel = useRef<BroadcastChannel | null>(null);
+  const channel = useRef<BroadcastChannel | null>(null);
   const clear = useCallback(
     (wasExpired = false) => {
-      epoch.current++;
-      current.current = null;
+      current.current = { session: null, refreshing: null };
       setSession(null);
       setExpired(wasExpired);
       void client.cancelQueries();
@@ -72,58 +73,57 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [client],
   );
-  const refreshing = useRef<{ version: number; promise: Promise<void> } | null>(
-    null,
-  );
   const publishSession = useCallback((incoming: Session) => {
-    const previous = current.current;
+    const previous = current.current.session;
     const next =
       previous?.user.id === incoming.user.id &&
       previous.settings.revision > incoming.settings.revision
         ? { ...incoming, settings: previous.settings }
         : incoming;
-    current.current = next;
+    current.current.session = next;
     setSession(next);
     document.documentElement.dataset.mode = next.settings.appearance;
   }, []);
   const publishSettings = useCallback(
     (owner: string, settings: Session["settings"]) => {
-      const active = current.current;
+      const active = current.current.session;
       if (active?.user.id === owner) publishSession({ ...active, settings });
     },
     [publishSession],
   );
   const refresh = useCallback(() => {
-    const version = epoch.current;
-    if (refreshing.current?.version === version)
-      return refreshing.current.promise;
-    const promise = (async () => {
+    const scope = current.current;
+    if (scope.refreshing) return scope.refreshing;
+    scope.refreshing = (async () => {
       try {
         const result = await apiFetch<Session>("/auth/me").catch((error) => {
-          if (error instanceof ApiError && error.status === 401)
+          if (
+            scope === current.current &&
+            error instanceof ApiError &&
+            error.status === 401
+          )
             return renewSession();
           throw error;
         });
-        if (version !== epoch.current) return;
-        if (current.current && current.current.user.id !== result.user.id) {
+        if (scope !== current.current) return;
+        if (scope.session && scope.session.user.id !== result.user.id) {
           clear();
         }
         publishSession(result);
+        setLoading(false);
         setConnected(navigator.onLine);
         setExpired(false);
       } catch (e) {
-        if (version !== epoch.current) return;
+        if (scope !== current.current) return;
         if (e instanceof ApiError && e.status === 401) {
-          clear(!!current.current);
-          setLoading(false);
+          clear(!!scope.session);
         } else setConnected(false);
+        setLoading(false);
       } finally {
-        if (version === epoch.current) setLoading(false);
-        if (refreshing.current?.version === version) refreshing.current = null;
+        scope.refreshing = null;
       }
     })();
-    refreshing.current = { version, promise };
-    return promise;
+    return scope.refreshing;
   }, [clear, publishSession]);
   useEffect(() => {
     void refresh();
@@ -147,7 +147,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           typeof event.data.owner === "string"
         ) {
           sessionStore.clearOwner(event.data.owner);
-          if (current.current?.user.id === event.data.owner) clear();
+          if (current.current.session?.user.id === event.data.owner) clear();
         }
         void online();
       };
@@ -163,8 +163,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refresh, client, clear]);
   const request: Execute = useCallback(
     async <T,>(path: string, options: RequestOptions = {}) => {
-      const version = epoch.current;
-      const auth = current.current;
+      const scope = current.current;
+      const auth = scope.session;
       if (options.owner && options.owner !== auth?.user.id)
         throw new DOMException("Account changed", "AbortError");
       try {
@@ -191,16 +191,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             )
           )
             throw error;
+          if (scope !== current.current)
+            throw new ApiError(401, "Account changed", "account_changed");
           const renewed = await renewSession();
           if (
-            version !== epoch.current ||
+            scope !== current.current ||
             (auth && renewed.user.id !== auth.user.id)
           )
             throw new ApiError(401, "Account changed", "account_changed");
           publishSession(renewed);
           out = await send(renewed.csrfToken);
         }
-        if (version !== epoch.current)
+        if (scope !== current.current)
           throw new ApiError(401, "Account changed");
         setConnected(navigator.onLine);
         return out;
@@ -210,7 +212,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // propagating a native DOMException through the authentication chain.
         if (options.signal?.aborted) throw new CancelledError({ silent: true });
         if (e instanceof DOMException && e.name === "AbortError") throw e;
-        if (version === epoch.current) {
+        if (scope === current.current) {
           if (e instanceof ApiError && e.status === 401) clear(true);
           // An HTTP 500 is a failed operation, not proof that the API is
           // unreachable. Keep explicit uncertain-command retry available.
@@ -230,8 +232,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const execute: Execute = useCallback(
     async <T,>(path: string, options: RequestOptions = {}) => {
       if (!navigator.onLine || !connected) throw new TypeError("Offline");
-      const version = epoch.current;
-      const owner = current.current?.user.id;
+      const scope = current.current;
+      const owner = scope.session?.user.id;
       const affected = {
         queryKey: [owner],
         predicate: (query) =>
@@ -251,19 +253,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             query.state.fetchStatus !== "idle" &&
             affected.predicate(query),
         });
-        if (version === epoch.current) await client.invalidateQueries(affected);
+        if (scope === current.current) await client.invalidateQueries(affected);
       };
       try {
         const result = await request<T>(path, options);
-        if (version !== epoch.current)
+        if (scope !== current.current)
           throw new ApiError(401, "Account changed", "account_changed");
         if (options.backgroundInvalidation) void refreshAfterCommit();
         else await refreshAfterCommit();
-        if (version === epoch.current) channel.current?.postMessage("changed");
+        if (scope === current.current) channel.current?.postMessage("changed");
         return result;
       } catch (error) {
         if (
-          version === epoch.current &&
+          scope === current.current &&
           error instanceof ApiError &&
           error.status === 409
         ) {
@@ -303,7 +305,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     channel.current?.postMessage("session");
   };
   const logout = async () => {
-    const owner = current.current?.user.id;
+    const owner = current.current.session?.user.id;
     await withSessionLock(async () => {
       const latest = await readOrRenewSession();
       if (!owner || latest.user.id !== owner)

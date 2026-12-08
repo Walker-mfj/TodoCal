@@ -418,10 +418,15 @@ it("saves settings and notification drafts together in one command", async () =>
 
 it("previews without saving and stops playback explicitly", async () => {
   const stops: ReturnType<typeof vi.fn>[] = [];
+  const pendingResume = Promise.withResolvers<void>();
+  const resume = vi
+    .fn()
+    .mockReturnValueOnce(pendingResume.promise)
+    .mockResolvedValue(undefined);
   class PreviewContext {
     currentTime = 0;
     destination = {};
-    resume = vi.fn().mockResolvedValue(undefined);
+    resume = resume;
     close = vi.fn().mockResolvedValue(undefined);
     createOscillator() {
       const stop = vi.fn();
@@ -465,6 +470,15 @@ it("previews without saving and stops playback explicitly", async () => {
       name: "Preview sound",
     });
     await waitFor(() => expect(previewButton).toBeEnabled());
+    fireEvent.click(previewButton);
+    fireEvent.change(screen.getByLabelText("Sound volume"), {
+      target: { value: "60" },
+    });
+    await act(async () => {
+      pendingResume.resolve();
+      await pendingResume.promise;
+    });
+    expect(stops).toHaveLength(0);
     fireEvent.click(previewButton);
     fireEvent.click(
       await screen.findByRole("button", { name: "Stop preview" }),

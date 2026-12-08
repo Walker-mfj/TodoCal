@@ -1,3 +1,4 @@
+import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TaskDetail } from "./index";
@@ -31,6 +32,7 @@ it("shows the finalized group name after the current group is renamed", () => {
   };
   render(
     <TaskDetail
+      owner="owner"
       task={task}
       historical
       groups={[
@@ -44,6 +46,7 @@ it("shows the finalized group name after the current group is renamed", () => {
       onComplete={vi.fn()}
       onDeleted={vi.fn()}
     />,
+    { wrapper: QueryProvider },
   );
   expect(screen.getByText("Original group")).toBeVisible();
   expect(screen.queryByText("Renamed group")).not.toBeInTheDocument();

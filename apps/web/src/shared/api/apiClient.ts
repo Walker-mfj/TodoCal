@@ -53,6 +53,15 @@ export async function apiFetch<T>(
   if (response.status === 204) return undefined as T;
   return response.json();
 }
+export function isDefinitiveRejection(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408 &&
+    error.status !== 401
+  );
+}
 export function errorMessage(error: unknown) {
   if (error instanceof ApiError) {
     if (error.code === "undo_expired") return error.message;

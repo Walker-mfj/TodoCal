@@ -1,5 +1,4 @@
 "use client";
-import { usePendingAction } from "../../../shared/hooks/usePendingAction";
 import { LoadingIndicator } from "../../../shared/components/LoadingIndicator";
 import { Button } from "../../../shared/components/Button";
 
@@ -12,7 +11,7 @@ import { DateTime } from "luxon";
 import type { PeriodReport, AnalyticsDay } from "../../../features/analytics";
 import { useFocus } from "../../../features/focus";
 import { FloatingFocus } from "../../../features/focus";
-import { TimerPanel } from "../../../features/focus";
+import { TimerPanel, TimerRecoveryActions } from "../../../features/focus";
 import { useSession } from "../../../features/auth";
 import { useOwnedQuery } from "../../../features/auth";
 import { AuthScreen } from "../../../features/auth";
@@ -31,11 +30,19 @@ import {
   type Day,
   type CalendarRange,
 } from "../../../shared/api/domainTypes";
-import { errorMessage } from "../../../shared/api/apiClient";
+import {
+  errorMessage,
+  isDefinitiveRejection,
+} from "../../../shared/api/apiClient";
 import { useSchedule } from "../../../features/calendar";
 import { ScheduleScopeDialog } from "../../../features/calendar";
 import { UndoToast } from "../../../features/calendar";
-import { useCommand } from "../../../shared/hooks/useCommand";
+import {
+  useMutation,
+  useQueryClient,
+  useIsMutating,
+} from "@tanstack/react-query";
+import { taskMutationOptions, type TaskWrite } from "../../../features/tasks";
 import { WorkspaceSidebar } from "../WorkspaceSidebar";
 import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
 import { WorkspaceLayout, WorkspaceMain } from "../WorkspaceLayout";
@@ -70,7 +77,6 @@ export default function HomePage() {
   );
 }
 function AccountWorkspace() {
-  const actions = usePendingAction();
   const confirm = useConfirm();
   const [draftPreview, setDraftPreview] = useState<CalendarDraft | null>(null);
   const [editorState, setEditorState] = useState({
@@ -195,7 +201,17 @@ function AccountWorkspace() {
     items: Task[];
     nextCursor: string | null;
   }>("unscheduled", "/tasks?view=unscheduled&limit=20");
-  const command = useCommand(execute);
+  const client = useQueryClient();
+  const completionOptions = taskMutationOptions(
+    account.user.id,
+    "completion",
+    execute,
+  );
+  const completion = useMutation(completionOptions);
+  const completing =
+    useIsMutating({ mutationKey: completionOptions.mutationKey }) > 0;
+  const unconfirmed =
+    completion.isError && !isDefinitiveRejection(completion.error);
   const scheduling = useSchedule();
   useEffect(() => {
     if (sessionStore.getItem(`focus:draft:${account.user.id}:new`))
@@ -241,16 +257,29 @@ function AccountWorkspace() {
     setEditorState({ dirty: false, blocked: false });
     updatePage(next);
   };
-  const complete = async (task: Task) => {
-    return command.run(
-      `/tasks/${task.id}/completion`,
-      "POST",
-      {
+  const submitCompletion = (write: TaskWrite) => {
+    if (
+      !connected ||
+      client.isMutating({ mutationKey: completionOptions.mutationKey })
+    )
+      return;
+    return completion
+      .mutateAsync(write, { onSuccess: () => setPanel(null) })
+      .catch(() => {
+        // WorkspaceCommandNotice renders the mutation error and explicit retry.
+      });
+  };
+  const complete = (task: Task) => {
+    if (unconfirmed) return;
+    return submitCompletion({
+      path: `/tasks/${task.id}/completion`,
+      method: "POST",
+      body: {
         complete: task.status !== "complete",
         expectedRevision: task.revision,
       },
-      () => setPanel(null),
-    );
+      key: crypto.randomUUID(),
+    });
   };
   const openCurrent = async (
     task: Task,
@@ -307,6 +336,7 @@ function AccountWorkspace() {
       <WorkspaceMain page={page}>
         {recovery && (
           <RecoveryToast
+            owner={account.user.id}
             key={`${recovery.kind}:${recovery.id}:${recovery.revision}`}
             item={recovery}
             execute={execute}
@@ -377,21 +407,16 @@ function AccountWorkspace() {
           focus={focus}
           onOpen={() => setShowFocus(true)}
         />
-        {focus.command.error && (
-          <ToastNotice tone="error" resetKey={focus.command.error}>
-            {focus.command.error}
-          </ToastNotice>
-        )}
-        {focus.command.uncertain && (
-          <ToastNotice tone="warning" duration={0}>
-            A timer action is unconfirmed.{" "}
-            <Button
-              disabled={!connected || focus.command.busy}
-              onClick={() => void actions.run("timer-retry", focus.retry)}
-              loading={Boolean(actions.isPending("timer-retry") && connected)}
-            >
-              Retry timer action
-            </Button>
+        {(focus.command.error ||
+          focus.command.uncertain ||
+          focus.command.retrying) && (
+          <ToastNotice
+            tone={focus.command.error ? "error" : "warning"}
+            duration={0}
+            resetKey={focus.command.record?.command.key}
+          >
+            {focus.command.error || "A timer action is unconfirmed."}{" "}
+            <TimerRecoveryActions focus={focus} />
           </ToastNotice>
         )}
         {showFocus && (
@@ -414,12 +439,15 @@ function AccountWorkspace() {
         )}
         <WorkspaceCommandNotice
           message={message}
-          command={command}
+          mutation={completion}
           connected={connected}
-          onRetry={() => command.run("", "", null, () => setPanel(null))}
+          onRetry={() => {
+            if (unconfirmed)
+              void submitCompletion({ ...completion.variables, retry: true });
+          }}
           onDismiss={() => {
             setMessage("");
-            command.dismissError();
+            if (completion.isError && !unconfirmed) completion.reset();
           }}
         />
         {restoredDrafts.length > 0 && !panel && (
@@ -482,10 +510,7 @@ function AccountWorkspace() {
             allGroups={allGroups}
             filter={filter}
             taskActionsDisabled={
-              !connected ||
-              command.busy ||
-              command.uncertain ||
-              scheduling.blocked
+              !connected || completing || unconfirmed || scheduling.blocked
             }
             complete={complete}
             onTask={(task) => void open({ type: "detail", task })}
@@ -556,10 +581,7 @@ function AccountWorkspace() {
             zone={account.settings.timezone}
             allGroups={allGroups}
             disabled={
-              !connected ||
-              command.busy ||
-              command.uncertain ||
-              scheduling.blocked
+              !connected || completing || unconfirmed || scheduling.blocked
             }
             complete={complete}
             onOpen={(task) => void open({ type: "detail", task })}
@@ -655,6 +677,7 @@ function AccountWorkspace() {
         />
       ) : panel?.type === "detail" ? (
         <TaskDetail
+          owner={account.user.id}
           defaultFocusMinutes={account.settings.focusMinutes}
           key={panel.task.id + String(panel.historical)}
           task={panel.task}
@@ -663,10 +686,7 @@ function AccountWorkspace() {
           groups={allGroups}
           execute={execute}
           disabled={
-            !connected ||
-            command.busy ||
-            command.uncertain ||
-            scheduling.blocked
+            !connected || completing || unconfirmed || scheduling.blocked
           }
           onClose={() => setPanel(null)}
           onEdit={() =>

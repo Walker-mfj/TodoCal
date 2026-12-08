@@ -1,3 +1,4 @@
+import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { beforeEach, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TaskDetail } from "./index";
@@ -80,6 +81,7 @@ const task = {
   originalOccurrenceDate: null,
 };
 const base = {
+  owner: "owner",
   task,
   historical: true,
   zone: "Asia/Tokyo",
@@ -93,7 +95,9 @@ const base = {
 };
 it("updates the completion instant in account timezone without rescheduling", async () => {
   const execute = vi.fn().mockResolvedValue({});
-  render(<TaskDetail {...base} execute={execute} />);
+  render(<TaskDetail {...base} execute={execute} />, {
+    wrapper: QueryProvider,
+  });
   fireEvent.change(screen.getByLabelText("Change completed at"), {
     target: { value: "2026-10-19T14:30" },
   });
@@ -109,7 +113,9 @@ it("updates the completion instant in account timezone without rescheduling", as
 it("deletes a single task directly and passes the task for Undo", async () => {
   const execute = vi.fn().mockResolvedValue({}),
     onDeleted = vi.fn();
-  render(<TaskDetail {...base} execute={execute} onDeleted={onDeleted} />);
+  render(<TaskDetail {...base} execute={execute} onDeleted={onDeleted} />, {
+    wrapper: QueryProvider,
+  });
   fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
   await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(task));
   expect(execute.mock.calls[0][1]).toMatchObject({
@@ -132,6 +138,7 @@ it("offers occurrence and following deletion separately without a destructive de
       execute={execute}
       onStopped={onStopped}
     />,
+    { wrapper: QueryProvider },
   );
   fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
   expect(execute).not.toHaveBeenCalled();
@@ -157,7 +164,9 @@ it("offers occurrence and following deletion separately without a destructive de
   });
 });
 it("distinguishes actual time and ended-early sessions from planned time", () => {
-  render(<TaskDetail {...base} execute={vi.fn()} />);
+  render(<TaskDetail {...base} execute={vi.fn()} />, {
+    wrapper: QueryProvider,
+  });
   expect(screen.getByText("2 × 25 min = 50 min")).toBeVisible();
   expect(screen.getByText("37 min")).toBeVisible();
   expect(screen.getByText("Ended early")).toBeVisible();
@@ -181,6 +190,7 @@ it("allows following deletion without a checkbox when no completed occurrences a
         }}
         execute={execute}
       />,
+      { wrapper: QueryProvider },
     );
     fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
     expect(
@@ -214,6 +224,7 @@ it.each(["loading", "error"])(
           }}
           execute={vi.fn()}
         />,
+        { wrapper: QueryProvider },
       );
       fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
       expect(
@@ -232,3 +243,30 @@ it.each(["loading", "error"])(
     }
   },
 );
+
+it("confirms the original deletion after the displayed revision changes", async () => {
+  const execute = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("Lost response"))
+    .mockResolvedValue({});
+  const onDeleted = vi.fn();
+  const view = render(
+    <TaskDetail {...base} execute={execute} onDeleted={onDeleted} />,
+    { wrapper: QueryProvider },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Delete task" }));
+  await screen.findByRole("button", { name: "Retry request" });
+  expect(onDeleted).not.toHaveBeenCalled();
+  view.rerender(
+    <TaskDetail
+      {...base}
+      task={{ ...task, revision: 5 }}
+      execute={execute}
+      onDeleted={onDeleted}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Retry request" }));
+  await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(task));
+  expect(onDeleted).toHaveBeenCalledOnce();
+  expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
+});

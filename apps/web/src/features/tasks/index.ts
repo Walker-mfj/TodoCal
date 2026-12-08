@@ -5,3 +5,4 @@ export { Groups } from "./components/Groups";
 export { RecoveryToast } from "./components/RecoveryToast";
 export type { RecoveryItem } from "./components/RecoveryToast";
 export type { Draft } from "./types/taskTypes";
+export { taskMutationOptions, type TaskWrite } from "./utils/taskMutation";

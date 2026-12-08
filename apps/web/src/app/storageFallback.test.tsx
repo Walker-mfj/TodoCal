@@ -1,42 +1,8 @@
 import { it, expect, vi } from "vitest";
-import {
-  renderHook,
-  act,
-  render,
-  screen,
-  fireEvent,
-  waitFor,
-} from "@testing-library/react";
-import { useCommand } from "../shared/hooks/useCommand";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryProvider } from "../shared/components/QueryProvider";
 import { Groups, TaskEditor } from "../features/tasks";
 
-it("keeps exact uncertain command across remounts when storage writes exceed quota", async () => {
-  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-    throw new DOMException("Full", "QuotaExceededError");
-  });
-  const execute = vi
-    .fn()
-    .mockRejectedValueOnce(new TypeError("Lost response"))
-    .mockResolvedValue({});
-  const key = "focus:command:quota-owner:save";
-  const first = renderHook(() => useCommand(execute, key));
-  await act(async () => {
-    await first.result.current.run("/tasks", "POST", { title: "Original" });
-  });
-  expect(first.result.current.busy).toBe(false);
-  expect(first.result.current.uncertain).toBe(true);
-  const original = structuredClone(execute.mock.calls[0]);
-  first.unmount();
-  const second = renderHook(() => useCommand(execute, key));
-  expect(second.result.current.uncertain).toBe(true);
-  await act(async () => {
-    await second.result.current.run("/tasks", "POST", { title: "Changed" });
-  });
-  expect(execute.mock.calls[1]).toEqual(original);
-  expect(second.result.current.uncertain).toBe(false);
-  expect(second.result.current.busy).toBe(false);
-});
 function groupEditor(owner: string) {
   return (
     <Groups owner={owner} groups={[]} disabled={false} execute={vi.fn()} />

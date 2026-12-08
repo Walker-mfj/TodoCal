@@ -13,7 +13,11 @@ import {
   useQueryClient,
   type MutationCache,
 } from "@tanstack/react-query";
-import { ApiError, errorMessage, type Execute } from "../api/apiClient";
+import {
+  isDefinitiveRejection,
+  errorMessage,
+  type Execute,
+} from "../api/apiClient";
 import { sessionStore } from "../utils/sessionStorage";
 
 import {
@@ -103,12 +107,13 @@ type Config<T, R> = {
   owner: string;
   execute: Execute;
   validate: Validator<T>;
+  backgroundInvalidation?: boolean;
   admitted?: (command: DurableCommand<T>) => void;
   publish?: (result: R, command: DurableCommand<T>) => void;
 } & (
-  | { operation: "groups"; readSiblingAdmission?: never }
+  | { operation: "groups" | "timer"; readSiblingAdmission?: never }
   | {
-      operation: Exclude<Operation, "groups">;
+      operation: Exclude<Operation, "groups" | "timer">;
       readSiblingAdmission: () => CommandAdmission;
     }
 );
@@ -125,6 +130,7 @@ export function useDurableMutation<T, R = unknown>({
   operation,
   execute,
   validate,
+  backgroundInvalidation = true,
   admitted,
   readSiblingAdmission,
   publish,
@@ -180,7 +186,7 @@ export function useDurableMutation<T, R = unknown>({
         body,
         key: id,
         owner,
-        backgroundInvalidation: true,
+        backgroundInvalidation,
       });
     },
     onSuccess: (result, attempt) => {
@@ -194,12 +200,7 @@ export function useDurableMutation<T, R = unknown>({
     },
     onError: (error, attempt) => {
       if (!ownsRecord(attempt)) return;
-      const definitive =
-        error instanceof ApiError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.status !== 408 &&
-        error.status !== 401;
+      const definitive = isDefinitiveRejection(error);
       const status = !definitive
         ? "unresolved"
         : error.status === 409 && error.code === "revision_conflict"

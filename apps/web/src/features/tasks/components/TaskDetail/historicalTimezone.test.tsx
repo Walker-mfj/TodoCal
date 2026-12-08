@@ -1,3 +1,4 @@
+import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TaskDetail } from "./index";
@@ -85,6 +86,7 @@ it("keeps details and individual deletion accessible while blocking following de
     execute = vi.fn();
   render(
     <TaskDetail
+      owner="owner"
       task={{ ...task, originalOccurrenceDate: "2099-10-20" }}
       historical
       zone="Asia/Tokyo"
@@ -97,6 +99,7 @@ it("keeps details and individual deletion accessible while blocking following de
       onComplete={() => {}}
       onDeleted={() => {}}
     />,
+    { wrapper: QueryProvider },
   );
   expect(screen.getByText(/Showing the saved schedule/)).toBeVisible();
   expect(
@@ -121,6 +124,7 @@ it("shows saved historical task labels without timezone conversion", () => {
       draggable
       onOpen={() => {}}
     />,
+    { wrapper: QueryProvider },
   );
   expect(screen.getByText(/09:00–10:00/)).toBeVisible();
   expect(screen.getByText(/Saved schedule/)).toBeVisible();

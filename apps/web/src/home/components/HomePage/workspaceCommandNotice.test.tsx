@@ -1,9 +1,59 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ApiError } from "../../../shared/api/apiClient";
 import { ToastProvider } from "../../../shared/components/Toast";
-import { useCommand } from "../../../shared/hooks/useCommand";
+import { useMutation } from "@tanstack/react-query";
+import { taskMutationOptions } from "../../../features/tasks";
+import { QueryProvider } from "../../../shared/components/QueryProvider";
+import type { Execute } from "../../../shared/api/apiClient";
 import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
+
+function Harness({
+  execute,
+  onSuccess,
+}: {
+  execute: Execute;
+  onSuccess?: () => void;
+}) {
+  const mutation = useMutation(
+    taskMutationOptions("owner", "completion", execute),
+  );
+  return (
+    <ToastProvider>
+      <button
+        onClick={() =>
+          mutation.mutate({
+            path: "/tasks/a/completion",
+            method: "POST",
+            body: { complete: true },
+            key: crypto.randomUUID(),
+          })
+        }
+      >
+        Complete task
+      </button>
+      <WorkspaceCommandNotice
+        message=""
+        mutation={mutation}
+        connected
+        onRetry={() => {
+          if (mutation.variables)
+            mutation.mutate(
+              { ...mutation.variables, retry: true },
+              { onSuccess },
+            );
+        }}
+        onDismiss={() => {}}
+      />
+    </ToastProvider>
+  );
+}
 
 it.each([true, false])(
   "keeps workspace retry feedback until settlement (success: %s)",
@@ -20,32 +70,14 @@ it.each([true, false])(
           }),
       );
     const onSuccess = vi.fn();
-    function Harness() {
-      const command = useCommand(execute);
-      return (
-        <ToastProvider>
-          <button
-            onClick={() =>
-              void command.run("/tasks/a/completion", "POST", {
-                complete: true,
-              })
-            }
-          >
-            Complete task
-          </button>
-          <WorkspaceCommandNotice
-            message=""
-            command={command}
-            connected
-            onRetry={() => command.run("", "", null, onSuccess)}
-            onDismiss={command.dismissError}
-          />
-        </ToastProvider>
-      );
-    }
-    render(<Harness />);
+    render(<Harness execute={execute} onSuccess={onSuccess} />, {
+      wrapper: QueryProvider,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Complete task" }));
     await screen.findByText("Original failure");
+    expect(
+      screen.queryByRole("button", { name: "Dismiss notification" }),
+    ).toBeNull();
     const retry = screen.getByRole("button", { name: "Retry request" });
     expect(retry).toHaveAttribute("aria-busy", "false");
     fireEvent.click(retry);
@@ -58,14 +90,16 @@ it.each([true, false])(
     expect(screen.queryByText("Original failure")).toBeNull();
     expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
     await act(async () => settle());
-    expect(screen.queryByRole("status")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     if (success) {
       expect(onSuccess).toHaveBeenCalledOnce();
       expect(
         screen.queryByRole("button", { name: "Retry request" }),
       ).toBeNull();
     } else {
-      expect(screen.getByRole("alert")).toHaveTextContent("Retry failed");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Retry failed",
+      );
       const retryAgain = screen.getByRole("button", { name: "Retry request" });
       expect(retryAgain).toBeEnabled();
       expect(retryAgain).toHaveAttribute("aria-busy", "false");
@@ -87,28 +121,7 @@ it("shows each retry after an earlier pending toast was dismissed", async () => 
             success ? resolve({}) : reject(new ApiError(500, "Failure"));
         }),
     );
-  function Harness() {
-    const command = useCommand(execute);
-    return (
-      <ToastProvider>
-        <button
-          onClick={() =>
-            void command.run("/tasks/a/completion", "POST", { complete: true })
-          }
-        >
-          Complete task
-        </button>
-        <WorkspaceCommandNotice
-          message=""
-          command={command}
-          connected
-          onRetry={() => command.run("", "", null)}
-          onDismiss={command.dismissError}
-        />
-      </ToastProvider>
-    );
-  }
-  render(<Harness />);
+  render(<Harness execute={execute} />, { wrapper: QueryProvider });
   fireEvent.click(screen.getByRole("button", { name: "Complete task" }));
   await screen.findByText("Failure");
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -125,12 +138,12 @@ it("shows each retry after an earlier pending toast was dismissed", async () => 
       fireEvent.click(
         screen.getByRole("button", { name: "Dismiss notification" }),
       );
-      expect(screen.queryByRole("status")).toBeNull();
+      await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
       await act(async () => settle(false));
-      expect(screen.getByRole("alert")).toHaveTextContent("Failure");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Failure");
     } else {
       await act(async () => settle(true));
-      expect(screen.queryByRole("status")).toBeNull();
+      await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
       expect(screen.queryByRole("alert")).toBeNull();
     }
   }

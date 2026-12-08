@@ -93,7 +93,9 @@ export default function Calendar({
   const containerRef = useRef<HTMLDivElement>(null);
   const previousHeight = useRef(0);
   const scrollFrame = useRef<number | null>(null);
-  const scrollToCurrentTime = useCallback(() => {
+  const gridObserver = useRef<ResizeObserver | null>(null);
+  const observedGrid = useRef<HTMLElement | null>(null);
+  const scrollToCurrentTime = useCallback(function autoScroll() {
     if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
     scrollFrame.current = requestAnimationFrame(() => {
       // FullCalendar completes its own sizing in the next frame.
@@ -106,6 +108,26 @@ export default function Calendar({
         if (slots) {
           const scroller = slots.closest<HTMLElement>(".fc-scroller");
           if (!scroller || slots.offsetHeight === 0) return;
+          if (observedGrid.current !== slots) {
+            gridObserver.current?.disconnect();
+            observedGrid.current = slots;
+            const size = {
+              viewport: scroller.clientHeight,
+              grid: slots.offsetHeight,
+            };
+            gridObserver.current = new ResizeObserver(() => {
+              if (
+                size.viewport === scroller.clientHeight &&
+                size.grid === slots.offsetHeight
+              )
+                return;
+              size.viewport = scroller.clientHeight;
+              size.grid = slots.offsetHeight;
+              autoScroll();
+            });
+            gridObserver.current.observe(scroller);
+            gridObserver.current.observe(slots);
+          }
           const pixelsPerSecond = slots.offsetHeight / 86400;
           scroller.scrollTop =
             initialCalendarScrollTime(
@@ -152,6 +174,8 @@ export default function Calendar({
     observer.observe(containerRef.current);
     return () => {
       observer.disconnect();
+      gridObserver.current?.disconnect();
+      observedGrid.current = null;
       if (scrollFrame.current !== null)
         cancelAnimationFrame(scrollFrame.current);
     };

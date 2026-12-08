@@ -114,6 +114,11 @@ autovacuum PID on task_events and daily_plan_entries. The harness now completes
 synchronous VACUUM (ANALYZE) outside timing; see controlled.md for boundaries.
 The new regression failed with 368,640 bytes of reclaimable probe heap under the
 old setup and passed with maintenance, with probe autovacuum disabled.
+Review follow-up: the regression now also disables probe heap truncation and
+requires its manual `vacuum_count` to advance, polling fresh autocommit statistics
+for at most five seconds. Retained allocated pages no longer imply failure.
+With this assertion, temporarily restoring ANALYZE-only maintenance fails with
+`before=0 after=0`; VACUUM (ANALYZE) passes with truncation disabled.
 
 Both sides used production SHA `eb192b9b43713075639c73129cef6e79462abee6` and
 the identical updated harness: all 40 semantic preflight cases and 480 measured

@@ -164,14 +164,14 @@ func (f *committedPerformanceFixture) calendar(ctx context.Context, days int) (a
 	return out, err
 }
 
-// A fixture reset must reclaim committed delete/reseed churn, not merely
-// refresh planner estimates. The probe has autovacuum disabled so the test
-// cannot pass because background maintenance happened to run.
+// A fixture reset must manually vacuum committed delete/reseed churn, not
+// merely refresh planner estimates. Autovacuum cannot satisfy this test, and
+// truncation is disabled: successful vacuum need not shrink the heap file.
 func TestPerformanceTransactionResetReclaimsDeadRows(t *testing.T) {
 	f := newCommittedPerformanceFixture(t, 150, "unsettled")
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	if _, err := f.pool.Exec(ctx, "CREATE TABLE public.performance_vacuum_probe (id integer) WITH (autovacuum_enabled=false)"); err != nil {
+	if _, err := f.pool.Exec(ctx, "CREATE TABLE public.performance_vacuum_probe (id integer) WITH (autovacuum_enabled=false, vacuum_truncate=false)"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -188,17 +188,31 @@ func TestPerformanceTransactionResetReclaimsDeadRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	var before, after int64
-	if err := f.pool.QueryRow(ctx, "SELECT pg_relation_size('public.performance_vacuum_probe')").Scan(&before); err != nil || before == 0 {
-		t.Fatalf("expected allocated dead-row pages: bytes=%d err=%v", before, err)
+	const vacuumCount = "SELECT vacuum_count FROM pg_stat_user_tables WHERE relid='public.performance_vacuum_probe'::regclass"
+	if err := f.pool.QueryRow(ctx, vacuumCount).Scan(&before); err != nil {
+		t.Fatal(err)
 	}
 	if err := f.reset(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.pool.QueryRow(ctx, "SELECT pg_relation_size('public.performance_vacuum_probe')").Scan(&after); err != nil {
-		t.Fatal(err)
-	}
-	if after != 0 {
-		t.Fatalf("fixture reset left %d bytes of reclaimable dead rows (before=%d)", after, before)
+	// Cumulative statistics can lag behind completed VACUUM. Each pool query
+	// has its own autocommit transaction, so no stale stats snapshot is held.
+	pollCtx, stopPolling := context.WithTimeout(ctx, 5*time.Second)
+	defer stopPolling()
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if err := f.pool.QueryRow(pollCtx, vacuumCount).Scan(&after); err != nil {
+			t.Fatalf("read manual vacuum count: before=%d after=%d err=%v", before, after, err)
+		}
+		if after > before {
+			break
+		}
+		select {
+		case <-pollCtx.Done():
+			t.Fatalf("fixture reset did not advance manual vacuum count: before=%d after=%d", before, after)
+		case <-ticker.C:
+		}
 	}
 }
 

@@ -4,6 +4,12 @@ This is an audit and rollout recommendation, not evidence that host alerting has
 been deployed. Performance regression tests in CI protect deterministic query
 budgets; they do not detect a production host running out of memory or storage.
 
+Host collector/dashboard implementation is deferred to avoid additional operating
+cost and maintenance for now. PR #84 was closed without merging. The dated audit
+and suggested checks below remain reference material for a future decision; they
+are not pending acceptance requirements for performance testing. This decision
+does not verify resource alert coverage or change existing uptime/backup checks.
+
 ## Verified on 2026-12-07
 
 | Location | Observed configuration | What it does not prove |
@@ -21,7 +27,7 @@ In particular, `FreeStorageSpace` for a managed database is not a metric for thi
 project's PostgreSQL container on a Lightsail instance. Disk I/O and queue depth
 also do not measure free filesystem space.
 
-## Recommended next step
+## If host alerting is revisited
 
 RAM and disk-capacity alerts are useful for this deployment because PostgreSQL,
 API slots, Docker images/logs and local backups share the instance. First inspect

@@ -1,6 +1,8 @@
 # Local performance measurements
 
-This is the first implementation slice of [the performance plan](../../docs/architecture/performanceTestingProposal.md): isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements and representative SQL plans. The harness itself does not change production behavior. [Stage D/E read batching](stageDE.md) now uses this harness for before/after verification. Per-day [settlement entry writes](settlementBatches.md) are now batched as a follow-up. Controlled comparisons, isolated HTTP/k6 workloads and a manual CI workflow are available below. [Deterministic regression gates](regression.md) now protect all 24 transaction scenarios in ordinary CI. Cross-day settlement batching and capacity claims remain follow-ups.
+The initial performance testing implementation is complete: isolated PostgreSQL, deterministic domain fixtures, report parity/query budgets, Calendar service and full transaction benchmarks, weekly/monthly analytics measurements, representative SQL plans, controlled comparisons and isolated HTTP/k6 workloads. [Deterministic regression gates](regression.md) protect all 24 transaction scenarios in ordinary CI; timing and load experiments remain manual. This directory is the maintained reference, replacing the retired performance testing proposal.
+
+The harness itself does not change production behavior. [Stage D/E read batching](stageDE.md) and per-day [settlement entry writes](settlementBatches.md) use it for parity and before/after verification. Completing this infrastructure does not establish production rollout acceptance or capacity. Deferred work is listed below; it is not a prerequisite for using the delivered tests.
 
 ## Requirements and safety
 
@@ -40,7 +42,7 @@ tests/performance/run.sh compare .local/performance/transaction-baseline/benchma
 
 `BenchmarkTransactionalPerformance` adds 24 scenarios: 150/1000 base tasks × settled/unsettled × Calendar 1/7/42/93 days or weekly/monthly Reports. It calls the production `services.WithTx` wrapper, including pool acquisition, account lock SQL, all settlement batches and actual commits. It uses the fixed UTC clock `2030-03-20T12:00:00Z`. These are sequential uncontended transactions, without authentication, HTTP encoding, proxy RTT, scheduler hooks/workers or exporters; they are not HTTP latency or capacity tests.
 
-The **transaction fixture v1** adds one daily series from January 17 through April 15 and three completed 25-minute focus sessions (February 12, March 12 and March 19) linked to a base task. The series is created at an earlier clock, leaving historical occurrences for settlement to materialize. Settled setup finishes catch-up first; unsettled setup leaves the 62-day history unfinalized. The requested Calendar range can still materialize future occurrences in either state. Report fixtures exercise current and previous-period focus totals. They do not yet cover every recurrence exception, reopened date or timezone transition in the proposal.
+The **transaction fixture v1** adds one daily series from January 17 through April 15 and three completed 25-minute focus sessions (February 12, March 12 and March 19) linked to a base task. The series is created at an earlier clock, leaving historical occurrences for settlement to materialize. Settled setup finishes catch-up first; unsettled setup leaves the 62-day history unfinalized. The requested Calendar range can still materialize future occurrences in either state. Report fixtures exercise current and previous-period focus totals. They do not yet cover every recurrence exception, reopened date or timezone transition.
 
 Each measured iteration recreates and commits the same logical fixture, then runs ANALYZE, **outside timing and allocation accounting**. This includes calibration iterations. Account/task IDs and physical DB layout are not a byte-identical snapshot; task IDs are random, and delete/reseed churn can affect cache/bloat/autovacuum. Connections are reused; the actual DB cache state is not measured or flushed. Setup is deliberately expensive; use bounded `-benchtime=3x` samples as the runner does before longer experiments. Existing service benchmarks retain their original fixtures/names and must not be compared directly with these new rows.
 
@@ -90,12 +92,34 @@ The manifest records profile/version/seed/clock, account IDs/zones, table counts
 
 `explain.json` contains `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` for the snapshot summary and scheduled-task query shapes on the first seeded account and its populated dates. The task plan includes real `TaskColumns`, including correlated enrichment. It uses a read-only transaction, no arbitrary user-supplied SQL, and no production connection. Keep these shapes synchronized with `planningRangeRepository.go`. Plans are examples, not full request or transfer timings. For a different range/skew, add a named bounded scenario with explicit parameters rather than drawing conclusions from this one.
 
-## Reporting and remaining work
+## Reporting
 
 Archive manifest, raw benchmark samples, environment text, EXPLAIN JSON and a short Markdown assessment. Also record CPU/RAM/disk/container limits, PostgreSQL settings/indexes, commit and dirty status, topology/RTT, cache policy, telemetry mode, concurrency, exact command and parity result. The runner records available software metadata; hardware/RTT and controlled cache evidence remain operator inputs. Keep no real credentials or production data in artifacts. Do not commit large dumps/raw plans.
-
-Remaining Phase 1 work: richer reusable fixtures for focus, reopened history, recurrence exceptions, timezone switches and DST folds/gaps; additional transaction fixtures for those edge cases and controlled pre-C/post-C reporting. Calendar/settlement and weekly/monthly transaction baselines now have an executable runner; they do not establish rollout acceptance or a controlled pre-C comparison. Existing #63 fixtures remain the source of report correctness coverage and are not replaced. Larger profiles are available but unvalidated until measured. Isolated authenticated k6 workloads, manual experiments and reviewed deterministic query regression gates are now available; broader capacity validation remains separate work. No normal PR timing threshold or production load is introduced.
 
 ## Controlled comparisons and HTTP load
 
 Use [`controlled.md`](controlled.md) for paired, alternating baseline/candidate Go benchmarks with a shared harness. Use [`load.md`](load.md) for Phase 2 k6 smoke/read/mixed profiles, authentication, guardrails, artifacts and measurement limits. Both commands share the existing cross-worktree database lock. Heavy experiments are available through the manual **Manual performance experiments** workflow; ordinary CI checks infrastructure correctness and deterministic SQL/transaction budgets with semantic equivalence, without timing thresholds.
+
+## Performance review guidelines
+
+These are review principles, not mandatory lint IDs:
+
+- Avoid per-row SQL when set-based operations preserve behavior; reuse loaded data instead of issuing redundant queries.
+- Fetch only necessary rows/columns with bounded ranges and tenant filters. Inspect query plans and indexes before assuming that a JOIN, batch or cache improves performance.
+- Require equivalent business results and persisted state, plus before/after evidence on the same workload. Test multiple sizes and distributions, including small and heavy accounts.
+- Record query counts and relevant stage timing for N+1-prone flows. SQL statement counts are not network round trips, and inclusive stage durations must not be added into total latency.
+- Preserve transaction consistency, cancellation, authorization, idempotency, event ordering, historical snapshots and scheduler behavior. Existing recurrence, timezone, history and concurrency correctness tests remain required.
+- Avoid speculative caching, parallel SQL on a single transaction and concurrency changes without measurements supporting them.
+
+## Deferred scope
+
+The proposal is retired with the following work explicitly deferred, not marked complete:
+
+- Richer reusable and transaction fixtures for reopened history, recurrence exceptions, timezone switches, DST folds/gaps and additional focus cases. Existing #63 report parity fixtures remain in use; the new fixtures do not replace their correctness coverage.
+- Controlled historical pre-C/post-C acceptance comparisons. The current runner and baselines do not retrospectively validate the original optimization; larger generator profiles remain unvalidated until measured.
+- Stress, spike, soak, open-arrival and separate-host capacity experiments. Bounded local k6 profiles do not establish production capacity.
+- Scheduled experiments and timing thresholds, after runner variance and an appropriate controlled environment have been established.
+- Cross-day snapshot/event write batching, only after new measurements and ordering/idempotency proof.
+- Release-specific production validation of cancellation/failures, latency, query counts, pool/lock pressure and scheduler behavior. Follow the [monitoring runbook](../../deploy/monitoring.md); repository tests do not establish live acceptance, and synthetic production load is out of scope.
+
+A new host RAM/disk collector, dashboard or paid telemetry is outside this testing scope and deferred. The existing [resource alert audit](../../deploy/lightsail/resourceAlerts.md) is a reference for a future operational decision, not an installation requirement. CI regression gates do not monitor production memory or storage.

@@ -257,12 +257,13 @@ export function useTaskSave({
   });
   // A reopened editor can attach to a command already running in the same
   // QueryClient. Its original observer unmounted, so only this editor can close.
-  const [inherited, setInherited] = useState(() =>
+  const inherited = useRef(
     command.busy ? command.record?.command.key : undefined,
   );
   useEffect(() => {
-    if (!inherited || command.lastConfirmedKey !== inherited) return;
-    setInherited(undefined);
+    if (!inherited.current || command.lastConfirmedKey !== inherited.current)
+      return;
+    inherited.current = undefined;
     if (sessionStore.getItem(slot.key) === null)
       onSaved(task ? undefined : draft);
   }, [inherited, command.lastConfirmedKey, slot.key, onSaved, task, draft]);
@@ -277,7 +278,7 @@ export function useTaskSave({
     if (command.record?.status === "rejected") command.dismiss();
   }
   const save = async (scope: "one" | "following" = "one") => {
-    setInherited(undefined);
+    inherited.current = undefined;
     setScopePrompt(false);
     setLocalError("");
     setFieldError(null);

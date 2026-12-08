@@ -47,6 +47,11 @@ try {
       /rules-of-hooks/,
     ],
     [
+      "effect.tsx",
+      'import {useEffect, useState} from "react"; export function Count({value}: {value: number}) { const [count, setCount] = useState(0); useEffect(() => { setCount(value); }, [value]); return count; }',
+      /set-state-in-effect/,
+    ],
+    [
       "next.tsx",
       'export default function Component(){return <script src="/sync.js"/>;}',
       /no-sync-scripts/,

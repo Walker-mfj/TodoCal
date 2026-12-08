@@ -291,6 +291,7 @@ export function TaskDetail({
       </div>
       {task.status === "complete" && (
         <CompletionTimeForm
+          key={JSON.stringify([task.id, task.completedAt, zone])}
           task={task}
           zone={zone}
           locked={locked}

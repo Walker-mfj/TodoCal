@@ -71,7 +71,6 @@ export function TaskEditor({
     setBaseline,
     planFocus,
     setPlanFocus,
-    ready,
     baseRevision,
     slot,
     seriesRevision,
@@ -107,16 +106,16 @@ export function TaskEditor({
   const locked = busy || pending || unreadable;
   const dirty = edited || pending || unreadable;
   useEffect(() => {
-    if (ready && seriesRule) {
+    if (seriesRule) {
       // A restored or edited draft keeps the revision against which it was made.
       setSeriesRevision((previous) =>
         dirty && previous !== null ? previous : seriesRule.revision,
       );
     }
-  }, [dirty, ready, seriesRule, setSeriesRevision]);
+  }, [dirty, seriesRule, setSeriesRevision]);
   useEffect(() => {
-    if (ready) onDraftChange?.(draft);
-  }, [draft, task?.id, ready, onDraftChange]);
+    onDraftChange?.(draft);
+  }, [draft, task?.id, onDraftChange]);
 
   useEffect(() => {
     onStateChange?.({ dirty, blocked: locked });
@@ -125,7 +124,7 @@ export function TaskEditor({
   useEffect(() => {
     if (seed === lastSeed.current) return;
     lastSeed.current = seed;
-    if (!ready || !seed || locked) return;
+    if (!seed || locked) return;
     const schedule = {
       scheduledDate: seed.scheduledDate || "",
       scheduledEndDate: seed.scheduledEndDate || "",
@@ -137,16 +136,7 @@ export function TaskEditor({
     if (!task) setBaseline((previous) => ({ ...previous, ...schedule }));
     setError("");
     setFieldError(null);
-  }, [
-    seed,
-    ready,
-    task,
-    locked,
-    setDraft,
-    setBaseline,
-    setError,
-    setFieldError,
-  ]);
+  }, [seed, task, locked, setDraft, setBaseline, setError, setFieldError]);
 
   const change = (key: keyof Draft, value: string | number) => {
     setDraft((d) => ({
@@ -190,7 +180,7 @@ export function TaskEditor({
       title={task ? "Edit task" : "New task"}
       eyebrow={task ? "TASK DETAILS" : "MAKE A LITTLE ROOM"}
       closeLabel="Close editor"
-      disabled={busy || !ready}
+      disabled={busy}
       onClose={close}
     >
       {task?.seriesId && (
@@ -218,7 +208,7 @@ export function TaskEditor({
           }
         }}
       >
-        <Fieldset disabled={locked || disabled || !ready}>
+        <Fieldset disabled={locked || disabled}>
           <TaskContentFields draft={draft} change={change} groups={groups} />
           <TaskScheduleFields draft={draft} change={change} zone={zone} />
           <TaskRecurrenceFields
@@ -282,7 +272,7 @@ export function TaskEditor({
           color="primary"
           variant="solid"
           className={cx("wide")}
-          disabled={busy || disabled || conflict || !ready}
+          disabled={busy || disabled || conflict}
           loading={Boolean(busy)}
         >
           {retrying ? "Retry save" : task ? "Save changes" : "Create task"}

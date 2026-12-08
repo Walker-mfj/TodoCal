@@ -100,3 +100,13 @@ export function createSessionStore(getStorage: () => Storage) {
 }
 
 export const sessionStore = createSessionStore(() => window.sessionStorage);
+
+export function readSessionJson<T>(key: string): T | null {
+  if (typeof window === "undefined") return null;
+  const saved = sessionStore.getItem(key);
+  try {
+    return saved === null ? null : JSON.parse(saved);
+  } catch {
+    return null;
+  }
+}

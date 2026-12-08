@@ -1,46 +1,58 @@
 "use client";
 import { useEffect, useState } from "react";
-import { sessionStore } from "../../shared/utils/sessionStorage";
+import {
+  readSessionJson,
+  sessionStore,
+} from "../../shared/utils/sessionStorage";
+
+function notificationDestination() {
+  if (typeof window === "undefined") return null;
+  const destination = new URLSearchParams(window.location.search).get(
+    "notification",
+  );
+  return destination === "focus" || destination === "calendar"
+    ? destination
+    : null;
+}
 
 export function useWorkspaceNavigation(owner: string) {
-  const [page, updatePage] = useState("calendar");
-  const [showFocus, setShowFocus] = useState(false);
   const navigationKey = `focus:navigation:${owner}`;
-  const [navigationReady, setNavigationReady] = useState(false);
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(sessionStore.getItem(navigationKey) || "null");
-      if (
-        saved &&
-        ["calendar", "tasks", "progress", "groups", "settings"].includes(
-          saved.page,
-        )
-      ) {
-        updatePage(saved.page);
-        setShowFocus(saved.focus === true);
-      }
-    } catch {
-      /* Ignore obsolete navigation state. */
-    }
-    setNavigationReady(true);
-  }, [navigationKey]);
-  useEffect(() => {
-    if (navigationReady)
-      sessionStore.setItem(
-        navigationKey,
-        JSON.stringify({ page, focus: showFocus }),
+  const [initial] = useState(() => {
+    const saved = readSessionJson<{ page: string; focus?: boolean }>(
+      navigationKey,
+    );
+    const valid =
+      saved &&
+      ["calendar", "tasks", "progress", "groups", "settings"].includes(
+        saved.page,
       );
-  }, [navigationKey, navigationReady, page, showFocus]);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const destination = notificationDestination();
+    return {
+      page: valid && !destination ? saved.page : "calendar",
+      focus: destination === "focus" || Boolean(valid && saved.focus === true),
+    };
+  });
+  const [page, updatePage] = useState(initial.page);
+  const [showFocus, setShowFocus] = useState(initial.focus);
   useEffect(() => {
-    try {
-      setSidebarCollapsed(
-        localStorage.getItem("focus:ui:sidebar-collapsed") === "true",
-      );
-    } catch {
-      /* Storage may be disabled; navigation remains usable. */
-    }
+    sessionStore.setItem(
+      navigationKey,
+      JSON.stringify({ page, focus: showFocus }),
+    );
+  }, [navigationKey, page, showFocus]);
+  useEffect(() => {
+    if (!notificationDestination()) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("notification");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }, []);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("focus:ui:sidebar-collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
   const toggleSidebar = () => {
     const collapsed = !sidebarCollapsed;
     setSidebarCollapsed(collapsed);
@@ -50,22 +62,6 @@ export function useWorkspaceNavigation(owner: string) {
       /* Keep the current state even if storage is unavailable. */
     }
   };
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const destination = params.get("notification");
-    if (destination !== "focus" && destination !== "calendar") return;
-    updatePage("calendar");
-    if (destination === "focus") setShowFocus(true);
-    params.delete("notification");
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname +
-        (query ? `?${query}` : "") +
-        window.location.hash,
-    );
-  }, []);
   return {
     page,
     updatePage,

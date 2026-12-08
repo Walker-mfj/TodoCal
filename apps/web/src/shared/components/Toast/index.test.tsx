@@ -105,3 +105,24 @@ test("countdown shrinks, retains remaining time, and waits for both hover and fo
   await act(() => vi.advanceTimersByTime(50));
   expect(screen.queryByText("Timed")).toBeNull();
 });
+
+test("changing duration resets the countdown while keyboard focus keeps it paused", async () => {
+  vi.useFakeTimers();
+  const toast = (duration: number) => (
+    <ToastProvider>
+      <ToastNotice duration={duration}>Saved</ToastNotice>
+    </ToastProvider>
+  );
+  const view = render(toast(3000));
+  await act(() => vi.advanceTimersByTime(1000));
+  const dismiss = screen.getByRole("button", { name: "Dismiss notification" });
+  fireEvent.focus(dismiss);
+  view.rerender(toast(6000));
+  await act(() => vi.advanceTimersByTime(10000));
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  fireEvent.blur(dismiss);
+  await act(() => vi.advanceTimersByTime(5999));
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTime(1));
+  expect(screen.queryByRole("status")).toBeNull();
+});

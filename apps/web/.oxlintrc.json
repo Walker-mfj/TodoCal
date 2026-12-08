@@ -6,10 +6,10 @@
     "nextjs/no-sync-scripts": "error",
     "typescript/no-duplicate-enum-values": "error",
     "import/no-cycle": "error",
-    "react/purity": "off",
-    "react/refs": "off",
-    "react/immutability": "off",
-    "react/set-state-in-effect": "off",
+    "react/purity": "error",
+    "react/refs": "error",
+    "react/immutability": "error",
+    "react/set-state-in-effect": "error",
     "react/exhaustive-deps": "error",
     "typescript/no-floating-promises": [
       "error",
@@ -18,9 +18,11 @@
       }
     ],
     "typescript/no-misused-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
     "no-void": "error"
   },
   "options": {
+    "reportUnusedDisableDirectives": "error",
     "typeAware": true
   }
 }

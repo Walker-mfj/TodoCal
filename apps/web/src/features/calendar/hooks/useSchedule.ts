@@ -74,21 +74,28 @@ export function useSchedule() {
     validate: validCalendarCommand,
     backgroundInvalidation: false,
     execute: async (path, options) => {
-      let receivedAt = performance.now();
-      let responseTime = Date.now();
+      const timing = {
+        receivedAt: performance.now(),
+        responseTime: Date.now(),
+      };
       const result = await execute<Reply>(path, {
         ...options,
         onResponse: (response) => {
-          receivedAt = performance.now();
+          timing.receivedAt = performance.now();
           const date = Date.parse(response.headers.get("Date") ?? "");
           // HTTP Date has one-second precision. Use its latest possible time.
-          responseTime = Number.isFinite(date) ? date + 1000 : Date.now();
+          timing.responseTime = Number.isFinite(date)
+            ? date + 1000
+            : Date.now();
         },
       });
       if (!("undo" in result)) return null;
       const deadline =
-        receivedAt +
-        Math.min(10_000, Date.parse(result.undo.expiresAt) - responseTime);
+        timing.receivedAt +
+        Math.min(
+          10_000,
+          Date.parse(result.undo.expiresAt) - timing.responseTime,
+        );
       return { id: result.undo.id, deadline };
     },
   });

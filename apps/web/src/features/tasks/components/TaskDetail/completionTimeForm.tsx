@@ -5,7 +5,7 @@ import { FormField } from "../../../../shared/components/FormField";
 import { Input } from "../../../../shared/components/Input";
 import { Button } from "../../../../shared/components/Button";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import type { Task } from "../../../../shared/api/domainTypes";
@@ -23,16 +23,13 @@ export function CompletionTimeForm({
   onSave: (completedAt: string) => void | Promise<void>;
 }) {
   const [completionError, setCompletionError] = useState("");
-  const [completedAt, setCompletedAt] = useState("");
-  useEffect(() => {
-    setCompletedAt(
-      task.completedAt
-        ? DateTime.fromISO(task.completedAt)
-            .setZone(browserCompatibleTimezone(zone))
-            .toFormat("yyyy-MM-dd'T'HH:mm")
-        : "",
-    );
-  }, [task.completedAt, zone]);
+  const [completedAt, setCompletedAt] = useState(() =>
+    task.completedAt
+      ? DateTime.fromISO(task.completedAt)
+          .setZone(browserCompatibleTimezone(zone))
+          .toFormat("yyyy-MM-dd'T'HH:mm")
+      : "",
+  );
   return (
     <form
       onSubmit={(event) => {

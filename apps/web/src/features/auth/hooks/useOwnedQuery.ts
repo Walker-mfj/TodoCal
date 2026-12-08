@@ -9,6 +9,16 @@ export function ownedQueryOptions<T>(
   path: string,
   read: Execute,
 ) {
+  return mappedOwnedQueryOptions(owner, name, path, read, (data: T) => data);
+}
+
+export function mappedOwnedQueryOptions<T, R>(
+  owner: string | undefined,
+  name: string,
+  path: string,
+  read: Execute,
+  map: (data: T) => R,
+) {
   return queryOptions({
     queryKey: [owner, name, path],
     queryFn: async ({ signal }) => {
@@ -16,7 +26,7 @@ export function ownedQueryOptions<T>(
       // Let that cancellation settle before starting network work.
       await Promise.resolve();
       signal.throwIfAborted();
-      return read<T>(path, { signal, owner });
+      return map(await read<T>(path, { signal, owner }));
     },
   });
 }

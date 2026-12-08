@@ -253,7 +253,17 @@ function SettingsEditor({
   const recoveryKey = command.record?.command.key;
   const recovering = !!recoveringKey && recoveringKey === recoveryKey;
   const [recoveryError, setRecoveryError] = useState("");
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState<Pick<
+    Settings,
+    "timerSound" | "soundVolume"
+  > | null>(null);
+  if (
+    playing &&
+    (!draft.sound ||
+      draft.timerSound !== playing.timerSound ||
+      draft.soundVolume !== playing.soundVolume)
+  )
+    setPlaying(null);
   const previewTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewRequest = useRef<AbortController | null>(null);
   const preview = useRef<AudioContext | null>(null);
@@ -272,7 +282,6 @@ function SettingsEditor({
     previewRequest.current?.abort();
     stopPreview.current?.();
     if (previewTimeout.current) clearTimeout(previewTimeout.current);
-    setPlaying(false);
   }, [draft.sound, draft.timerSound, draft.soundVolume]);
   const previewSound = async () => {
     setPreviewError("");
@@ -290,8 +299,11 @@ function SettingsEditor({
         draft.timerSound,
         draft.soundVolume ?? 75,
       );
-      setPlaying(true);
-      previewTimeout.current = setTimeout(() => setPlaying(false), 4800);
+      setPlaying({
+        timerSound: draft.timerSound,
+        soundVolume: draft.soundVolume,
+      });
+      previewTimeout.current = setTimeout(() => setPlaying(null), 4800);
     } catch {
       if (request.signal.aborted) return;
       setPreviewError(
@@ -555,8 +567,10 @@ function SettingsEditor({
                       stopPreview.current?.();
                       if (previewTimeout.current)
                         clearTimeout(previewTimeout.current);
-                      setPlaying(false);
-                    } else return previewSound();
+                      setPlaying(null);
+                      return;
+                    }
+                    return previewSound();
                   }}
                 >
                   {playing ? "Stop preview" : "Preview sound"}

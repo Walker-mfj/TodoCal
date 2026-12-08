@@ -1,7 +1,7 @@
 import { FormLabel } from "../../../../shared/components/FormField";
 import { Combobox } from "../../../../shared/components/Combobox";
 import { Button } from "../../../../shared/components/Button";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import {
   canonicalTimezone,
@@ -30,14 +30,14 @@ export function TimezonePicker({
   onChange: (zone: string) => void;
 }) {
   const id = useId();
-  const [zones, setZones] = useState(commonZones);
-  const [device, setDevice] = useState("");
-  useEffect(() => {
-    setDevice(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    if (typeof Intl.supportedValuesOf === "function") {
-      setZones(Intl.supportedValuesOf("timeZone"));
-    }
-  }, []);
+  const [zones] = useState(() =>
+    typeof Intl.supportedValuesOf === "function"
+      ? Intl.supportedValuesOf("timeZone")
+      : commonZones,
+  );
+  const [device] = useState(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
   // Labels use canonical names; values retain the original identifier for BE fallback.
   const identifiers = new Map<string, string>();
   for (const zone of [value, device, ...zones, ...commonZones]) {

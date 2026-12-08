@@ -1,14 +1,25 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Task } from "../../shared/api/domainTypes";
 
 export function useTaskFilters() {
-  const [search, setSearch] = useState(""),
-    [group, setGroup] = useState(""),
-    [priority, setPriority] = useState(""),
-    [status, setStatus] = useState(""),
-    [view, setView] = useState("all"),
-    [cursor, setCursor] = useState("");
+  const [filters, setFilters] = useState({
+    search: "",
+    group: "",
+    priority: "",
+    status: "",
+    view: "all",
+    cursor: "",
+  });
+  const { search, group, priority, status, view, cursor } = filters;
+  function changeFilter(
+    key: Exclude<keyof typeof filters, "cursor">,
+    value: string,
+  ) {
+    setFilters((old) =>
+      old[key] === value ? old : { ...old, [key]: value, cursor: "" },
+    );
+  }
   const params = new URLSearchParams({
     limit: "100",
     view,
@@ -29,22 +40,19 @@ export function useTaskFilters() {
       (!status || status === t.status),
     [search, group, priority, status],
   );
-  useEffect(() => {
-    setCursor("");
-  }, [search, group, priority, status, view]);
   return {
     search,
-    setSearch,
+    setSearch: (value: string) => changeFilter("search", value),
     group,
-    setGroup,
+    setGroup: (value: string) => changeFilter("group", value),
     priority,
-    setPriority,
+    setPriority: (value: string) => changeFilter("priority", value),
     status,
-    setStatus,
+    setStatus: (value: string) => changeFilter("status", value),
     view,
-    setView,
+    setView: (value: string) => changeFilter("view", value),
     cursor,
-    setCursor,
+    setCursor: (cursor: string) => setFilters((old) => ({ ...old, cursor })),
     params,
     filter,
   };

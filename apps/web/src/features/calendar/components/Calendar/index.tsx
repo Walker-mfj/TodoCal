@@ -11,7 +11,14 @@ import { priorityLabels } from "../../../../shared/constants/priorityLabels";
 import { draftEvent, type CalendarDraft } from "../../utils/draftPreview";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
-import { useMemo, useEffect, useRef, useCallback, useState } from "react";
+import {
+  useMemo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+  useState,
+} from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -71,8 +78,11 @@ export default function Calendar({
   onScheduleError: (error: unknown) => void;
   onDay?: (date: string) => void;
 }) {
+  // FullCalendar retains its now callback while the UTC grid is mounted.
   const timezoneRef = useRef(timezone);
-  timezoneRef.current = timezone;
+  useLayoutEffect(() => {
+    timezoneRef.current = timezone;
+  }, [timezone]);
   const currentTime = useCallback(
     () =>
       DateTime.now()

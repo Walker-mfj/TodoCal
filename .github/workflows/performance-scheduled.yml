@@ -40,6 +40,9 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Read recent suite history
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,7 +51,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/performance-scheduled.yml/runs?event=schedule&status=success&per_page=100" > .local/performance/history.json
       - name: Select changed workloads and immutable revisions
         id: plan
-        run: python3 tests/performance/ci.py plan --history .local/performance/history.json
+        run: node tests/performance/ci.mjs plan --history .local/performance/history.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,6 +77,9 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ needs.plan.outputs.candidate }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
@@ -109,7 +115,7 @@ jobs:
         env:
           EXPERIMENT: ${{ matrix.experiment }}
           JOB_STATUS: ${{ job.status }}
-        run: python3 tests/performance/ci.py report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "$CANDIDATE" --baseline "$BASELINE"
+        run: node tests/performance/ci.mjs report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "$CANDIDATE" --baseline "$BASELINE"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

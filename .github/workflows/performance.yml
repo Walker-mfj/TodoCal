@@ -56,6 +56,9 @@ jobs:
             benchmark|k6-smoke|k6-read|k6-mixed) echo "CANDIDATE=$GITHUB_SHA" >> "$GITHUB_ENV" ;;
             *) exit 2 ;;
           esac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
@@ -86,7 +89,7 @@ jobs:
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-        run: python3 tests/performance/ci.py report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "${CANDIDATE:-$GITHUB_SHA}" --baseline "$BASELINE"
+        run: node tests/performance/ci.mjs report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "${CANDIDATE:-$GITHUB_SHA}" --baseline "$BASELINE"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

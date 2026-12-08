@@ -104,12 +104,12 @@ planning decisions separately; manual artifacts retain the existing seven-day
 policy. No PR comments, external alert routing, baseline writes or host collectors
 are added.
 
-Infrastructure tests in ordinary CI cover change detection, failure/missing
+The planner/reporter and its tests use Node.js 24 built-ins (`node:test`), with no
+extra npm dependencies. Infrastructure tests in ordinary CI cover change detection, failure/missing
 result reporting, advisory/enforced k6 thresholds and runner failure propagation.
 Run them locally without Docker:
 
 ```sh
-python3 -m unittest discover -s tests/performance -p test_ci.py -v
-node --test tests/performance/k6/thresholds.test.mjs
+node --test tests/performance/ci.test.mjs tests/performance/k6/thresholds.test.mjs
 bash tests/performance/load_test.sh
 ```

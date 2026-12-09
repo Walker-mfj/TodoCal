@@ -32,6 +32,7 @@
 }
 .event-done {
   display: inline-block;
+  margin-inline-end: 4px;
   font-weight: 700;
   text-decoration: none;
 }

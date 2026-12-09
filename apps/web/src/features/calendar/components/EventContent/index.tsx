@@ -124,7 +124,7 @@ export function CalendarEventContent({
           <span className={cx("event-title")}>
             {complete && (
               <span className={cx("event-done")} aria-label="Completed">
-                ✓{" "}
+                ✓
               </span>
             )}
             {title}

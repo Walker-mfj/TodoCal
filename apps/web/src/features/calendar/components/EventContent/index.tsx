@@ -23,7 +23,7 @@ export function CalendarEventContent({
   accessibleLabel,
   timeText,
   priority,
-  compact,
+  compact: requestedCompact,
   complete,
   draft,
   repeating,
@@ -46,6 +46,19 @@ export function CalendarEventContent({
   onOpenFocus?: () => void;
 }) {
   const content = useRef<HTMLDivElement>(null);
+  const [shortCard, setShortCard] = useState(false);
+  const compact = requestedCompact || shortCard;
+  useLayoutEffect(() => {
+    const element = content.current;
+    if (requestedCompact || !element?.closest(".fc-timegrid-event")) return;
+    // Two rows need 14px + 13px, their 3px gap and 6px vertical padding.
+    // Measure the rendered segment: duration alone misses short/resized cards.
+    const measure = () => setShortCard(element.clientHeight < 36);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [requestedCompact]);
   useLayoutEffect(() => {
     if (accessibleLabel)
       content.current

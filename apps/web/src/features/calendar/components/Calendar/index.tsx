@@ -331,41 +331,49 @@ export default function Calendar({
           if (task)
             onTask(task, Boolean(arg.event.extendedProps["historical"]));
         }}
-        eventContent={(arg) => (
-          <CalendarEventContent
-            accessibleLabel={
-              arg.event.extendedProps["draft"]
-                ? `Unsaved draft: ${arg.event.title}, ${arg.event.startStr}`
-                : arg.event.extendedProps["task"] && !arg.isMirror
-                  ? `${arg.event.title}, ${priorityLabels[arg.event.extendedProps["task"].priority as Task["priority"]]} priority, ${arg.event.extendedProps["task"].status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`
-                  : undefined
-            }
-            task={arg.event.extendedProps["task"]}
-            focus={focus}
-            defaultFocusMinutes={defaultFocusMinutes}
-            onOpenFocus={onOpenFocus}
-            title={arg.event.title}
-            timeText={arg.timeText}
-            priority={
-              arg.event.extendedProps["task"]?.priority ??
-              (arg.event.extendedProps["draft"]
-                ? (arg.event.extendedProps["priority"] ?? "medium")
-                : undefined)
-            }
-            compact={
-              arg.event.allDay ||
-              arg.view.type === "dayGridMonth" ||
-              Boolean(
-                arg.event.start &&
-                arg.event.end &&
-                +arg.event.end - +arg.event.start <= 1800000,
-              )
-            }
-            complete={arg.event.extendedProps["task"]?.status === "complete"}
-            draft={Boolean(arg.event.extendedProps["draft"])}
-            repeating={Boolean(arg.event.extendedProps["task"]?.seriesId)}
-          />
-        )}
+        eventContent={(arg) =>
+          arg.isMirror &&
+          !arg.event.extendedProps["task"] &&
+          !arg.event.extendedProps["draft"] ? (
+            <span className={cx("selection-time")} title={arg.timeText}>
+              {arg.timeText}
+            </span>
+          ) : (
+            <CalendarEventContent
+              accessibleLabel={
+                arg.event.extendedProps["draft"]
+                  ? `Unsaved draft: ${arg.event.title}, ${arg.event.startStr}`
+                  : arg.event.extendedProps["task"] && !arg.isMirror
+                    ? `${arg.event.title}, ${priorityLabels[arg.event.extendedProps["task"].priority as Task["priority"]]} priority, ${arg.event.extendedProps["task"].status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`
+                    : undefined
+              }
+              task={arg.event.extendedProps["task"]}
+              focus={focus}
+              defaultFocusMinutes={defaultFocusMinutes}
+              onOpenFocus={onOpenFocus}
+              title={arg.event.title}
+              timeText={arg.timeText}
+              priority={
+                arg.event.extendedProps["task"]?.priority ??
+                (arg.event.extendedProps["draft"]
+                  ? (arg.event.extendedProps["priority"] ?? "medium")
+                  : undefined)
+              }
+              compact={
+                arg.event.allDay ||
+                arg.view.type === "dayGridMonth" ||
+                Boolean(
+                  arg.event.start &&
+                  arg.event.end &&
+                  +arg.event.end - +arg.event.start <= 1800000,
+                )
+              }
+              complete={arg.event.extendedProps["task"]?.status === "complete"}
+              draft={Boolean(arg.event.extendedProps["draft"])}
+              repeating={Boolean(arg.event.extendedProps["task"]?.seriesId)}
+            />
+          )
+        }
         eventDidMount={(arg) => {
           if (arg.event.extendedProps["draft"]) {
             arg.el.setAttribute("role", "note");

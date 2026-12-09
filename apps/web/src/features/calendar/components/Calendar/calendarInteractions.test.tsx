@@ -169,3 +169,23 @@ it.each(["eventDrop", "eventResize"] as const)(
     expect(onScheduleError).not.toHaveBeenCalled();
   },
 );
+
+it.each([15, 30, 45, 60])(
+  "keeps the selected time range visible while dragging a %i-minute selection",
+  (minutes) => {
+    calendar();
+    const start = new Date("2030-03-10T10:00:00Z");
+    const end = new Date(+start + minutes * 60000);
+    const timeText = `10:00 - ${end.toISOString().slice(11, 16)}`;
+    const { container } = render(
+      (capture.props.eventContent as Function)({
+        event: { title: "", start, end, allDay: false, extendedProps: {} },
+        isMirror: true,
+        timeText,
+        view: { type: "timeGridWeek" },
+      }),
+    );
+    expect(container.textContent).toBe(timeText);
+    expect(container.querySelector(".event-title")).toBeNull();
+  },
+);

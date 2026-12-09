@@ -63,8 +63,17 @@
   border: 0;
   border-left: 3px solid;
   border-radius: 4px;
-  padding: 3px;
+  padding: 0 3px;
   box-shadow: none !important;
+}
+.selection-time {
+  display: block;
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 :where(.calendar-wrap) :global(.fc) :global(.fc-daygrid-event) {
   background: var(--color-work);

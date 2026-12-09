@@ -2,6 +2,9 @@
 import { deploymentRequest } from './deployRoute.mjs';
 import { maintenanceEnabled } from './maintenance.mjs';
 
+import { releaseEvents } from './releaseEvents.mjs';
+export { ReleaseEvents } from './releaseEvents.mjs';
+
 const VPC_ORIGIN = 'http://api:10000';
 
 function unavailable(message, retryAfter) {
@@ -22,6 +25,7 @@ function readiness(ready, method, retryAfter) {
 export default {
   async fetch(request, env) {
     const incoming = new URL(request.url);
+    if (incoming.pathname === '/api/release-events') return releaseEvents(request, env);
     if (!incoming.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     if (incoming.pathname === '/api/internal/deploy') return deploymentRequest(request, env);

@@ -475,3 +475,28 @@
     margin: 0;
   }
 }
+.sidebar .update {
+  margin-top: auto;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+:global(.sidebar-collapsed) .sidebar .update {
+  align-self: center;
+  width: 44px;
+  max-width: 100%;
+  padding: 0;
+}
+@media (max-width: 600px) {
+  .sidebar .update {
+    margin-top: 0;
+    align-self: center;
+  }
+}
+.update + :global(.account-control) {
+  margin-top: 0;
+  padding-top: 0;
+}

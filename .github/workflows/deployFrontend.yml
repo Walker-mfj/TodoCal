@@ -81,6 +81,7 @@ jobs:
             exit 0
           fi
           npx --no-install wrangler deploy
+          node announceRelease.mjs
           echo 'published=true' >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}

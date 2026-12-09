@@ -201,8 +201,16 @@ test("calendar click/selection, filtered progress, conflicts, offline writes and
     "09:30",
   );
   await page.getByRole("button", { name: "Close editor" }).click();
-  // Live draft preview may scroll the calendar; reveal the selection first.
+  await expect(page.getByLabel("Start time", { exact: true })).toBeHidden();
+  await expect
+    .poll(async () => (await todayColumn.boundingBox())?.width)
+    .toBeCloseTo(box!.width, 0);
+  // Reveal both endpoints and remeasure after the editor restores grid width.
+  await page
+    .locator('.fc-timegrid-slot-lane[data-time="10:00:00"]')
+    .scrollIntoViewIfNeeded();
   await morningSlot.scrollIntoViewIfNeeded();
+  const selectionColumn = (await todayColumn.boundingBox())!;
   slot = await page
     .locator('.fc-timegrid-slot[data-time="09:00:00"]')
     .last()
@@ -211,10 +219,13 @@ test("calendar click/selection, filtered progress, conflicts, offline writes and
     .locator('.fc-timegrid-slot[data-time="10:00:00"]')
     .last()
     .boundingBox();
-  await page.mouse.move(box!.x + box!.width / 2, slot!.y + 5);
+  await page.mouse.move(
+    selectionColumn.x + selectionColumn.width / 2,
+    slot!.y + 5,
+  );
   await page.mouse.down();
   await page.mouse.move(
-    box!.x + box!.width / 2,
+    selectionColumn.x + selectionColumn.width / 2,
     endSlot!.y + endSlot!.height * 0.75,
     { steps: 8 },
   );

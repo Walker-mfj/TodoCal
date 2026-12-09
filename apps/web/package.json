@@ -7,7 +7,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "generate:api": "openapi-typescript ../../api/openapi.yaml -o src/shared/api/apiTypes.generated.ts && oxfmt --write src/shared/api/apiTypes.generated.ts",
     "test:e2e": "playwright test",

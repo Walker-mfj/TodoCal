@@ -17,7 +17,6 @@ import {
   useLayoutEffect,
   useRef,
   useCallback,
-  useState,
 } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -90,20 +89,97 @@ export default function Calendar({
         .toFormat("yyyy-MM-dd'T'HH:mm:ss'Z'"),
     [],
   );
-  const [initialScrollTime] = useState(() =>
-    initialCalendarScrollTime(timezone),
-  );
   const calendarRef = useRef<FullCalendar>(null);
-  // Recalculate widths when the navigation or editor changes the available space.
   const containerRef = useRef<HTMLDivElement>(null);
+  const previousHeight = useRef(0);
+  const scrollFrame = useRef<number | null>(null);
+  const gridObserver = useRef<ResizeObserver | null>(null);
+  const observedGrid = useRef<HTMLElement | null>(null);
+  const scrollToCurrentTime = useCallback(function autoScroll() {
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = requestAnimationFrame(() => {
+      // FullCalendar completes its own sizing in the next frame.
+      scrollFrame.current = requestAnimationFrame(() => {
+        scrollFrame.current = null;
+        const container = containerRef.current;
+        if (!container) return;
+        const slots =
+          container.querySelector<HTMLElement>(".fc-timegrid-slots");
+        if (slots) {
+          const scroller = slots.closest<HTMLElement>(".fc-scroller");
+          if (!scroller || slots.offsetHeight === 0) return;
+          if (observedGrid.current !== slots) {
+            gridObserver.current?.disconnect();
+            observedGrid.current = slots;
+            const size = {
+              viewport: scroller.clientHeight,
+              grid: slots.offsetHeight,
+            };
+            gridObserver.current = new ResizeObserver(() => {
+              if (
+                size.viewport === scroller.clientHeight &&
+                size.grid === slots.offsetHeight
+              )
+                return;
+              size.viewport = scroller.clientHeight;
+              size.grid = slots.offsetHeight;
+              autoScroll();
+            });
+            gridObserver.current.observe(scroller);
+            gridObserver.current.observe(slots);
+          }
+          const pixelsPerSecond = slots.offsetHeight / 86400;
+          scroller.scrollTop =
+            initialCalendarScrollTime(
+              timezoneRef.current,
+              scroller.clientHeight / pixelsPerSecond,
+            ) * pixelsPerSecond;
+          return;
+        }
+        // Month view has day rows. Reveal today's row within its own scroller.
+        const day = container.querySelector<HTMLElement>(
+          ".fc-daygrid-day.fc-day-today",
+        );
+        const scroller = day?.closest<HTMLElement>(".fc-scroller");
+        if (!day || !scroller) return;
+        const row = day.closest("tr") ?? day;
+        const bounds = row.getBoundingClientRect();
+        const viewport = scroller.getBoundingClientRect();
+        if (bounds.top < viewport.top)
+          scroller.scrollTop += bounds.top - viewport.top;
+        else if (bounds.bottom > viewport.bottom)
+          scroller.scrollTop += Math.min(
+            bounds.top - viewport.top,
+            bounds.bottom - viewport.bottom,
+          );
+      });
+    });
+  }, []);
+  useEffect(() => {
+    scrollToCurrentTime();
+  }, [timezone, scrollToCurrentTime]);
   useEffect(() => {
     if (!containerRef.current) return;
-    const observer = new ResizeObserver(() =>
-      calendarRef.current?.getApi().updateSize(),
-    );
+    previousHeight.current = containerRef.current.clientHeight;
+    const observer = new ResizeObserver(() => {
+      calendarRef.current?.getApi().updateSize();
+      const height = containerRef.current?.clientHeight;
+      // Opening the editor or sidebar only changes width. Preserve the
+      // user's selected time while FullCalendar recalculates column widths.
+      if (height !== previousHeight.current) {
+        previousHeight.current = height ?? previousHeight.current;
+        scrollToCurrentTime();
+      }
+    });
     observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      observer.disconnect();
+      gridObserver.current?.disconnect();
+      observedGrid.current = null;
+      if (scrollFrame.current !== null)
+        cancelAnimationFrame(scrollFrame.current);
+    };
+  }, [scrollToCurrentTime]);
   const preview = draftEvent(draftPreview, timezone);
   if (preview) preview.editable = !disabled && !draftDisabled;
   const events = useMemo(
@@ -216,7 +292,7 @@ export default function Calendar({
         allDayText="Untimed"
         height="100%"
         scrollTimeReset={false}
-        scrollTime={initialScrollTime}
+        scrollTime="00:00:00"
         slotMinTime="00:00:00"
         slotMaxTime="24:00:00"
         slotDuration="00:30:00"
@@ -244,9 +320,10 @@ export default function Calendar({
           onScheduleError,
         })}
         events={preview ? [...events, preview] : events}
-        datesSet={(arg) =>
-          onRange(arg.startStr.slice(0, 10), arg.endStr.slice(0, 10))
-        }
+        datesSet={(arg) => {
+          onRange(arg.startStr.slice(0, 10), arg.endStr.slice(0, 10));
+          scrollToCurrentTime();
+        }}
         eventClick={(arg) => {
           if ((arg.jsEvent.target as HTMLElement).closest(".quick-focus"))
             return;

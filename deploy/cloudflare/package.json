@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test *.test.mjs",
-    "deploy": "npm run build && npm run upload:sourcemaps && wrangler deploy && node announceRelease.mjs",
+    "deploy": "npm run build && npm run upload:sourcemaps && wrangler deploy",
     "preview": "wrangler dev",
     "upload:sourcemaps": "node uploadSourcemaps.mjs"
   },

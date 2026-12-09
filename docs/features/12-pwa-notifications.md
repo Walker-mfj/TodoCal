@@ -51,3 +51,9 @@ Test boundaries are deliberate: `PushManager.subscribe/getSubscription` return a
 For a live check, use a dedicated test account/device on the deployed HTTPS app: enable the device and Focus reminders, complete a short session after closing the app tab, correlate the scheduled-job/outbox result with the received device notification, then tap it and confirm Focus opens without starting another timer. Repeat with the preference off and after device revocation, and record browser/OS, deployment revision, timestamps and results without recording subscription endpoints or credentials. A successful local E2E run must not mark this live check complete.
 
 The unified Settings screen identifies the current enrollment by both server ownership and the SHA-256 fingerprint of the browser's existing push endpoint. It does not request permission or enroll during inspection. An enabled device shows its browser/OS label and Revoke; permission loss or a missing local subscription shows an off state. Server enrollment is refreshed on return to the page and cross-tab workspace events without replacing preference drafts.
+
+## Frontend updates
+
+The workspace checks the static `/version.json` manifest when it opens visibly, regains window focus, or becomes visible again. This works in browser tabs and installed PWA windows independently of notification permissions. A continuously focused window checks again on its next return. Overlapping checks share the same request.
+
+A different build ID shows **Update available** above the account card. Save unfinished edits before selecting **Reload now**. **Not now** keeps the workspace open. If a check fails, the last successful result stays in effect until a later visible return.

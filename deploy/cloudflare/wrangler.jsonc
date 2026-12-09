@@ -5,8 +5,6 @@
   "compatibility_date": "2026-10-25",
   "workers_dev": true,
   "keep_vars": true,
-  "durable_objects": {"bindings":[{"name":"RELEASE_EVENTS","class_name":"ReleaseEvents"}]},
-  "migrations": [{"tag":"v1-release-events","new_sqlite_classes":["ReleaseEvents"]}],
   "triggers": {
     "crons": []
   },

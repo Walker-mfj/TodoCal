@@ -1,4 +1,5 @@
 "use client";
+import { UpdateButton } from "./UpdateButton";
 import { Switch } from "../../../shared/components/Switch";
 import { Button } from "../../../shared/components/Button";
 import { bindStyles } from "../../../shared/utils/classNames";
@@ -121,6 +122,7 @@ export function WorkspaceSidebar({
           Manage groups
         </Button>
       </div>
+      <UpdateButton />
       <AccountMenu email={email} connected={connected}>
         <div className={cx("focus-preference")}>
           <span className={cx("focus-preference-label")}>

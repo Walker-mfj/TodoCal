@@ -212,6 +212,9 @@ test("task creation journey: select, validate, preview, save and preserve calend
   page,
   auth,
 }) => {
+  // Establish the viewport before interacting: resizing intentionally triggers
+  // calendar auto-scroll and must not race the save-position baseline below.
+  await page.setViewportSize({ width: 1440, height: 900 });
   const { today: date } = auth;
   await test.step("Select a time range without page errors", async () => {
     const errors: string[] = [];
@@ -299,7 +302,6 @@ test("task creation journey: select, validate, preview, save and preserve calend
     ).toBeVisible({ timeout: 3000 });
   });
   await test.step("Off-week creation preserves date and scroll", async () => {
-    await page.setViewportSize({ width: 1440, height: 900 });
     const heading = await page.locator(".fc-toolbar-title").textContent();
     const scroll = () =>
       page

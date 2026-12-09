@@ -61,7 +61,8 @@ test("historical task journey: create in Calendar, complete, edit and reconcile 
         cell.getByRole("button", { name: `No plan, daily progress ${date}` }),
       ).toBeVisible();
       const before = await page.locator(".calendar-card").boundingBox();
-      await cell.locator(".fc-daygrid-day-events").click();
+      // Empty event containers can collapse; the day frame stays clickable.
+      await cell.locator(".fc-daygrid-day-frame").click();
       await expect(page.getByLabel("Task title")).toBeVisible();
       const after = await page.locator(".calendar-card").boundingBox();
       expect(after!.y).toBe(before!.y);

@@ -49,3 +49,49 @@ it("offers an update when the tab detects a different build", async () => {
   unmount();
   expect(close).toHaveBeenCalledOnce();
 });
+
+it("reopens a closed stream, respects native reconnect and cancels retries on unmount", () => {
+  vi.useFakeTimers();
+  vi.stubEnv("NEXT_PUBLIC_BUILD_ID", "first");
+  const streams: Source[] = [];
+  class Source {
+    static CLOSED = 2;
+    readyState = 0;
+    close = vi.fn();
+    onerror?: () => void;
+    onmessage?: (event: MessageEvent<string>) => void;
+    constructor() {
+      streams.push(this);
+    }
+  }
+  vi.stubGlobal("EventSource", Source);
+  try {
+    const { unmount } = render(<UpdateButton />, {
+      wrapper: AppDialogProvider,
+    });
+    const first = streams[0]!;
+    first.onerror?.();
+    vi.runOnlyPendingTimers();
+    expect(streams).toHaveLength(1);
+    first.readyState = Source.CLOSED;
+    first.onerror?.();
+    first.onerror?.();
+    vi.runOnlyPendingTimers();
+    expect(streams).toHaveLength(2);
+    const recovered = streams[1]!;
+    act(() =>
+      recovered.onmessage?.(new MessageEvent("message", { data: "second" })),
+    );
+    expect(
+      screen.getByRole("button", { name: /Update available/ }),
+    ).toBeInTheDocument();
+    recovered.readyState = Source.CLOSED;
+    recovered.onerror?.();
+    unmount();
+    vi.runOnlyPendingTimers();
+    expect(streams).toHaveLength(2);
+    expect(recovered.close).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});

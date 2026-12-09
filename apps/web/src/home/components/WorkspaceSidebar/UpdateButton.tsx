@@ -11,11 +11,30 @@ export function UpdateButton() {
   useEffect(() => {
     const current = process.env["NEXT_PUBLIC_BUILD_ID"];
     if (!current) return;
-    const events = new EventSource("/api/release-events");
-    events.onmessage = (event: MessageEvent<string>) => {
-      if (event.data) setAvailable(event.data !== current);
+    let retry: number | undefined;
+    function connect(): EventSource {
+      const stream = new EventSource("/api/release-events");
+      stream.onmessage = (event: MessageEvent<string>) => {
+        if (event.data) setAvailable(event.data !== current);
+      };
+      stream.onerror = () => {
+        if (stream.readyState !== EventSource.CLOSED) return;
+        stream.onerror = null;
+        retry = window.setTimeout(
+          () => {
+            active = connect();
+          },
+          5000 + Math.random() * 5000,
+        );
+      };
+      return stream;
+    }
+    let active = connect();
+    return () => {
+      window.clearTimeout(retry);
+      active.onerror = null;
+      active.close();
     };
-    return () => events.close();
   }, []);
   if (!available) return null;
   return (

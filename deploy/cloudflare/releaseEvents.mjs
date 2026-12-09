@@ -1,19 +1,21 @@
 // A single room connects subscribers across Worker instances.
 export class ReleaseEvents {
-  constructor() {
+  constructor(ctx) {
     this.listeners = new Set();
-    this.buildId = null;
+    this.storage = ctx.storage.kv;
   }
 
   fetch(request) {
     const buildId = request.headers.get('X-Build-ID');
-    this.buildId ??= buildId;
-    const frame = new TextEncoder().encode(`data: ${buildId}\n\n`);
-    if (request.method === 'POST' && this.buildId !== buildId) {
-      this.buildId = buildId;
+    const previous = this.storage.get('buildId');
+    const publishing = request.method === 'POST';
+    const current = publishing ? buildId : previous ?? buildId;
+    const frame = new TextEncoder().encode(`data: ${current}\n\n`);
+    if (current !== previous) {
+      this.storage.put('buildId', current);
       for (const listener of this.listeners) listener.enqueue(frame);
     }
-    if (request.method === 'POST') return new Response(null, {status:204});
+    if (publishing) return new Response(null, {status:204});
 
     let subscription;
     const stream = new ReadableStream({

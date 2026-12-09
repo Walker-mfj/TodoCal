@@ -47,8 +47,7 @@ var tracer = otel.Tracer("todocal/api")
 var tracingEnabled atomic.Bool
 var traceExportErrors atomic.Uint64
 
-// traceResource uses the image's release metadata, not a provider-specific
-// environment variable that may still be present on a migrated host.
+// traceResource uses APP_RELEASE and APP_ENV for release metadata.
 func traceResource(getenv func(string) string) *resource.Resource {
 	release := getenv("APP_RELEASE")
 	if !revisionPattern.MatchString(release) {

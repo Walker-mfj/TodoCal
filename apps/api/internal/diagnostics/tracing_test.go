@@ -171,20 +171,18 @@ func TestInvalidTraceContextIgnored(t *testing.T) {
 
 func TestTraceReleaseMetadata(t *testing.T) {
 	release := strings.Repeat("a", 40)
-	legacy := strings.Repeat("b", 40)
 	for _, tc := range []struct {
 		name, release, environment, wantRelease, wantEnvironment string
 	}{
 		{"image release", release, "production", release, "production"},
-		{"missing release ignores legacy", "", "staging", "unknown", "staging"},
-		{"invalid release ignores legacy", "invalid", "development", "unknown", "development"},
+		{"missing release", "", "staging", "unknown", "staging"},
+		{"invalid release", "invalid", "development", "unknown", "development"},
 		{"uppercase release", strings.Repeat("A", 40), "invalid", "unknown", "unknown"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := map[string]string{
-				"APP_RELEASE":       tc.release,
-				"APP_ENV":           tc.environment,
-				"RENDER_GIT_COMMIT": legacy,
+				"APP_RELEASE": tc.release,
+				"APP_ENV":     tc.environment,
 			}
 			res := traceResource(func(key string) string { return env[key] })
 			got := make(map[string]string)

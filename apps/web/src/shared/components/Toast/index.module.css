@@ -11,7 +11,7 @@
 .app-toast {
   pointer-events: auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 16px;
   background: var(--color-panel);
@@ -24,7 +24,6 @@
 }
 .toast-icon {
   flex-shrink: 0;
-  margin-top: 2px;
   color: var(--color-accent);
 }
 .toast-success .toast-icon {
@@ -43,7 +42,10 @@
 }
 .toast-content button {
   display: inline-flex;
-  margin: 8px 8px 0 0;
+  margin: 4px 8px 4px 0;
+  max-width: 100%;
+  vertical-align: middle;
+  white-space: normal;
   padding: 5px 10px;
   font-size: 12px;
   min-height: 32px;
@@ -52,6 +54,13 @@
 .toast-content small {
   display: inline-block;
   margin-left: 4px;
+}
+.toast-content > button {
+  margin: 4px 0 4px 8px;
+  max-width: calc(100% - 8px);
+}
+.toast-content p {
+  margin: 8px 0 0;
 }
 .toast-close {
   width: 28px;
@@ -78,6 +87,9 @@
 }
 .toast-warning {
   --toast-timer-color: var(--color-level-start);
+}
+.toast-error {
+  --toast-timer-color: var(--color-error-icon);
 }
 .toast-countdown {
   position: absolute;

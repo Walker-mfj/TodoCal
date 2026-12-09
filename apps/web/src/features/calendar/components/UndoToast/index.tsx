@@ -40,7 +40,7 @@ export function UndoToast({
       resetKey={String(deadline)}
       onDismiss={onExpire}
     >
-      <div className={cx("toast-message")}>Schedule saved · {label}</div>
+      <div className={cx("toast-message")}>Schedule saved: {label}</div>
       <div className={cx("toast-actions")}>
         <Button onClick={onUndo} disabled={disabled || seconds === 0}>
           Undo

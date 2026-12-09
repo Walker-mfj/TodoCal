@@ -58,3 +58,58 @@ it("moves today's highlight at midnight and keeps navigation on the selected wee
     container.querySelector(".fc-timegrid-col.fc-day-today"),
   ).toHaveAttribute("data-date", "2026-11-17");
 });
+
+it.each([false, true])(
+  "refines automatic alignment but preserves manual scroll (manual: %s)",
+  async (manual) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-09T18:00:00Z"));
+    const observers: { targets: Element[]; notify: () => void }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        targets: Element[] = [];
+        constructor(public notify: () => void) {
+          observers.push(this);
+        }
+        observe(target: Element) {
+          this.targets.push(target);
+        }
+        disconnect() {}
+      },
+    );
+    const { container } = render(
+      <Calendar
+        timezone="UTC"
+        today="2026-12-09"
+        days={[]}
+        groups={[]}
+        onRange={vi.fn()}
+        onTask={vi.fn()}
+        onCreate={vi.fn()}
+        filter={() => true}
+        disabled={false}
+        onSchedule={vi.fn()}
+        onScheduleError={vi.fn()}
+        focus={{} as any}
+        defaultFocusMinutes={25}
+        onOpenFocus={vi.fn()}
+      />,
+    );
+    const slots = container.querySelector<HTMLElement>(".fc-timegrid-slots")!;
+    const scroller = slots.closest<HTMLElement>(".fc-scroller")!;
+    let height = 600;
+    Object.defineProperty(slots, "offsetHeight", { get: () => 2400 });
+    Object.defineProperty(scroller, "clientHeight", { get: () => height });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    if (manual) scroller.scrollTop = 322;
+    height = 650;
+    await act(async () => {
+      observers.find((observer) => observer.targets.includes(slots))!.notify();
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(scroller.scrollTop).toBe(manual ? 322 : 1250);
+  },
+);

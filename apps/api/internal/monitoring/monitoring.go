@@ -73,9 +73,10 @@ func (r *Reporter) Report(e *sentry.Event, source string) {
 		return
 	}
 	b, _ := json.Marshal(struct {
-		Exceptions             []sentry.Exception
-		Route, Category, Stage string
-	}{e.Exception, e.Tags["route"], e.Tags["error_category"], e.Tags["db_stage"]})
+		Exceptions                    []sentry.Exception
+		Route, Category, Stage        string
+		Release, ChunkPath, ChunkKind string
+	}{e.Exception, e.Tags["route"], e.Tags["error_category"], e.Tags["db_stage"], e.Release, e.Tags["chunk_path"], e.Tags["chunk_load_kind"]})
 	key := sha256.Sum256(append([]byte(source), b...))
 	now := time.Now()
 	r.mu.Lock()
@@ -121,6 +122,8 @@ func (r *Reporter) Close() {
 	}
 }
 
+var chunkPath = regexp.MustCompile(`^/_next/static/chunks/[a-zA-Z0-9_-]{1,160}\.(js|css)$`)
+
 var symbol = regexp.MustCompile(`^[a-zA-Z0-9_.$*/<>()[\] -]{1,160}$`)
 
 func safeSymbol(v string) string {
@@ -144,6 +147,27 @@ func sanitize(e *sentry.Event, source, release string) *sentry.Event {
 		}
 		if out.Tags["route"] != "" {
 			out.Fingerprint = []string{"{{ default }}", out.Tags["route"], out.Tags["error_category"], out.Tags["db_stage"]}
+		}
+	}
+	if source == "browser" {
+		for i, ex := range e.Exception {
+			if i >= 3 {
+				break
+			}
+			if ex.Type != "ChunkLoadError" {
+				continue
+			}
+			kind := e.Tags["chunk_load_kind"]
+			switch kind {
+			case "error", "timeout", "missing":
+			default:
+				kind = "unknown"
+			}
+			out.Tags["chunk_load_kind"] = kind
+			if chunkPath.MatchString(e.Tags["chunk_path"]) {
+				out.Tags["chunk_path"] = e.Tags["chunk_path"]
+			}
+			break
 		}
 	}
 	for _, ex := range e.Exception {

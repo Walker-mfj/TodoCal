@@ -93,6 +93,7 @@ export default function Calendar({
   const containerRef = useRef<HTMLDivElement>(null);
   const previousHeight = useRef(0);
   const scrollFrame = useRef<number | null>(null);
+  const alignedScrollTop = useRef<number | null>(null);
   const gridObserver = useRef<ResizeObserver | null>(null);
   const observedGrid = useRef<HTMLElement | null>(null);
   const scrollToCurrentTime = useCallback(function autoScroll() {
@@ -116,14 +117,19 @@ export default function Calendar({
               grid: slots.offsetHeight,
             };
             gridObserver.current = new ResizeObserver(() => {
-              if (
-                size.viewport === scroller.clientHeight &&
-                size.grid === slots.offsetHeight
-              )
-                return;
-              size.viewport = scroller.clientHeight;
+              const gridChanged = size.grid !== slots.offsetHeight;
+              const viewportChanged = size.viewport !== scroller.clientHeight;
               size.grid = slots.offsetHeight;
-              autoScroll();
+              size.viewport = scroller.clientHeight;
+              // Finish alignment as layout settles, but do not overwrite a
+              // user's chosen position when untimed content changes height.
+              // Real outer viewport resizes explicitly align in their observer.
+              if (
+                gridChanged ||
+                (viewportChanged &&
+                  scroller.scrollTop === alignedScrollTop.current)
+              )
+                autoScroll();
             });
             gridObserver.current.observe(scroller);
             gridObserver.current.observe(slots);
@@ -134,6 +140,7 @@ export default function Calendar({
               timezoneRef.current,
               scroller.clientHeight / pixelsPerSecond,
             ) * pixelsPerSecond;
+          alignedScrollTop.current = scroller.scrollTop;
           return;
         }
         // Month view has day rows. Reveal today's row within its own scroller.

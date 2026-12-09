@@ -1,3 +1,4 @@
+import { chunkLoadTags } from "./chunkLoadTelemetry";
 type Frame = {
   filename: string;
   function: string;
@@ -5,6 +6,7 @@ type Frame = {
   colno?: number | undefined;
 };
 type Report = {
+  tags?: Record<string, string> | undefined;
   release?: string | undefined;
   exception: {
     values: { type: string; value: string; stacktrace: { frames: Frame[] } }[];
@@ -38,12 +40,15 @@ export function createErrorReporter(
         exception?: {
           values?: {
             type?: unknown;
+            value?: unknown;
             stacktrace?: { frames?: Record<string, unknown>[] };
           }[];
         };
       };
       if (!Array.isArray(raw?.exception?.values) || total >= 20) return;
+      const tags = chunkLoadTags(raw.exception.values);
       const event: Report = {
+        ...(tags ? { tags } : {}),
         release:
           typeof raw.release === "string" && /^[a-f0-9]{40}$/.test(raw.release)
             ? raw.release

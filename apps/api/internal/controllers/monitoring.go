@@ -56,7 +56,8 @@ func (s *Server) IngestError(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 32768)
 	var payload struct {
-		Release   string `json:"release"`
+		Release   string            `json:"release"`
+		Tags      map[string]string `json:"tags"`
 		Exception struct {
 			Values []sentry.Exception `json:"values"`
 		} `json:"exception"`
@@ -70,7 +71,7 @@ func (s *Server) IngestError(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	s.monitor.Report(&sentry.Event{Release: payload.Release, Exception: payload.Exception.Values}, "browser")
+	s.monitor.Report(&sentry.Event{Release: payload.Release, Tags: payload.Tags, Exception: payload.Exception.Values}, "browser")
 	w.WriteHeader(http.StatusNoContent)
 }
 

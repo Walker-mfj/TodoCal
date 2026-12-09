@@ -8,6 +8,15 @@ Monitors: https://incidents.betterstack.com/team/t622845/monitors
 
 Browser unhandled errors, React error boundaries, Go internal errors and panics. Events contain error types, scrubbed stack frames, service name and build revision. Raw error messages, cookies, request bodies, user identities, breadcrumbs, source locals and headers are removed. Source maps are uploaded privately with owner approval; they contain frontend source code. The Errors integration does not enable general log export, replay, analytics or tracing; request diagnostics and opt-in exporters are configured separately below.
 
+## Chunk load diagnostics
+
+Browser `ChunkLoadError` events additionally allow `chunk_path` and `chunk_load_kind`.
+Only a flat generated `/_next/static/chunks/<name>.js` or `.css` path (1–160 ASCII letters, digits, underscores or hyphens in the name) is retained. The browser strips origins, credentials, query strings and fragments before validation; the API independently rejects anything outside the path allowlist. Nested, encoded, traversal and unrecognized paths are omitted. No request is made to the failed asset.
+
+Known Webpack messages supply `error`, `timeout` or `missing`; Turbopack and unrecognized messages use `unknown`. These are loader observations, not HTTP status codes or proof of a network outage. Raw messages, module names and cause text remain scrubbed. Non-chunk errors and arbitrary browser-supplied tags cannot opt into these fields. The existing release identifies the browser build. Asset path, kind and release distinguish locally deduplicated events without changing quotas or retries.
+
+Compare the reported browser release against the deployed frontend and inspect the exact asset path in deployment/CDN evidence. A runtime frame identifies the loader, not necessarily the failed chunk. Missing telemetry or an `unknown` kind must not be treated as recovery or a confirmed cause.
+
 ## Limits
 
 - All frontend and API events share **1000 send attempts per UTC day**, stored atomically in PostgreSQL. Maximum 31,000 attempts in a 31-day month. This bounds this application's sender, not other apps in the Better Stack account or anyone with its ingest credential.

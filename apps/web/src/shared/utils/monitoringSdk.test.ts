@@ -26,4 +26,24 @@ test("SDK captures an exception through the same-origin scrubbed relay", async (
     release: "b".repeat(40),
     exception: { values: [{ type: "Error" }] },
   });
+  const chunk = new Error(
+    "Failed to load chunk /_next/static/chunks/abc-123.js?token=secret from module private task",
+  );
+  chunk.name = "ChunkLoadError";
+  Sentry.captureException(chunk);
+  await vi.waitFor(() => expect(requests).toHaveLength(2));
+  const chunkBody = requiredAt(requests, 1).init?.body;
+  expect.assert(typeof chunkBody === "string");
+  expect(chunkBody).not.toMatch(/token|secret|private task/);
+  expect(JSON.parse(chunkBody)).toMatchObject({
+    tags: {
+      chunk_path: "/_next/static/chunks/abc-123.js",
+      chunk_load_kind: "unknown",
+    },
+    exception: {
+      values: [
+        { type: "ChunkLoadError", value: "Error details removed for privacy" },
+      ],
+    },
+  });
 });

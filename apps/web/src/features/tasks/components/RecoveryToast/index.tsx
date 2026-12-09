@@ -65,8 +65,7 @@ export function RecoveryToast({
       onDismiss={onDismiss}
     >
       <span>
-        {item.kind === "task" ? "Task deleted" : "Repeating tasks deleted"}{" "}
-        ·{" "}
+        {item.kind === "task" ? "Task deleted" : "Repeating tasks deleted"}
       </span>
       <Button
         disabled={!connected || busy}

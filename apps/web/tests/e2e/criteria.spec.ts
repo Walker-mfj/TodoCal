@@ -35,9 +35,9 @@ test("criteria 4 and 7: overlapping calendar events selectable and Month creatio
   const emptyDate = DateTime.fromISO(today).plus({ days: 1 }).toISODate()!;
   const emptyCell = page.locator(`.fc-daygrid-day[data-date="${emptyDate}"]`);
   await expect(emptyCell.locator(".fc-event")).toHaveCount(0);
-  // Click the empty event area, not a fixed offset that can hit the daily
-  // progress button when WebKit lays out a shorter month row.
-  await emptyCell.locator(".fc-daygrid-day-events").click();
+  // Empty event containers can have zero height. Click the visible day
+  // frame's center, below the date/progress header, instead.
+  await emptyCell.locator(".fc-daygrid-day-frame").click();
   await expect(page.getByLabel("Task title")).toBeVisible();
   await expect(page.getByLabel("Scheduled date")).toHaveValue(emptyDate);
   await expect(page.getByLabel("Start time", { exact: true })).toHaveValue("");

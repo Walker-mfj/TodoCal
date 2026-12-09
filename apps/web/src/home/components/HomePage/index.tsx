@@ -363,7 +363,7 @@ function AccountWorkspace() {
             connected={connected}
             onRestored={() => {
               setRecovery(null);
-              setSaveNotice("Restored · Analytics updated");
+              setSaveNotice("Restored. Analytics updated.");
             }}
             onDismiss={() => setRecovery(null)}
           />

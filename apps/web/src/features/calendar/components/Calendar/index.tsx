@@ -111,21 +111,15 @@ export default function Calendar({
           if (observedGrid.current !== slots) {
             gridObserver.current?.disconnect();
             observedGrid.current = slots;
-            const size = {
-              viewport: scroller.clientHeight,
-              grid: slots.offsetHeight,
-            };
+            let gridHeight = slots.offsetHeight;
             gridObserver.current = new ResizeObserver(() => {
-              if (
-                size.viewport === scroller.clientHeight &&
-                size.grid === slots.offsetHeight
-              )
-                return;
-              size.viewport = scroller.clientHeight;
-              size.grid = slots.offsetHeight;
+              // Untimed events can resize the inner viewport when filtering or
+              // saving. Only grid scale changes need another alignment here;
+              // actual viewport resizes are handled by the outer observer.
+              if (gridHeight === slots.offsetHeight) return;
+              gridHeight = slots.offsetHeight;
               autoScroll();
             });
-            gridObserver.current.observe(scroller);
             gridObserver.current.observe(slots);
           }
           const pixelsPerSecond = slots.offsetHeight / 86400;

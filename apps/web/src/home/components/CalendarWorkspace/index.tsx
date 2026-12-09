@@ -25,6 +25,7 @@ export function CalendarWorkspace({
   setUnscheduledOpen,
   allGroups,
   filter,
+  onClearFilters,
   taskActionsDisabled,
   complete,
   onTask,
@@ -42,12 +43,22 @@ export function CalendarWorkspace({
   setUnscheduledOpen: (open: boolean) => void;
   allGroups: Group[];
   filter: (task: Task) => boolean;
+  onClearFilters: () => void;
   taskActionsDisabled: boolean;
   complete: (task: Task) => void | Promise<unknown>;
   onTask: (task: Task) => void;
   onCreate: () => void;
   onViewAll: () => void;
 }) {
+  const scheduledTasks = [
+    ...(calendar.data?.tasks ?? []),
+    ...[
+      ...(calendar.data?.days ?? []),
+      ...(calendar.data?.overlappingHistory ?? []),
+    ].flatMap((day) => day.entries.map((entry) => entry.task)),
+  ];
+  const allTasksFiltered =
+    scheduledTasks.length > 0 && !scheduledTasks.some(filter);
   return (
     <>
       <div className={cx("calendar-card")}>
@@ -57,6 +68,19 @@ export function CalendarWorkspace({
             <Button onClick={() => calendar.refetch()}>Retry calendar</Button>
           </Alert>
         ) : null}
+        {!calendar.error && allTasksFiltered && (
+          <Alert
+            as="div"
+            className={cx("calendar-filter-notice")}
+            role="status"
+          >
+            <span>
+              Your filters hide all tasks in this calendar range. Daily progress
+              still includes all tasks.
+            </span>
+            <Button onClick={onClearFilters}>Clear filters</Button>
+          </Alert>
+        )}
         {children}
         <ProgressLegend />
       </div>

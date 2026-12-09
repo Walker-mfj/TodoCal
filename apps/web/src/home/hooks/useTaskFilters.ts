@@ -40,7 +40,18 @@ export function useTaskFilters() {
       (!status || status === t.status),
     [search, group, priority, status],
   );
+  const clearFilters = useCallback(() => {
+    setFilters((old) => ({
+      ...old,
+      search: "",
+      group: "",
+      priority: "",
+      status: "",
+      cursor: "",
+    }));
+  }, []);
   return {
+    clearFilters,
     search,
     setSearch: (value: string) => changeFilter("search", value),
     group,

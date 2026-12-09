@@ -138,6 +138,7 @@ function AccountWorkspace() {
     setCursor,
     params,
     filter,
+    clearFilters,
   } = useTaskFilters();
   const editingTaskId = panel?.type === "edit" ? panel.task.id : undefined;
   const onDraftChange = useCallback(
@@ -533,6 +534,7 @@ function AccountWorkspace() {
         {page === "calendar" && (
           <CalendarWorkspace
             calendar={calendar}
+            onClearFilters={clearFilters}
             unscheduled={unscheduled}
             unscheduledOpen={unscheduledOpen}
             setUnscheduledOpen={setUnscheduledOpen}
@@ -690,10 +692,7 @@ function AccountWorkspace() {
             if (!created) return;
             if (!created.scheduledDate) setUnscheduledOpen(true);
             if (page === "calendar") {
-              setSearch("");
-              setGroup("");
-              setPriority("");
-              setStatus("");
+              clearFilters();
             }
             setSaveNotice(
               created.scheduledDate

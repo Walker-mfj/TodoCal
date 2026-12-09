@@ -21,7 +21,24 @@ func CreateTaskCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string,
 	return t, models.Created, e
 }
 func GetTaskCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, error) {
-	return GetTask(ctx, tx, p.ID, params.ID)
+	task, err := GetTask(ctx, tx, p.ID, params.ID)
+	if err != nil {
+		return nil, err
+	}
+	historical, err := repository.TaskHasHistoricalAttribution(ctx, tx, p.ID, task.ID)
+	if err != nil {
+		return nil, err
+	}
+	focused, err := repository.TaskHasFocusSessions(ctx, tx, p.ID, task.ID)
+	if err != nil {
+		return nil, err
+	}
+	// Detail-only metadata stays out of persisted task/snapshot state.
+	return struct {
+		Task
+		HasHistoricalAttribution bool `json:"hasHistoricalAttribution"`
+		HasFocusSessions         bool `json:"hasFocusSessions"`
+	}{task, historical, focused}, nil
 }
 func EditTaskCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, models.Outcome, error) {
 	old, e := GetTask(ctx, tx, p.ID, params.ID)

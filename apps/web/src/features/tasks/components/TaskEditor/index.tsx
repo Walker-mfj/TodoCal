@@ -13,7 +13,7 @@ import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useEffect, useRef, useState } from "react";
 import { Repeat2 } from "lucide-react";
-import { useTaskSeries } from "../../hooks/useTaskSeries";
+import { useRecurrenceEditing } from "../../hooks/useRecurrenceEditing";
 import { errorMessage } from "../../../../shared/api/apiClient";
 import {
   FieldError,
@@ -61,7 +61,8 @@ export function TaskEditor({
 }) {
   const confirm = useConfirm();
   const [scopePrompt, setScopePrompt] = useState(false);
-  const series = useTaskSeries(task?.seriesId);
+  const recurrence = useRecurrenceEditing(task, zone);
+  const { series, occurrenceOnly, checking } = recurrence;
   const seriesRule = series.data ?? null;
   const lastSeed = useRef(seed);
   const {
@@ -184,9 +185,29 @@ export function TaskEditor({
       onClose={close}
     >
       {task?.seriesId && (
-        <Alert tone="info">
-          <Repeat2 size={14} /> When saving, choose this occurrence or all
-          current and future occurrences.
+        <Alert tone="info" as="div">
+          <Repeat2 size={14} />
+          {occurrenceOnly ? (
+            <>
+              <strong>
+                Repeating task ·{" "}
+                {recurrence.past ? "Past occurrence" : "This occurrence only"}
+              </strong>
+              <p>
+                Changes will apply only to this occurrence.{" "}
+                {recurrence.unscheduled
+                  ? "Save a scheduled date for this occurrence first, then reopen it to update the repeat schedule."
+                  : `To update the repeat schedule, edit a current or future occurrence${recurrence.past ? "." : " without completed, focused, or finalized history."}`}
+              </p>
+              {draft.cadence && (
+                <p>
+                  Saved repeat changes will not be applied to this occurrence.
+                </p>
+              )}
+            </>
+          ) : (
+            "When saving, choose this occurrence or this and following occurrences."
+          )}
         </Alert>
       )}
       <ValidatedForm
@@ -194,13 +215,16 @@ export function TaskEditor({
         onSubmit={async (e) => {
           e.preventDefault();
           try {
+            if (checking && !pending) return;
             if (!pending)
               taskPayload(draft, zone, {
                 unchangedSchedule: !!task && sameDraftSchedule(draft, baseline),
                 editing: !!task,
                 previousTask: task,
+                recurrenceScope: occurrenceOnly ? "one" : undefined,
               });
-            if (task?.seriesId && !pending) setScopePrompt(true);
+            if (task?.seriesId && !pending && !occurrenceOnly)
+              setScopePrompt(true);
             else await save();
           } catch (e) {
             if (e instanceof FieldError) setFieldError(e);
@@ -216,6 +240,7 @@ export function TaskEditor({
             change={change}
             task={task}
             seriesRule={seriesRule}
+            readOnly={occurrenceOnly || checking}
           />
           <TaskFocusFields
             draft={draft}
@@ -236,6 +261,20 @@ export function TaskEditor({
             }}
           />
         </Fieldset>
+        {recurrence.error && (
+          <Alert tone="error" role="alert">
+            Repeat settings could not be checked. You can save this occurrence
+            only.
+            <Button
+              type="button"
+              onClick={async () => {
+                await recurrence.retry();
+              }}
+            >
+              Retry repeat settings
+            </Button>
+          </Alert>
+        )}
         {error && (
           <Alert tone="error" role="alert">
             {error}
@@ -272,13 +311,19 @@ export function TaskEditor({
           color="primary"
           variant="solid"
           className={cx("wide")}
-          disabled={busy || disabled || conflict}
+          disabled={busy || disabled || conflict || (checking && !pending)}
           loading={Boolean(busy)}
         >
-          {retrying ? "Retry save" : task ? "Save changes" : "Create task"}
+          {retrying
+            ? "Retry save"
+            : occurrenceOnly
+              ? "Save this occurrence"
+              : task
+                ? "Save changes"
+                : "Create task"}
         </Button>
       </ValidatedForm>
-      {scopePrompt && (
+      {scopePrompt && !occurrenceOnly && !checking && (
         <RecurrenceScopeDialog
           task={task}
           draft={draft}

@@ -820,6 +820,10 @@ export interface components {
       expectedRevision: number;
     };
     Task: {
+      /** @description Present on GET /tasks/{id}. True when this task belongs to a finalized daily plan, regardless of its current displayed date. */
+      readonly hasHistoricalAttribution?: boolean;
+      /** @description Present on GET /tasks/{id}. True when any focus or break session belongs to this task, including zero elapsed time; following edits are not allowed. */
+      readonly hasFocusSessions?: boolean;
       title: string;
       /** @default  */
       description: string;

@@ -84,3 +84,10 @@ func TaskHasHistoricalAttribution(ctx context.Context, db DBTX, user, task strin
 	err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM daily_plan_entries WHERE user_id=$1 AND task_id=$2)`, user, task).Scan(&historical)
 	return historical, err
 }
+
+// Following edits protect any focus session, including one with no elapsed time.
+func TaskHasFocusSessions(ctx context.Context, db DBTX, user, task string) (bool, error) {
+	var focused bool
+	err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM focus_sessions WHERE user_id=$1 AND task_id=$2)`, user, task).Scan(&focused)
+	return focused, err
+}

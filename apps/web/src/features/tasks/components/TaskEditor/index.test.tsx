@@ -332,16 +332,22 @@ it.each([
   async (cadence, intervalDays, expected) => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            cadence,
-            intervalDays,
-            endDate: null,
-            revision: 1,
-          }),
-          { headers: { "X-Account-ID": base.owner } },
-        ),
+      vi.fn().mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              timezone: "Asia/Tokyo",
+              scheduledDate: "2030-10-20",
+              originalOccurrenceDate: "2030-10-20",
+              hasHistoricalAttribution: false,
+              hasFocusSessions: false,
+              cadence,
+              intervalDays,
+              endDate: null,
+              revision: 1,
+            }),
+            { headers: { "X-Account-ID": base.owner } },
+          ),
       ),
     );
     try {
@@ -390,16 +396,22 @@ it.each([
 it("sends only changed fields for a following edit", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          cadence: "daily",
-          intervalDays: 1,
-          endDate: null,
-          revision: 1,
-        }),
-        { headers: { "X-Account-ID": base.owner } },
-      ),
+    vi.fn().mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            timezone: "Asia/Tokyo",
+            scheduledDate: "2030-10-20",
+            originalOccurrenceDate: "2030-10-20",
+            hasHistoricalAttribution: false,
+            hasFocusSessions: false,
+            cadence: "daily",
+            intervalDays: 1,
+            endDate: null,
+            revision: 1,
+          }),
+          { headers: { "X-Account-ID": base.owner } },
+        ),
     ),
   );
   try {

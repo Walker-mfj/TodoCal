@@ -51,6 +51,9 @@ func TestSeriesEditsProtectHistoricalAttributionAfterForwardZoneChange(t *testin
 				object(t, command(s, "PATCH", "/api/v1/tasks/"+future["id"].(string), map[string]any{"title": "Future edit", "scope": "all", "expectedRevision": 1, "expectedSeriesRevision": 1}, c, csrf, uuid.NewString()), 200)
 			}
 			old := object(t, req(s, "GET", "/api/v1/tasks/"+selected["id"].(string), nil, c, ""), 200)
+			if old["hasHistoricalAttribution"] != true || old["hasFocusSessions"] != false {
+				t.Fatal("missing task editor protection metadata", old)
+			}
 			if old["title"] != "Original" || old["revision"] != float64(1) {
 				t.Fatal("bulk edit changed historical task", old)
 			}

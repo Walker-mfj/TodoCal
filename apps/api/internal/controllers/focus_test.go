@@ -25,6 +25,10 @@ func TestFocusElapsedPauseCatchupAndIndependence(t *testing.T) {
 		return object(t, command(s, "POST", "/api/v1/focus", map[string]any{"taskId": task["id"], "kind": "focus"}, c, csrf, uuid.NewString()), 201)["active"].(map[string]any)
 	}
 	a := start()
+	detail := object(t, req(s, "GET", "/api/v1/tasks/"+task["id"].(string), nil, c, ""), 200)
+	if detail["hasFocusSessions"] != true || detail["actualFocusSeconds"] != float64(0) || detail["hasHistoricalAttribution"] != false {
+		t.Fatal("zero-second focus must protect following edits", detail)
+	}
 	if a["targetSeconds"] != float64(1500) {
 		t.Fatal(a)
 	}

@@ -42,6 +42,8 @@ const task = {
   updatedAt: "",
   seriesId: null,
   originalOccurrenceDate: null,
+  hasHistoricalAttribution: false,
+  hasFocusSessions: false,
 };
 function workspace(
   currentTask: () => Promise<unknown>,
@@ -98,6 +100,7 @@ function workspace(
     else if (path === "/series/recurring")
       value = {
         revision: seriesRevision,
+        timezone: "UTC",
         task: dayTask,
         cadence: "daily",
         intervalDays: 1,

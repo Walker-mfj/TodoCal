@@ -98,8 +98,23 @@ class ReleaseWorkflowTests(unittest.TestCase):
             root = Path(tmp)
             bins = root / "bin"
             bins.mkdir()
+            workdir = root / "deploy/cloudflare"
+            workdir.mkdir(parents=True)
+            shutil.copy(self.ROOT / "deploy/cloudflare/announceRelease.mjs", workdir)
+            manifest = root / "apps/web/out/version.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text('{"buildId":"test-build"}')
             commands = {
-                "curl": '#!/bin/sh\nprintf "%s\\n" "$READY_STATUS"\nexit "$CURL_EXIT"\n',
+                "curl": """#!/bin/sh
+case "$*" in
+    *'/api/readyz') echo "$READY_STATUS"; exit "$CURL_EXIT" ;;
+    *'-X POST -H X-Expected-Build: test-build https://todocal.digitalhome.workers.dev/api/release-events')
+        test -f "$PUBLISH_MARKER" || exit 1
+        touch "$ANNOUNCE_MARKER"
+        exit "${ANNOUNCE_EXIT:-0}" ;;
+    *) exit 1 ;;
+esac
+""",
                 "jq": '#!/bin/sh\nread -r status\n[ "$status" = ready ]\n',
                 "gh": '#!/bin/sh\nprintf "%s\\n" "$CURRENT_SHA"\nexit "$GH_EXIT"\n',
                 "npx": '#!/bin/sh\ntouch "$PUBLISH_MARKER"\n',
@@ -109,6 +124,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 path.write_text(source)
                 path.chmod(0o755)
             marker = root / "published"
+            announced = root / "announced"
             output = root / "output"
             base = os.environ | {
                 "PATH": str(bins) + os.pathsep + os.environ["PATH"],
@@ -116,23 +132,27 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 "READY_STATUS": "ready", "CURL_EXIT": "0", "GH_EXIT": "0",
                 "GITHUB_REPOSITORY": "Walker-mfj/TodoCal",
                 "GITHUB_OUTPUT": str(output), "PUBLISH_MARKER": str(marker),
+                "ANNOUNCE_MARKER": str(announced),
             }
             for changes, success, published in [
                 ({}, True, True),
+                ({"ANNOUNCE_EXIT": "1"}, False, True),
                 ({"CURRENT_SHA": "b" * 40}, True, False),
                 ({"READY_STATUS": "not-ready"}, False, False),
                 ({"CURL_EXIT": "1"}, False, False),
                 ({"GH_EXIT": "1"}, False, False),
             ]:
                 with self.subTest(changes=changes):
+                    announced.unlink(missing_ok=True)
                     marker.unlink(missing_ok=True)
                     output.unlink(missing_ok=True)
                     result = subprocess.run(["bash", "-eo", "pipefail", "-c", shell],
-                                            env=base | changes, capture_output=True)
+                                            cwd=workdir, env=base | changes, capture_output=True)
                     self.assertEqual(result.returncode == 0, success, result.stderr)
                     self.assertEqual(marker.exists(), published)
-                    self.assertEqual(output.exists(), published)
-                    if published:
+                    self.assertEqual(announced.exists(), published)
+                    self.assertEqual(output.exists(), published and success)
+                    if published and success:
                         self.assertEqual(output.read_text(), "published=true\n")
 
 

@@ -8,7 +8,7 @@
   --fc-neutral-bg-color: var(--color-side);
   --fc-today-bg-color: var(--color-accent-soft);
   --fc-event-bg-color: var(--color-work);
-  --fc-event-text-color: var(--color-ink);
+  --fc-event-text-color: var(--color-work-ink);
   --fc-button-bg-color: var(--color-panel);
   --fc-button-border-color: var(--color-border);
   --fc-button-text-color: var(--color-muted);
@@ -71,7 +71,7 @@
   border: 0;
   border-left: 3px solid;
   border-radius: 3px;
-  color: var(--color-ink);
+  color: var(--color-work-ink);
   padding: 3px;
   white-space: normal;
 }
@@ -153,14 +153,14 @@
 }
 :where(.calendar-wrap) :global(.fc) :global(.event-complete) {
   opacity: 1;
-  background: var(--color-success-soft);
+  background: var(--color-task-complete) !important;
   border-left-color: var(--color-success) !important;
 }
 :where(.calendar-wrap)
   :global(.fc)
   :global(.event-complete)
   :global(.fc-event-main) {
-  color: var(--color-success);
+  color: var(--color-task-complete-ink);
 }
 :where(.calendar-wrap) :global(.event-complete) :global(.event-title) {
   text-decoration: line-through;

@@ -66,6 +66,10 @@ export function calendarEvents({
       const end = schedule.endTime
         ? `${schedule.scheduledEndDate || startDate}T${schedule.endTime}:00`
         : undefined;
+      const taskColor =
+        groupColor ||
+        groups.find((g) => g.id === task.groupId)?.color ||
+        "var(--color-calendar-ungrouped-border)";
       const event: EventInput = {
         id: task.id,
         title: compatibleZone
@@ -80,10 +84,9 @@ export function calendarEvents({
           task.status === "complete" ? "event-complete" : "",
           historical ? "event-historical" : "",
         ],
-        borderColor:
-          groupColor ||
-          groups.find((g) => g.id === task.groupId)?.color ||
-          "var(--color-calendar-ungrouped-border)",
+        borderColor: taskColor,
+        backgroundColor: `color-mix(in srgb, ${taskColor} 12%, var(--color-task-base))`,
+        textColor: `color-mix(in srgb, ${taskColor} 65%, var(--color-task-ink-base))`,
         extendedProps: { task, historical, zone: eventZone },
       };
       return compatibleZone

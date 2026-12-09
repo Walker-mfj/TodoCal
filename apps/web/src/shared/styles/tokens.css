@@ -22,23 +22,29 @@
   --space-lg: 24px;
   --radius: 8px;
   --color-transparent: transparent;
+  --color-task-base: #fff;
+  --color-task-ink-base: #17263c;
+  --color-task-complete: var(--color-success-soft);
+  --color-task-complete-ink: var(--color-success);
 }
 [data-mode="dark"] {
-  --color-bg: oklch(20% 0.012 255);
-  --color-panel: oklch(23% 0.014 255);
-  --color-side: oklch(17% 0.012 255);
-  --color-ink: oklch(94% 0.008 240);
-  --color-muted: oklch(73% 0.015 250);
-  --color-border: oklch(34% 0.016 250);
-  --color-accent: oklch(78% 0.11 255);
-  --color-accent-soft: oklch(30% 0.04 255);
+  --color-bg: #151f2c;
+  --color-panel: #1d2a3a;
+  --color-side: #1d2a3a;
+  --color-ink: #eaf0fa;
+  --color-muted: #b0bfd3;
+  --color-border: #34445a;
+  --color-accent: #9bbcff;
+  --color-accent-soft: #293c5d;
   --color-on-accent: oklch(20% 0.03 255);
-  --color-work: oklch(32% 0.055 250);
-  --color-work-ink: oklch(88% 0.04 250);
-  --color-study: oklch(31% 0.05 155);
-  --color-study-ink: oklch(87% 0.06 155);
-  --color-personal: oklch(33% 0.05 65);
-  --color-personal-ink: oklch(89% 0.06 70);
+  --color-work: #e9efff;
+  --color-work-ink: #2b5091;
+  --color-study: #eaf5eb;
+  --color-study-ink: #2d603c;
+  --color-personal: #fff2df;
+  --color-personal-ink: #795223;
+  --color-task-complete: var(--color-study);
+  --color-task-complete-ink: var(--color-study-ink);
 }
 :root {
   --color-success: oklch(42% 0.11 155);

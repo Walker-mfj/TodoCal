@@ -1,12 +1,12 @@
 .calendar-wrap {
   --calendar-slot-height: 27px;
-  padding: 18px 14px 0;
+  padding: 8px 4px 0;
 }
 :where(.calendar-wrap) :global(.fc) {
   --fc-border-color: var(--color-border);
   --fc-page-bg-color: var(--color-panel);
   --fc-neutral-bg-color: var(--color-side);
-  --fc-today-bg-color: var(--color-accent-soft);
+  --fc-today-bg-color: var(--color-calendar-today);
   --fc-event-bg-color: var(--color-work);
   --fc-event-text-color: var(--color-work-ink);
   --fc-button-bg-color: var(--color-panel);
@@ -46,6 +46,10 @@
 :where(.calendar-wrap) :global(.fc) :global(.fc-col-header-cell-cushion),
 :where(.calendar-wrap) :global(.fc) :global(.fc-daygrid-day-number) {
   max-width: 100%;
+}
+:where(.calendar-wrap) :global(.fc) :global(.fc-col-header-cell.fc-day-today) {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
 }
 :where(.calendar-wrap) :global(.fc) :global(.fc-timegrid-slot-label) {
   color: var(--color-muted);
@@ -154,6 +158,7 @@
 :where(.calendar-wrap) :global(.fc) :global(.event-complete) {
   opacity: 1;
   background: var(--color-task-complete) !important;
+  color: var(--color-task-complete-ink) !important;
   border-left-color: var(--color-success) !important;
 }
 :where(.calendar-wrap)

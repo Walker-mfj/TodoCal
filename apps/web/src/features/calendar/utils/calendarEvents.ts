@@ -86,7 +86,7 @@ export function calendarEvents({
         ],
         borderColor: taskColor,
         backgroundColor: `color-mix(in srgb, ${taskColor} 12%, var(--color-task-base))`,
-        textColor: `color-mix(in srgb, ${taskColor} 65%, var(--color-task-ink-base))`,
+        textColor: `color-mix(in srgb, ${taskColor} 35%, var(--color-task-ink-base))`,
         extendedProps: { task, historical, zone: eventZone },
       };
       return compatibleZone

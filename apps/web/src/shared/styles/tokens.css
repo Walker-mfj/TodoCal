@@ -26,6 +26,10 @@
   --color-task-ink-base: #17263c;
   --color-task-complete: var(--color-success-soft);
   --color-task-complete-ink: var(--color-success);
+  --color-calendar-today: var(--color-accent-soft);
+  --color-task-priority-high: #a62d38;
+  --color-task-priority-medium: #73540a;
+  --color-task-priority-low: #536071;
 }
 [data-mode="dark"] {
   --color-bg: #151f2c;
@@ -43,6 +47,8 @@
   --color-study-ink: #2d603c;
   --color-personal: #fff2df;
   --color-personal-ink: #795223;
+  --color-task-base: #d6e1f0;
+  --color-calendar-today: #223249;
   --color-task-complete: var(--color-study);
   --color-task-complete-ink: var(--color-study-ink);
 }

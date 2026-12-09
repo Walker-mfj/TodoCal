@@ -337,6 +337,8 @@ it.each([
           new Response(
             JSON.stringify({
               timezone: "Asia/Tokyo",
+              scheduledDate: "2030-10-20",
+              originalOccurrenceDate: "2030-10-20",
               hasHistoricalAttribution: false,
               hasFocusSessions: false,
               cadence,
@@ -399,6 +401,8 @@ it("sends only changed fields for a following edit", async () => {
         new Response(
           JSON.stringify({
             timezone: "Asia/Tokyo",
+            scheduledDate: "2030-10-20",
+            originalOccurrenceDate: "2030-10-20",
             hasHistoricalAttribution: false,
             hasFocusSessions: false,
             cadence: "daily",

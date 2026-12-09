@@ -276,3 +276,73 @@ it("allows individual saving after metadata failure and restores repeat editing 
   );
   expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
 });
+
+it("saves only one when an untimed schedule is past in the series timezone", async () => {
+  seriesZone = "Pacific/Kiritimati";
+  const execute = editor(
+    { originalOccurrenceDate: "2030-12-11", scheduledDate: "2030-12-10" },
+    "Pacific/Honolulu",
+  );
+  await screen.findByText(/Past occurrence/);
+  fireEvent.change(screen.getByLabelText("Task title"), {
+    target: { value: "Renamed untimed task" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save this occurrence" }));
+  await waitFor(() => expect(execute).toHaveBeenCalled());
+  expect(execute.mock.calls[0]?.[1].body.scope).toBe("one");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("projects timed schedules before checking the series day", async () => {
+  seriesZone = "Pacific/Kiritimati";
+  const execute = editor(
+    {
+      originalOccurrenceDate: "2030-12-11",
+      scheduledDate: "2030-12-10",
+      startTime: "02:30",
+      endTime: "03:00",
+      scheduledStartAt: "2030-12-10T12:30:00Z",
+      scheduledEndAt: "2030-12-10T13:00:00Z",
+    },
+    "Pacific/Honolulu",
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("combobox", { name: "Repeat" })).toBeEnabled(),
+  );
+  fireEvent.change(screen.getByLabelText("Task title"), {
+    target: { value: "Renamed timed task" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "This and following" }),
+  );
+  await waitFor(() => expect(execute).toHaveBeenCalled());
+  expect(execute.mock.calls[0]?.[1].body.scope).toBe("following");
+});
+
+it.each([false, true])(
+  "keeps an unscheduled occurrence individual when restoring date=%s",
+  async (restoreDate) => {
+    const execute = editor({ scheduledDate: null });
+    const save = await screen.findByRole("button", {
+      name: "Save this occurrence",
+    });
+    await screen.findByText(/Save a scheduled date for this occurrence first/);
+    if (restoreDate)
+      fireEvent.change(screen.getByLabelText("Scheduled date"), {
+        target: { value: "2030-12-11" },
+      });
+    fireEvent.change(screen.getByLabelText("Task title"), {
+      target: { value: "Unscheduled occurrence" },
+    });
+    fireEvent.click(save);
+    await waitFor(() => expect(execute).toHaveBeenCalled());
+    expect(execute.mock.calls[0]?.[1].body.scope).toBe("one");
+    if (restoreDate)
+      expect(execute.mock.calls[0]?.[1].body.scheduledDate).toBe("2030-12-11");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Repeat" }),
+    ).not.toBeInTheDocument();
+  },
+);

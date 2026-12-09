@@ -194,11 +194,10 @@ export function TaskEditor({
                 {recurrence.past ? "Past occurrence" : "This occurrence only"}
               </strong>
               <p>
-                Changes will apply only to this occurrence. To update the repeat
-                schedule, edit a current or future occurrence
-                {recurrence.past
-                  ? "."
-                  : " without completed, focused, or finalized history."}
+                Changes will apply only to this occurrence.{" "}
+                {recurrence.unscheduled
+                  ? "Save a scheduled date for this occurrence first, then reopen it to update the repeat schedule."
+                  : `To update the repeat schedule, edit a current or future occurrence${recurrence.past ? "." : " without completed, focused, or finalized history."}`}
               </p>
               {draft.cadence && (
                 <p>

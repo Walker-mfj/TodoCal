@@ -93,6 +93,7 @@ export default function Calendar({
   const containerRef = useRef<HTMLDivElement>(null);
   const previousHeight = useRef(0);
   const scrollFrame = useRef<number | null>(null);
+  const alignedScrollTop = useRef<number | null>(null);
   const gridObserver = useRef<ResizeObserver | null>(null);
   const observedGrid = useRef<HTMLElement | null>(null);
   const scrollToCurrentTime = useCallback(function autoScroll() {
@@ -111,15 +112,26 @@ export default function Calendar({
           if (observedGrid.current !== slots) {
             gridObserver.current?.disconnect();
             observedGrid.current = slots;
-            let gridHeight = slots.offsetHeight;
+            const size = {
+              viewport: scroller.clientHeight,
+              grid: slots.offsetHeight,
+            };
             gridObserver.current = new ResizeObserver(() => {
-              // Untimed events can resize the inner viewport when filtering or
-              // saving. Only grid scale changes need another alignment here;
-              // actual viewport resizes are handled by the outer observer.
-              if (gridHeight === slots.offsetHeight) return;
-              gridHeight = slots.offsetHeight;
-              autoScroll();
+              const gridChanged = size.grid !== slots.offsetHeight;
+              const viewportChanged = size.viewport !== scroller.clientHeight;
+              size.grid = slots.offsetHeight;
+              size.viewport = scroller.clientHeight;
+              // Finish alignment as layout settles, but do not overwrite a
+              // user's chosen position when untimed content changes height.
+              // Real outer viewport resizes explicitly align in their observer.
+              if (
+                gridChanged ||
+                (viewportChanged &&
+                  scroller.scrollTop === alignedScrollTop.current)
+              )
+                autoScroll();
             });
+            gridObserver.current.observe(scroller);
             gridObserver.current.observe(slots);
           }
           const pixelsPerSecond = slots.offsetHeight / 86400;
@@ -128,6 +140,7 @@ export default function Calendar({
               timezoneRef.current,
               scroller.clientHeight / pixelsPerSecond,
             ) * pixelsPerSecond;
+          alignedScrollTop.current = scroller.scrollTop;
           return;
         }
         // Month view has day rows. Reveal today's row within its own scroller.

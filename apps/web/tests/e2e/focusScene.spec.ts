@@ -16,6 +16,9 @@ test("focus scene custom duration persists, pauses, exits and resumes", async ({
     await page
       .getByRole("button", { name: "Create task", exact: true })
       .click();
+    // The calendar can show the saved task before the editor finishes closing.
+    // Opening it during that transition instead prompts to discard the draft.
+    await expect(page.getByLabel("Task title")).toBeHidden();
     await page.getByRole("button", { name: /^A focused session/ }).click();
     await page
       .getByRole("button", { name: "Focus on this task", exact: true })

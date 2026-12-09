@@ -139,6 +139,28 @@
   display: block;
   width: fit-content;
 }
+:where(.calendar-wrap)
+  :global(.fc-dayGridMonth-view)
+  :global(.fc-daygrid-day-number) {
+  width: 100%;
+  padding: 4px 6px;
+}
+.month-day-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.month-day-number {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.month-day-heading :global(.calendar-progress) {
+  min-width: 0;
+  margin: 0;
+  padding: 2px 0;
+}
 @media (max-width: 1000px) {
   .calendar-wrap {
     overflow-x: auto;

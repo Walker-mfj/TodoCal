@@ -360,6 +360,22 @@
 .focus-clock-narrow-count {
   display: none;
 }
+/* Month cells prioritize task names over the expanded focus-clock strip. */
+:global(.fc-dayGridMonth-view)
+  .focus-card
+  .focus-clocks
+  .focus-stopwatch:nth-child(n + 2),
+:global(.fc-dayGridMonth-view) .focus-card .focus-clock-overflow {
+  display: none;
+}
+:global(.fc-dayGridMonth-view) .focus-card .focus-clock-narrow-count {
+  display: inline;
+}
+@container (max-width: 100px) {
+  :global(.fc-dayGridMonth-view) .focus-card .focus-clocks {
+    display: none;
+  }
+}
 @container (max-width: 180px) {
   .focus-card .focus-card-focus-label {
     display: none;

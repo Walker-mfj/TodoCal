@@ -259,13 +259,18 @@ export default function Calendar({
               progress(arg.date.toISOString().slice(0, 10))}
           </div>
         )}
-        dayCellContent={(arg) => (
-          <div>
-            {arg.dayNumberText}
-            {arg.view.type === "dayGridMonth" &&
-              progress(arg.date.toISOString().slice(0, 10))}
-          </div>
-        )}
+        dayCellContent={(arg) =>
+          arg.view.type === "dayGridMonth" ? (
+            <div className={cx("month-day-heading")}>
+              <span className={cx("month-day-number")}>
+                {arg.dayNumberText}
+              </span>
+              {progress(arg.date.toISOString().slice(0, 10))}
+            </div>
+          ) : (
+            <div>{arg.dayNumberText}</div>
+          )
+        }
         headerToolbar={{
           left: "prev,next today",
           center: "title",
@@ -299,6 +304,7 @@ export default function Calendar({
         slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
         eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
         dayMaxEvents={3}
+        views={{ dayGridMonth: { dayMaxEvents: true } }}
         slotEventOverlap={false}
         eventMinHeight={16}
         eventShortHeight={32}

@@ -1,3 +1,4 @@
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { FormField } from "../../../../shared/components/FormField";
 import { Input } from "../../../../shared/components/Input";
 import { Checkbox } from "../../../../shared/components/Checkbox";
@@ -140,7 +141,45 @@ export function TaskRecurrenceFields({
   change,
   task,
   seriesRule,
-}: Fields & { task?: Task | undefined; seriesRule: RecurrenceRule | null }) {
+  readOnly = false,
+}: Fields & {
+  task?: Task | undefined;
+  seriesRule: RecurrenceRule | null;
+  readOnly?: boolean;
+}) {
+  if (task?.seriesId && readOnly)
+    return (
+      <>
+        <FormField label="Repeat">
+          {seriesRule ? (
+            <Input
+              readOnly
+              value={
+                seriesRule.cadence === "daily"
+                  ? "Daily"
+                  : seriesRule.cadence === "weekly"
+                    ? "Weekly"
+                    : `Every ${seriesRule.intervalDays} days`
+              }
+            />
+          ) : (
+            <Skeleton height={40} />
+          )}
+        </FormField>
+        {seriesRule && (
+          <p className={cx("recurrence-summary")}>
+            {recurrenceSummary(
+              seriesRule.cadence,
+              seriesRule.intervalDays,
+              seriesRule.endDate ?? undefined,
+            )}
+          </p>
+        )}
+        {seriesRule?.timezone && (
+          <small>Repeats in {seriesRule.timezone}.</small>
+        )}
+      </>
+    );
   return (
     <>
       {" "}

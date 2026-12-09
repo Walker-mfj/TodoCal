@@ -93,6 +93,7 @@ export function useTaskSave({
       unchangedSchedule: scheduleUnchanged,
       editing: !!task,
       previousTask: task,
+      recurrenceScope: scope,
     });
     const { scheduledDate, scheduledEndDate, startTime, endTime, ...content } =
       input;

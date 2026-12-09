@@ -23,10 +23,12 @@ export function taskPayload(
     unchangedSchedule = false,
     editing = false,
     previousTask,
+    recurrenceScope,
   }: {
     unchangedSchedule?: boolean;
     editing?: boolean;
     previousTask?: Task | undefined;
+    recurrenceScope?: "one" | "following" | undefined;
   } = {},
 ): components["schemas"]["TaskInput"] {
   if (!d.title.trim()) throw new FieldError("title", "Add a task title.");
@@ -80,7 +82,11 @@ export function taskPayload(
         "Choose an end time after the start time.",
       );
   }
-  if (d.cadence && d.cadence !== "none") {
+  if (
+    !(editing && recurrenceScope === "one") &&
+    d.cadence &&
+    d.cadence !== "none"
+  ) {
     if (!d.scheduledDate)
       throw new FieldError(
         "scheduledDate",

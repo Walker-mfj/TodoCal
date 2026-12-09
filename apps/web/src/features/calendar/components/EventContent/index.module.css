@@ -87,9 +87,6 @@
 }
 
 :global(.fc) .focus-card.calendar-task-content {
-  --priority-high-ink: var(--color-task-priority-high);
-  --priority-medium-ink: var(--color-task-priority-medium);
-  --priority-low-ink: var(--color-task-priority-low);
   position: relative;
   container-type: inline-size;
   display: flex;
@@ -130,11 +127,10 @@
   align-items: center;
   gap: 3px;
   flex: none;
-  color: inherit;
+  color: var(--color-event-focus-accent);
 }
 .focus-card .focus-clocks small {
   font-size: 9px;
-  color: inherit;
 }
 .focus-stopwatch {
   display: inline-flex;

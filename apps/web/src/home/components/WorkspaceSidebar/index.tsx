@@ -111,9 +111,7 @@ export function WorkspaceSidebar({
           allGroups.map((g) => (
             <Button key={g.id} onClick={() => onGroup(g.id)}>
               <i className={cx("dot")} style={{ background: g.color }} />
-              <span className={cx("group-name")} title={g.name}>
-                {g.name}
-              </span>
+              {g.name}
             </Button>
           ))
         ) : (

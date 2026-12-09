@@ -1,6 +1,6 @@
 .calendar-wrap {
   --calendar-slot-height: 27px;
-  padding: 8px 4px 0;
+  padding: 18px 14px 0;
 }
 :where(.calendar-wrap) :global(.fc) {
   --fc-border-color: var(--color-border);

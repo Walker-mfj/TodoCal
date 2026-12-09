@@ -46,15 +46,6 @@
   font-size: 12px;
   padding: 8px 4px;
 }
-.group-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-groups :global(.dot) {
-  flex-shrink: 0;
-}
 .sidebar-groups :global(.muted) {
   font-size: 12px;
 }

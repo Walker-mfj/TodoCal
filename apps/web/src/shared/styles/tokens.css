@@ -26,14 +26,14 @@
 [data-mode="dark"] {
   --color-bg: oklch(20% 0.012 255);
   --color-panel: oklch(23% 0.014 255);
-  --color-side: oklch(17% 0.012 255);
+  --color-side: var(--color-panel);
   --color-ink: oklch(94% 0.008 240);
   --color-muted: oklch(73% 0.015 250);
   --color-border: oklch(34% 0.016 250);
   --color-accent: oklch(78% 0.11 255);
   --color-accent-soft: oklch(30% 0.04 255);
   --color-on-accent: oklch(20% 0.03 255);
-  --color-work: oklch(32% 0.055 250);
+  --color-work: oklch(35% 0.055 250);
   --color-work-ink: oklch(88% 0.04 250);
   --color-study: oklch(31% 0.05 155);
   --color-study-ink: oklch(87% 0.06 155);

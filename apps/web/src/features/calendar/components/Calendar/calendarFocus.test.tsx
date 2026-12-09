@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { CalendarEventContent } from "../EventContent";
@@ -130,4 +130,47 @@ it.each([
 it("hides new focus on done tasks and disables requests while busy", () => {
   card({ status: "complete" });
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("uses a single row when a timed card is too short and restores details when resized", () => {
+  let resize: (() => void) | undefined;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get");
+  height.mockReturnValue(28);
+  try {
+    const { container } = render(
+      <div className="fc-timegrid-event">
+        <CalendarEventContent
+          title="Read"
+          timeText="10:00 - 10:35"
+          compact={false}
+          complete={false}
+          draft={false}
+          repeating={false}
+          task={task}
+        />
+      </div>,
+    );
+    expect(container.querySelector(".calendar-task-content")).toHaveClass(
+      "compact",
+    );
+    height.mockReturnValue(48);
+    act(() => resize?.());
+    expect(container.querySelector(".calendar-task-content")).not.toHaveClass(
+      "compact",
+    );
+    expect(screen.getByText("10:00 - 10:35")).toBeInTheDocument();
+  } finally {
+    height.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });

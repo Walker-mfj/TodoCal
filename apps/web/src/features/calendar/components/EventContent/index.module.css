@@ -32,6 +32,7 @@
 }
 .event-done {
   display: inline-block;
+  margin-inline-end: 4px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -106,7 +107,7 @@
   overflow: hidden;
 }
 .focus-card:not(:global(.compact)) .focus-card-main {
-  min-height: 22px;
+  min-height: 14px;
   padding-right: var(--quick-focus-reserve, 0px);
 }
 .focus-card .event-title {
@@ -158,6 +159,7 @@
   background: conic-gradient(currentColor var(--clock-fill), transparent 0);
 }
 .focus-card .focus-card-footer {
+  flex-shrink: 0;
   margin-top: auto;
   font-size: 9px;
   display: flex;
@@ -358,6 +360,22 @@
 }
 .focus-clock-narrow-count {
   display: none;
+}
+/* Month cells prioritize task names over the expanded focus-clock strip. */
+:global(.fc-dayGridMonth-view)
+  .focus-card
+  .focus-clocks
+  .focus-stopwatch:nth-child(n + 2),
+:global(.fc-dayGridMonth-view) .focus-card .focus-clock-overflow {
+  display: none;
+}
+:global(.fc-dayGridMonth-view) .focus-card .focus-clock-narrow-count {
+  display: inline;
+}
+@container (max-width: 100px) {
+  :global(.fc-dayGridMonth-view) .focus-card .focus-clocks {
+    display: none;
+  }
 }
 @container (max-width: 180px) {
   .focus-card .focus-card-focus-label {

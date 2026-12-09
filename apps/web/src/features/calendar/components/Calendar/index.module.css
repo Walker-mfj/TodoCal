@@ -6,7 +6,11 @@
   --fc-border-color: var(--color-border);
   --fc-page-bg-color: var(--color-panel);
   --fc-neutral-bg-color: var(--color-side);
-  --fc-today-bg-color: var(--color-accent-soft);
+  --fc-today-bg-color: color-mix(
+    in srgb,
+    var(--color-accent-soft) 25%,
+    var(--color-panel)
+  );
   --fc-event-bg-color: var(--color-work);
   --fc-event-text-color: var(--color-ink);
   --fc-button-bg-color: var(--color-panel);
@@ -43,6 +47,16 @@
   font-size: 10px;
   padding: 9px 0;
 }
+:where(.calendar-wrap) :global(.fc) :global(.fc-col-header-cell.fc-day-today),
+:where(.calendar-wrap)
+  :global(.fc)
+  :global(.fc-dayGridMonth-view)
+  :global(.fc-daygrid-day.fc-day-today)
+  :global(.fc-daygrid-day-top) {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  box-shadow: inset 0 3px var(--color-accent);
+}
 :where(.calendar-wrap) :global(.fc) :global(.fc-col-header-cell-cushion),
 :where(.calendar-wrap) :global(.fc) :global(.fc-daygrid-day-number) {
   max-width: 100%;
@@ -63,8 +77,17 @@
   border: 0;
   border-left: 3px solid;
   border-radius: 4px;
-  padding: 3px;
+  padding: 0 3px;
   box-shadow: none !important;
+}
+.selection-time {
+  display: block;
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 :where(.calendar-wrap) :global(.fc) :global(.fc-daygrid-event) {
   background: var(--color-work);
@@ -114,6 +137,29 @@
 :where(.calendar-wrap) :global(.calendar-progress-placeholder) {
   display: block;
   width: fit-content;
+}
+:where(.calendar-wrap)
+  :global(.fc-dayGridMonth-view)
+  :global(.fc-daygrid-day-number) {
+  width: 100%;
+  padding: 4px 6px;
+}
+.month-day-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.month-day-number {
+  grid-column: 2;
+}
+.month-day-heading :global(.calendar-progress) {
+  grid-column: 3;
+  justify-self: end;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 0;
 }
 @media (max-width: 1000px) {
   .calendar-wrap {

@@ -1,5 +1,7 @@
 "use client";
 import { Alert } from "../../../shared/components/Alert";
+import { Switch } from "../../../shared/components/Switch";
+import { FormField } from "../../../shared/components/FormField";
 import { Select } from "../../../shared/components/Select";
 import { Button } from "../../../shared/components/Button";
 import { LoadingRegion } from "../../../shared/components/LoadingRegion";
@@ -19,6 +21,9 @@ import type { Task, Group } from "../../../shared/api/domainTypes";
 export function TaskListPanel({
   owner,
   tasks,
+  autoHideRecurring,
+  savingAutoHide,
+  onAutoHideChange,
   filteredEmpty,
   checkingEmpty,
   onClearFilters,
@@ -36,6 +41,9 @@ export function TaskListPanel({
   setCursor,
 }: {
   owner: string;
+  autoHideRecurring: boolean;
+  savingAutoHide: boolean;
+  onAutoHideChange: (checked: boolean) => void;
   filteredEmpty: boolean;
   checkingEmpty: boolean;
   onClearFilters: () => void;
@@ -61,6 +69,18 @@ export function TaskListPanel({
     <section className={cx("task-list-card")}>
       <div className={cx("list-heading")}>
         <h2>Your tasks</h2>
+        <FormField
+          layout="checkbox"
+          className={cx("auto-hide")}
+          label="Auto-hide past recurring tasks"
+          title="Hide unfinished recurring tasks after their day and scheduled end. Find them in Hidden tasks or on the calendar."
+        >
+          <Switch
+            checked={autoHideRecurring}
+            onCheckedChange={onAutoHideChange}
+            disabled={disabled || savingAutoHide}
+          />
+        </FormField>
         <Select
           aria-label="Task view"
           value={view}

@@ -60,8 +60,14 @@ function workspace(
   const dayReads: string[] = [];
   let owner = "first";
   let seriesRevision = 5;
+  let savedSettings = {
+    timezone: "UTC",
+    appearance: "light",
+    revision: 1,
+    autoHideRecurring: false,
+  };
   const dayTask = recurring ? { ...task, seriesId: "recurring" } : task;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     const path = (url instanceof Request ? url.url : String(url)).replace(
       "/api/v1",
       "",
@@ -71,10 +77,19 @@ function workspace(
     if (path === "/auth/me")
       value = {
         user: { id: owner, email: owner },
-        settings: { timezone: "UTC", appearance: "light", revision: 1 },
+        settings: savedSettings,
         csrfToken: "csrf",
       };
-    else if (path.startsWith("/reports/days/")) {
+    else if (path === "/settings" && init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body));
+      expect(body.expectedRevision).toBe(savedSettings.revision);
+      savedSettings = {
+        ...savedSettings,
+        autoHideRecurring: body.autoHideRecurring,
+        revision: savedSettings.revision + 1,
+      };
+      value = savedSettings;
+    } else if (path.startsWith("/reports/days/")) {
       dayReads.push(owner);
       await dayReady;
       value = {
@@ -309,4 +324,19 @@ it("does not restart a cancelled read after another task selection", async () =>
   });
   expect(read).toHaveBeenCalledOnce();
   expect(screen.getByRole("heading", { name: "Snapshot title" })).toBeVisible();
+});
+
+it("saves auto-hide immediately from the Tasks page", async () => {
+  workspace(vi.fn());
+  fireEvent.click(await screen.findByRole("button", { name: "Tasks" }));
+  const toggle = await screen.findByRole("switch", {
+    name: "Auto-hide past recurring tasks",
+  });
+  for (const checked of [true, false]) {
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(toggle).toBeEnabled();
+      expect(toggle).toHaveAttribute("aria-checked", String(checked));
+    });
+  }
 });

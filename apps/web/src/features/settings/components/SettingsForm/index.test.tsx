@@ -142,7 +142,6 @@ it("persists workspace preferences with the account revision", async () => {
     settings: {
       ...settings,
       appearance: "dark",
-      autoHideRecurring: true,
       revision: 5,
     },
     notifications: { ...notifications.preferences, revision: 3 },
@@ -162,7 +161,6 @@ it("persists workspace preferences with the account revision", async () => {
   await waitFor(() =>
     expect(screen.getByLabelText("Appearance")).toBeEnabled(),
   );
-  fireEvent.click(screen.getByLabelText("Auto-hide past recurring tasks"));
   fireEvent.change(screen.getByLabelText("Appearance"), {
     target: { value: "dark" },
   });
@@ -171,7 +169,6 @@ it("persists workspace preferences with the account revision", async () => {
   expect(requiredAt(save.mock.calls, 0)[0]).toBe("/settings/workspace");
   expect(requiredAt(save.mock.calls, 0)[1].body.settings).toMatchObject({
     appearance: "dark",
-    autoHideRecurring: true,
     expectedRevision: 4,
   });
   await waitFor(() =>
@@ -179,7 +176,6 @@ it("persists workspace preferences with the account revision", async () => {
       "owner",
       expect.objectContaining({
         appearance: "dark",
-        autoHideRecurring: true,
         revision: 5,
       }),
     ),

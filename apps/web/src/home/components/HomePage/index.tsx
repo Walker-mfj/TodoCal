@@ -27,6 +27,7 @@ import { type Draft } from "../../../features/tasks";
 import {
   type Task,
   type Group,
+  type Settings,
   type CalendarRange,
 } from "../../../shared/api/domainTypes";
 import {
@@ -222,6 +223,20 @@ function AccountWorkspace() {
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
   const unscheduled = useBacklog(unscheduledOpen);
   const client = useQueryClient();
+  const autoHide = useMutation({
+    mutationFn: (checked: boolean) =>
+      execute<Settings>("/settings", {
+        method: "PATCH",
+        body: {
+          autoHideRecurring: checked,
+          expectedRevision: account.settings.revision,
+        },
+        key: crypto.randomUUID(),
+        owner: account.user.id,
+      }),
+    onSuccess: (saved) => publishSettings(account.user.id, saved),
+    onError: (error) => setMessage(errorMessage(error)),
+  });
   const completionOptions = taskMutationOptions(
     account.user.id,
     "completion",
@@ -675,6 +690,13 @@ function AccountWorkspace() {
         {page === "tasks" && (
           <TaskListPanel
             owner={account.user.id}
+            autoHideRecurring={
+              autoHide.isPending
+                ? autoHide.variables
+                : !!account.settings.autoHideRecurring
+            }
+            savingAutoHide={autoHide.isPending}
+            onAutoHideChange={autoHide.mutate}
             filteredEmpty={hasTaskFilters && anyTask.data?.items.length !== 0}
             checkingEmpty={checkForTasks && anyTask.isPending}
             setListVisibility={async (task, hide) => {

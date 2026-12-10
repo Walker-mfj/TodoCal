@@ -151,7 +151,7 @@ func TestPerformanceTaskFocusPlans(t *testing.T) {
 		load func(repository.DBTX) ([]models.Task, error)
 	}{
 		{"ListTasks100", page[:100], func(db repository.DBTX) ([]models.Task, error) {
-			return repository.ListTasks(ctx, db, user, "", "", "", "", "", "all", "2030-03-20", now, 100)
+			return repository.ListTasks(ctx, db, user, "", "", "", "", "", "all", "2030-03-20", now, 100, false)
 		}},
 		{"ListDateScheduledTasks42", calendar, func(db repository.DBTX) ([]models.Task, error) {
 			return repository.ListDateScheduledTasks(ctx, db, user, reportDates(42))

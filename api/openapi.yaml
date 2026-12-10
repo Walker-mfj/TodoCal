@@ -306,6 +306,12 @@ paths:
         schema:
           type: string
           description: UUID, or none for tasks without a group
+      - name: groupSeries
+        in: query
+        description: Return one matching occurrence per series, prioritizing the earliest unfinished occurrence.
+        schema:
+          type: boolean
+          default: false
       - name: view
         in: query
         schema:
@@ -1459,6 +1465,10 @@ components:
         actualFocusSeconds:
           type: integer
           minimum: 0
+        overdueOccurrences:
+          type: integer
+          minimum: 0
+          description: Number of overdue unfinished occurrences matching the grouped list filters.
         recurrenceCadence:
           type: [string, 'null']
         recurrenceIntervalDays:

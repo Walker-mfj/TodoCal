@@ -368,3 +368,48 @@ test("changing report periods cancels an in-flight read without page errors", as
   await expect(page.getByLabel("Task title")).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("manual task order survives a reload and supports the keyboard", async ({
+  page,
+}) => {
+  await signIn(page, `order-${Date.now()}@example.com`, true);
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
+  for (const title of ["First task", "Second task"]) {
+    await page
+      .getByRole("button", { name: "New task", exact: true })
+      .first()
+      .click();
+    await page.getByLabel("Task title").fill(title);
+    await page
+      .getByRole("button", { name: "Create task", exact: true })
+      .click();
+    await expect(page.getByLabel("Task title")).toBeHidden();
+  }
+  const handles = page.getByRole("button", { name: /^Reorder / });
+  const initial = await handles.first().getAttribute("aria-label");
+  const moved = await handles.last().getAttribute("aria-label");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const from = (await handles.last().boundingBox())!;
+  const to = (await handles.first().boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 5,
+  });
+  const lifted = page.locator('[data-lifted="true"] > div');
+  await expect(lifted).toHaveCSS("pointer-events", "none");
+  await expect
+    .poll(() =>
+      lifted.evaluate(
+        (el) => new DOMMatrix(getComputedStyle(el).transform).m42,
+      ),
+    )
+    .toBeLessThan(-5);
+  await page.mouse.up();
+  await expect(handles.first()).toHaveAttribute("aria-label", moved!);
+  await page.reload();
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
+  await expect(handles.first()).toHaveAttribute("aria-label", moved!);
+  await handles.first().press("ArrowDown");
+  await expect(handles.first()).toHaveAttribute("aria-label", initial!);
+});

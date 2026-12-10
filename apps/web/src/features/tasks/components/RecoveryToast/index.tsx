@@ -15,7 +15,7 @@ import {
 import { taskMutationOptions } from "../../utils/taskMutation";
 
 export type RecoveryItem = {
-  kind: "task" | "series";
+  kind: "task" | "series" | "completion";
   id: string;
   revision: number;
 };
@@ -50,9 +50,15 @@ export function RecoveryToast({
       uncertain
         ? { ...mutation.variables, retry: true }
         : {
-            path: `/${item.kind === "task" ? "tasks" : "series"}/${item.id}/restore`,
+            path:
+              item.kind === "completion"
+                ? `/tasks/${item.id}/completion`
+                : `/${item.kind === "task" ? "tasks" : "series"}/${item.id}/restore`,
             method: "POST",
-            body: { expectedRevision: item.revision },
+            body: {
+              expectedRevision: item.revision,
+              ...(item.kind === "completion" && { complete: false }),
+            },
             key: crypto.randomUUID(),
           },
       { onSuccess: onRestored },
@@ -65,7 +71,11 @@ export function RecoveryToast({
       onDismiss={onDismiss}
     >
       <span>
-        {item.kind === "task" ? "Task deleted" : "Repeating tasks deleted"}
+        {item.kind === "completion"
+          ? "Task completed"
+          : item.kind === "task"
+            ? "Task deleted"
+            : "Repeating tasks deleted"}
       </span>
       <Button
         disabled={!connected || busy}

@@ -6,10 +6,11 @@ import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 import { Button } from "../../../../shared/components/Button";
 
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Draggable } from "@fullcalendar/interaction";
 import { Check, Repeat2, GripVertical } from "lucide-react";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
+import { recurrenceSummary } from "../../utils/recurrenceSummary";
 import { taskSchedule } from "../../../../shared/utils/taskSchedule";
 import type { Task, Group } from "../../../../shared/api/domainTypes";
 export function TaskRow({
@@ -17,6 +18,8 @@ export function TaskRow({
   zone,
   groups = [],
   historical = false,
+  reorderHandle,
+  summarizeSeries = false,
   onOpen,
   onComplete,
   disabled = false,
@@ -26,6 +29,8 @@ export function TaskRow({
   zone?: string;
   groups?: Group[];
   historical?: boolean;
+  reorderHandle?: ReactNode;
+  summarizeSeries?: boolean;
   onOpen: () => void;
   onComplete?: (task: Task) => void | Promise<unknown>;
   disabled?: boolean;
@@ -53,9 +58,10 @@ export function TaskRow({
     <div
       ref={element}
       className={cx(
-        `task-row ${task.status === "complete" ? "completed" : ""}`,
+        `task-row ${summarizeSeries ? "list-row" : ""} ${task.status === "complete" ? "completed" : ""}`,
       )}
     >
+      {reorderHandle}
       {canDrag && (
         <span
           className={cx("drag-handle")}
@@ -82,20 +88,37 @@ export function TaskRow({
       )}
       <Button className={cx("task-open")} onClick={onOpen}>
         <strong>{task.title}</strong>
-        <span>
-          {schedule.scheduledDate || "Unscheduled"}
-          {schedule.startTime && (
-            <>
-              {" · "}
-              {schedule.startTime}–
-              {schedule.scheduledEndDate !== schedule.scheduledDate &&
-                `${schedule.scheduledEndDate} · `}
-              {schedule.endTime}
-            </>
+        <span className={cx("task-meta")}>
+          <span>
+            {schedule.scheduledDate || "Unscheduled"}
+            {schedule.startTime && (
+              <>
+                {" · "}
+                {schedule.startTime}–
+                {schedule.scheduledEndDate !== schedule.scheduledDate &&
+                  `${schedule.scheduledEndDate} · `}
+                {schedule.endTime}
+              </>
+            )}
+            {summarizeSeries &&
+              task.recurrenceCadence &&
+              ` · ${recurrenceSummary(task.recurrenceCadence, task.recurrenceIntervalDays ?? undefined)}`}
+            {summarizeSeries &&
+              !!task.overdueOccurrences &&
+              ` · ${task.overdueOccurrences} overdue`}
+            {group && !summarizeSeries ? ` · ${group.name}` : ""}
+            {compatibleZone === null &&
+              ` · Saved schedule (${zone}); update your browser for timezone calculations.`}
+          </span>
+          {summarizeSeries && (group || !task.groupId) && (
+            <span
+              className={cx("task-group")}
+              title={group?.name ?? "No group"}
+            >
+              <i aria-hidden="true" style={{ backgroundColor: group?.color }} />
+              {group?.name ?? "No group"}
+            </span>
           )}
-          {group ? ` · ${group.name}` : ""}
-          {compatibleZone === null &&
-            ` · Saved schedule (${zone}); update your browser for timezone calculations.`}
         </span>
       </Button>
       {task.status === "complete" && (

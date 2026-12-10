@@ -40,3 +40,25 @@ it("preserves its completion name and compact control while exposing pending sta
   expect(button.className).toBe(initialClass);
   expect(button).toBeEnabled();
 });
+
+it("shows the assigned group's name and color in the task list", () => {
+  render(
+    <TaskRow
+      summarizeSeries
+      task={
+        {
+          id: "1",
+          title: "Read",
+          groupId: "books",
+          status: "incomplete",
+          priority: "low",
+        } as any
+      }
+      groups={[{ id: "books", name: "Reading", color: "#6091ab", revision: 1 }]}
+      onOpen={vi.fn()}
+    />,
+  );
+  const label = screen.getByText("Reading");
+  expect(label).toBeVisible();
+  expect(label.querySelector("i")).toHaveStyle({ backgroundColor: "#6091ab" });
+});

@@ -67,6 +67,7 @@ test("weekly/monthly analytics reconcile with daily details and preserve selecti
     ).toHaveCount(1);
   });
   await test.step("Monthly report preserves selection and reconciles totals", async () => {
+    await page.getByRole("button", { name: "Close day details" }).click();
     await page.getByLabel("Progress period").selectOption("month");
     await expect(page.locator(".report-days.month")).toBeVisible();
     await expect(metrics).toContainText("2/6 planned occurrences");

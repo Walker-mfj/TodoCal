@@ -26,6 +26,7 @@ test("criteria 4 and 7: overlapping calendar events selectable and Month creatio
       page.getByRole("heading", { name: `Overlap ${i}`, exact: true }),
     ).toBeVisible();
   }
+  await page.getByRole("button", { name: "Close details" }).click();
   await page.getByRole("button", { name: "Month", exact: true }).click();
   // The month range is a new query; until its data arrives, Calendar
   // disables creation. Wait for a persisted event in the new view.

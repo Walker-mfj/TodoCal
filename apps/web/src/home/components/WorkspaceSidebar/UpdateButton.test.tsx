@@ -36,14 +36,14 @@ it("offers an update when the tab detects a different build", async () => {
   vi.stubGlobal("location", { reload });
   fireEvent.click(button);
   expect(
-    screen.getByRole("alertdialog", { name: "Reload to update TodoCal?" }),
+    screen.getByRole("alertdialog", { name: "A TodoCal update is ready" }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  fireEvent.click(screen.getByRole("button", { name: "Later" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(reload).not.toHaveBeenCalled();
   fireEvent.click(button);
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Reload now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
   });
   expect(reload).toHaveBeenCalledOnce();
 });

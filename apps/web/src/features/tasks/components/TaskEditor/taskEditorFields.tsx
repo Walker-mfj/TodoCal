@@ -154,27 +154,16 @@ export function TaskRecurrenceFields({
           {seriesRule ? (
             <Input
               readOnly
-              value={
-                seriesRule.cadence === "daily"
-                  ? "Daily"
-                  : seriesRule.cadence === "weekly"
-                    ? "Weekly"
-                    : `Every ${seriesRule.intervalDays} days`
-              }
+              value={recurrenceSummary(
+                seriesRule.cadence,
+                seriesRule.intervalDays,
+                seriesRule.endDate ?? undefined,
+              )}
             />
           ) : (
             <Skeleton height={40} />
           )}
         </FormField>
-        {seriesRule && (
-          <p className={cx("recurrence-summary")}>
-            {recurrenceSummary(
-              seriesRule.cadence,
-              seriesRule.intervalDays,
-              seriesRule.endDate ?? undefined,
-            )}
-          </p>
-        )}
         {seriesRule?.timezone && (
           <small>Repeats in {seriesRule.timezone}.</small>
         )}

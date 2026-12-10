@@ -18,11 +18,14 @@ export function UpdateButton() {
       title="Reload to use the latest version of TodoCal"
       onClick={async () => {
         if (
-          await confirm("Save any unfinished edits before reloading.", {
-            title: "Reload to update TodoCal?",
-            cancelLabel: "Not now",
-            confirmLabel: "Reload now",
-          })
+          await confirm(
+            "TodoCal will reload to apply the update. Save your changes first.",
+            {
+              title: "A TodoCal update is ready",
+              cancelLabel: "Later",
+              confirmLabel: "Update now",
+            },
+          )
         )
           window.location.reload();
       }}

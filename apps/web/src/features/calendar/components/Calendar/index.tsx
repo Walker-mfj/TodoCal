@@ -89,11 +89,17 @@ export default function Calendar({
         .toFormat("yyyy-MM-dd'T'HH:mm:ss'Z'"),
     [],
   );
+  // FullCalendar can apply its initial scroll before the grid can be measured.
+  const initialScroll = useMemo(
+    () => ({ seconds: initialCalendarScrollTime(timezone, 3600) }),
+    [timezone],
+  );
   const calendarRef = useRef<FullCalendar>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const previousHeight = useRef(0);
   const scrollFrame = useRef<number | null>(null);
   const alignedScrollTop = useRef<number | null>(null);
+  const manualScrollTime = useRef<number | null>(null);
   const gridObserver = useRef<ResizeObserver | null>(null);
   const observedGrid = useRef<HTMLElement | null>(null);
   const scrollToCurrentTime = useCallback(function autoScroll() {
@@ -108,7 +114,7 @@ export default function Calendar({
           container.querySelector<HTMLElement>(".fc-timegrid-slots");
         if (slots) {
           const scroller = slots.closest<HTMLElement>(".fc-scroller");
-          if (!scroller || slots.offsetHeight === 0) return;
+          if (!scroller) return;
           if (observedGrid.current !== slots) {
             gridObserver.current?.disconnect();
             observedGrid.current = slots;
@@ -117,16 +123,16 @@ export default function Calendar({
               grid: slots.offsetHeight,
             };
             gridObserver.current = new ResizeObserver(() => {
+              const wasUnmeasurable = !size.viewport || !size.grid;
               const gridChanged = size.grid !== slots.offsetHeight;
               const viewportChanged = size.viewport !== scroller.clientHeight;
               size.grid = slots.offsetHeight;
               size.viewport = scroller.clientHeight;
               // Finish alignment as layout settles, but do not overwrite a
               // user's chosen position when untimed content changes height.
-              // Real outer viewport resizes explicitly align in their observer.
               if (
-                gridChanged ||
-                (viewportChanged &&
+                (gridChanged || viewportChanged) &&
+                (wasUnmeasurable ||
                   scroller.scrollTop === alignedScrollTop.current)
               )
                 autoScroll();
@@ -134,7 +140,16 @@ export default function Calendar({
             gridObserver.current.observe(scroller);
             gridObserver.current.observe(slots);
           }
+          if (!slots.offsetHeight || !scroller.clientHeight) return;
           const pixelsPerSecond = slots.offsetHeight / 86400;
+          if (manualScrollTime.current !== null) {
+            scroller.scrollTop = Math.round(
+              manualScrollTime.current * pixelsPerSecond,
+            );
+            manualScrollTime.current = null;
+            alignedScrollTop.current = null;
+            return;
+          }
           scroller.scrollTop =
             initialCalendarScrollTime(
               timezoneRef.current,
@@ -175,7 +190,12 @@ export default function Calendar({
       // user's selected time while FullCalendar recalculates column widths.
       if (height !== previousHeight.current) {
         previousHeight.current = height ?? previousHeight.current;
-        scrollToCurrentTime();
+        const scroller = observedGrid.current?.closest(".fc-scroller");
+        if (
+          !scroller?.isConnected ||
+          scroller.scrollTop === alignedScrollTop.current
+        )
+          scrollToCurrentTime();
       }
     });
     observer.observe(containerRef.current);
@@ -304,7 +324,7 @@ export default function Calendar({
         allDayText="Untimed"
         height="100%"
         scrollTimeReset={false}
-        scrollTime="00:00:00"
+        scrollTime={initialScroll}
         slotMinTime="00:00:00"
         slotMaxTime="24:00:00"
         slotDuration="00:30:00"
@@ -333,9 +353,23 @@ export default function Calendar({
           onScheduleError,
         })}
         events={preview ? [...events, preview] : events}
+        viewWillUnmount={({ el }) => {
+          const slots = el.querySelector<HTMLElement>(".fc-timegrid-slots");
+          const scroller = slots?.closest<HTMLElement>(".fc-scroller");
+          if (
+            slots?.offsetHeight &&
+            scroller?.clientHeight &&
+            observedGrid.current === slots
+          ) {
+            manualScrollTime.current =
+              scroller.scrollTop === alignedScrollTop.current
+                ? null
+                : (scroller.scrollTop / slots.offsetHeight) * 86400;
+          }
+        }}
+        viewDidMount={scrollToCurrentTime}
         datesSet={(arg) => {
           onRange(arg.startStr.slice(0, 10), arg.endStr.slice(0, 10));
-          scrollToCurrentTime();
         }}
         eventClick={(arg) => {
           if ((arg.jsEvent.target as HTMLElement).closest(".quick-focus"))

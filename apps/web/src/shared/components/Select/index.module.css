@@ -53,3 +53,9 @@ select:where(.select)[aria-invalid="true"]:focus-visible {
     forced-color-adjust: none;
   }
 }
+
+select:where(.select):disabled {
+  background: var(--field-locked-bg);
+  color: var(--color-muted);
+  opacity: 1;
+}

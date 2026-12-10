@@ -22,3 +22,9 @@ textarea:where(.text-area)[aria-invalid="true"]:focus-visible {
 textarea:where(.text-area) {
   resize: vertical;
 }
+
+textarea:where(.text-area):is([readonly], :disabled) {
+  background: var(--field-locked-bg);
+  color: var(--color-muted);
+  opacity: 1;
+}

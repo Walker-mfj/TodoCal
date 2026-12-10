@@ -117,7 +117,8 @@ it.each([
 ] as const)("saves only one occurrence for %s", async (_, overrides) => {
   const execute = editor(overrides);
   expect(await screen.findByText(/Past occurrence/)).toBeVisible();
-  await screen.findByText(/Every day/);
+  await screen.findByDisplayValue(/Every day/);
+  expect(screen.queryByText(/Every day/)).not.toBeInTheDocument();
   expect(
     screen.queryByRole("combobox", { name: "Repeat" }),
   ).not.toBeInTheDocument();
@@ -199,7 +200,8 @@ it("does not apply a recovered recurrence draft to a past occurrence", async () 
     scheduledDate: "2030-12-09",
     originalOccurrenceDate: "2030-12-09",
   });
-  await screen.findByText(/Every day/);
+  await screen.findByDisplayValue(/Every day/);
+  expect(screen.queryByText(/Every day/)).not.toBeInTheDocument();
   expect(screen.getByText(/repeat changes.*not.*applied/i)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Save this occurrence" }));
   await waitFor(() => expect(execute).toHaveBeenCalled());

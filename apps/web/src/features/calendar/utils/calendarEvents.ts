@@ -66,6 +66,12 @@ export function calendarEvents({
       const end = schedule.endTime
         ? `${schedule.scheduledEndDate || startDate}T${schedule.endTime}:00`
         : undefined;
+      const complete = task.status === "complete";
+      const accent = complete
+        ? "var(--color-success)"
+        : groupColor ||
+          groups.find((g) => g.id === task.groupId)?.color ||
+          "var(--color-calendar-ungrouped-border)";
       const event: EventInput = {
         id: task.id,
         title: compatibleZone
@@ -77,13 +83,13 @@ export function calendarEvents({
         editable:
           !!compatibleZone && !disabled && !(historical && eventZone !== zone),
         classNames: [
-          task.status === "complete" ? "event-complete" : "",
+          complete ? "event-complete" : "",
           historical ? "event-historical" : "",
         ],
-        borderColor:
-          groupColor ||
-          groups.find((g) => g.id === task.groupId)?.color ||
-          "var(--color-calendar-ungrouped-border)",
+        display: "block",
+        textColor: complete ? accent : "var(--color-ink)",
+        borderColor: accent,
+        backgroundColor: `color-mix(in srgb, ${accent} 16%, var(--color-panel))`,
         extendedProps: { task, historical, zone: eventZone },
       };
       return compatibleZone

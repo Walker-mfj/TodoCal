@@ -16,16 +16,14 @@
 .task-editor > form > * {
   flex-shrink: 0;
 }
-.task-editor > form > fieldset {
+.task-editor > form > .editor-fields {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 6px;
+  padding: 6px;
+  scroll-padding: 8px;
+  overflow-anchor: none;
 }
 .task-editor > form > :global(.primary) {
   min-height: 42px;
-}
-.task-editor > form > fieldset {
-  padding: 6px;
-  scroll-padding: 8px;
 }

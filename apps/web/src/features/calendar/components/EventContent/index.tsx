@@ -121,14 +121,12 @@ export function CalendarEventContent({
       >
         <div className={cx("focus-card-main")}>
           {priority && <PriorityBadge priority={priority} compact />}
-          <span className={cx("event-title")}>
-            {complete && (
-              <span className={cx("event-done")} aria-label="Completed">
-                ✓
-              </span>
-            )}
-            {title}
-          </span>
+          {complete && (
+            <span className={cx("event-done")} aria-label="Completed">
+              ✓
+            </span>
+          )}
+          <span className={cx("event-title")}>{title}</span>
           {count > 0 && (
             <span
               className={cx("focus-clocks")}
@@ -164,6 +162,14 @@ export function CalendarEventContent({
                   aria-hidden="true"
                 >
                   +{count - 5}
+                </small>
+              )}
+              {count > 3 && (
+                <small
+                  className={cx("focus-clock-mid-count")}
+                  aria-hidden="true"
+                >
+                  +{count - 3}
                 </small>
               )}
               {count > 1 && (

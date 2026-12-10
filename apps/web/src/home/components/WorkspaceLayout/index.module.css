@@ -64,6 +64,7 @@
   display: none;
 }
 .calendar-workspace {
+  background: color-mix(in srgb, var(--color-bg) 94%, var(--color-accent));
   height: 100dvh;
   display: flex;
   flex-direction: column;

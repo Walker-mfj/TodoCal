@@ -32,7 +32,8 @@
 }
 .event-done {
   display: inline-block;
-  margin-inline-end: 4px;
+  flex: none;
+  color: var(--color-success);
   font-weight: 700;
   text-decoration: none;
 }
@@ -112,10 +113,34 @@
 }
 .focus-card .event-title {
   flex: 0 1 auto;
+  font-weight: 600;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Timed cards have a grid-assigned height; month rows size to their content. */
+:global(.fc) :global(.fc-timegrid-event) .focus-card.calendar-task-content {
+  container-type: size;
+}
+@container (min-height: 44px) {
+  .focus-card:not(:global(.compact)) .focus-card-main {
+    align-items: flex-start;
+  }
+  .focus-card:not(:global(.compact))
+    .focus-card-main
+    > :global(.priority-badge) {
+    align-self: flex-start;
+  }
+  .focus-card:not(:global(.compact)) .event-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    font-size: 12px;
+  }
 }
 .focus-card :global(.priority-badge) {
   flex: none;
@@ -127,10 +152,22 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  flex: none;
+  flex: 1 0 30px;
+  min-width: 0;
+  container: pomodoros / inline-size;
+  justify-content: flex-end;
+  align-self: center;
   color: var(--color-event-focus-accent);
 }
+.focus-clocks:has(.focus-stopwatch:only-child) {
+  flex-basis: 10px;
+}
 .focus-card .focus-clocks small {
+  display: inline-flex;
+  align-items: center;
+  height: 13px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   font-size: 9px;
 }
 .focus-stopwatch {
@@ -358,19 +395,9 @@
   transform: rotate(35deg);
   transform-origin: bottom;
 }
-.focus-clock-narrow-count {
+.focus-card .focus-clocks .focus-clock-narrow-count,
+.focus-card .focus-clocks .focus-clock-mid-count {
   display: none;
-}
-/* Month cells prioritize task names over the expanded focus-clock strip. */
-:global(.fc-dayGridMonth-view)
-  .focus-card
-  .focus-clocks
-  .focus-stopwatch:nth-child(n + 2),
-:global(.fc-dayGridMonth-view) .focus-card .focus-clock-overflow {
-  display: none;
-}
-:global(.fc-dayGridMonth-view) .focus-card .focus-clock-narrow-count {
-  display: inline;
 }
 @container (max-width: 100px) {
   :global(.fc-dayGridMonth-view) .focus-card .focus-clocks {
@@ -386,18 +413,25 @@
   .focus-card .focus-card-footer .event-repeat > span {
     display: none;
   }
-  .focus-card .focus-clocks .focus-stopwatch:nth-child(n + 2) {
+}
+/* The strip gets the space left by the title and the other card controls. */
+@container pomodoros (width < 80px) {
+  .focus-clocks .focus-stopwatch:nth-child(n + 4),
+  .focus-card .focus-clocks .focus-clock-overflow {
     display: none;
   }
 }
-@container (max-width: 120px) {
-  .focus-card .focus-clock-overflow {
-    display: none;
+@container pomodoros (50px <= width < 80px) {
+  .focus-card .focus-clocks .focus-clock-mid-count {
+    display: inline-flex;
   }
 }
-@container (max-width: 120px) {
-  .focus-card .focus-clock-narrow-count {
-    display: inline;
+@container pomodoros (width < 50px) {
+  .focus-clocks .focus-stopwatch:nth-child(n + 2) {
+    display: none;
+  }
+  .focus-card .focus-clocks .focus-clock-narrow-count {
+    display: inline-flex;
   }
 }
 @container (max-width: 120px) {

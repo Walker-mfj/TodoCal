@@ -25,6 +25,10 @@ test("future completion preserves schedule and deleted task can be restored", as
   ).json();
   expect(finished.scheduledDate).toBe(date);
   expect(finished.completedAt).toBeTruthy();
+  await expect(page.getByRole("button", { name: /^Finish early/ })).toHaveCount(
+    0,
+  );
+  await page.getByLabel("Filter status").selectOption("complete");
   await page.getByRole("button", { name: /^Finish early/ }).click();
   await page.getByRole("button", { name: "Delete task", exact: true }).click();
   const confirmation = page.getByRole("dialog");
@@ -32,6 +36,7 @@ test("future completion preserves schedule and deleted task can be restored", as
     await confirmation
       .getByRole("button", { name: "Delete task", exact: true })
       .click();
+  await expect(page.getByText("Task deleted", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /^Finish early/ }),
@@ -93,6 +98,10 @@ test("historical task journey: create in Calendar, complete, edit and reconcile 
     ).json();
     expect(day.planned).toBe(1);
     expect(day.completed).toBe(1);
+    await expect(
+      page.getByRole("button", { name: /^Historical task/ }),
+    ).toHaveCount(0);
+    await page.getByLabel("Filter status").selectOption("complete");
     await page.getByRole("button", { name: /^Historical task/ }).click();
     await page.getByRole("button", { name: "Edit task", exact: true }).click();
     await page.getByLabel("Task title").fill("Historical task revised");

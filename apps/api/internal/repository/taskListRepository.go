@@ -20,7 +20,7 @@ func ListTasks(ctx context.Context, db DBTX, userID, cursor, search, priority, s
  OR ($7='previously-unfinished' AND status='incomplete' AND task_local_date(tasks)<$8::date))
 `
 	const eligible = `status='incomplete' AND task_list_date(tasks)<$8::date`
-	const hidden = `list_hidden OR COALESCE((` + eligible + `) AND list_hidden_date=task_list_date(tasks),false)
+	const hidden = `list_hidden OR (status='incomplete' AND list_hidden_date IS NOT NULL)
  OR ((SELECT auto_hide_recurring FROM settings WHERE user_id=$1)
  AND NOT keep_in_task_list AND past_recurring_occurrence(tasks,$8::date,$9))`
 	visibility := ""
@@ -70,8 +70,8 @@ func ListCalendarTasks(ctx context.Context, db DBTX, user, from, to string, star
 func SetOverdueVisibility(ctx context.Context, db DBTX, userID string, task models.Task, today string, hide bool) error {
 	_, err := db.Exec(ctx, `UPDATE tasks SET list_hidden_date=CASE WHEN $5 THEN task_list_date(tasks) END
  WHERE user_id=$1 AND (id=$2 OR series_id=$3) AND deleted_at IS NULL
- AND status='incomplete' AND task_list_date(tasks)<$4::date
- AND list_hidden_date IS DISTINCT FROM CASE WHEN $5 THEN task_list_date(tasks) END`,
+ AND (($5 AND status='incomplete' AND task_list_date(tasks)<$4::date AND list_hidden_date IS NULL)
+ OR (NOT $5 AND list_hidden_date IS NOT NULL))`,
 		userID, task.ID, task.SeriesID, today, hide)
 	return err
 }

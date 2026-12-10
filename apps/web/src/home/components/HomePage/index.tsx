@@ -237,16 +237,16 @@ function AccountWorkspace() {
     onSuccess: (saved) => publishSettings(account.user.id, saved),
     onError: (error) => setMessage(errorMessage(error)),
   });
-  const completionOptions = taskMutationOptions(
+  const taskWriteOptions = taskMutationOptions(
     account.user.id,
-    "completion",
+    "workspace",
     execute,
   );
-  const completion = useMutation(completionOptions);
-  const completing =
-    useIsMutating({ mutationKey: completionOptions.mutationKey }) > 0;
+  const taskMutation = useMutation(taskWriteOptions);
+  const writingTask =
+    useIsMutating({ mutationKey: taskWriteOptions.mutationKey }) > 0;
   const unconfirmed =
-    completion.isError && !isDefinitiveRejection(completion.error);
+    taskMutation.isError && !isDefinitiveRejection(taskMutation.error);
   const scheduling = useSchedule((key) =>
     confirmBacklogPlacement(account.user.id, key),
   );
@@ -310,15 +310,16 @@ function AccountWorkspace() {
   const setPage = (next: string, groupId?: string) => {
     navigate(next, groupId).catch((e) => setMessage(errorMessage(e)));
   };
-  const submitCompletion = (write: TaskWrite) => {
+  const submitTaskWrite = (write: TaskWrite) => {
     if (
       !connected ||
-      client.isMutating({ mutationKey: completionOptions.mutationKey })
+      client.isMutating({ mutationKey: taskWriteOptions.mutationKey })
     )
       return;
-    return completion
+    return taskMutation
       .mutateAsync(write, {
         onSuccess: (result) => {
+          if (!write.path.endsWith("/completion")) return;
           setPanel(null);
           const task = result as Task;
           if (page === "tasks" && task?.status === "complete")
@@ -335,7 +336,7 @@ function AccountWorkspace() {
   };
   const complete = (task: Task) => {
     if (unconfirmed) return;
-    return submitCompletion({
+    return submitTaskWrite({
       path: `/tasks/${task.id}/completion`,
       method: "POST",
       body: {
@@ -528,15 +529,15 @@ function AccountWorkspace() {
         )}
         <WorkspaceCommandNotice
           message={message}
-          mutation={completion}
+          mutation={taskMutation}
           connected={connected}
           onRetry={() => {
             if (!unconfirmed) return;
-            return submitCompletion({ ...completion.variables, retry: true });
+            return submitTaskWrite({ ...taskMutation.variables, retry: true });
           }}
           onDismiss={() => {
             setMessage("");
-            if (completion.isError && !unconfirmed) completion.reset();
+            if (taskMutation.isError && !unconfirmed) taskMutation.reset();
           }}
         />
         {restoredDrafts.length > 0 && !panel && (
@@ -602,7 +603,7 @@ function AccountWorkspace() {
             setUnscheduledOpen={setUnscheduledOpen}
             allGroups={allGroups}
             taskActionsDisabled={
-              !connected || completing || unconfirmed || scheduling.blocked
+              !connected || writingTask || unconfirmed || scheduling.blocked
             }
             complete={complete}
             onTask={(task) => {
@@ -700,19 +701,13 @@ function AccountWorkspace() {
             filteredEmpty={hasTaskFilters && anyTask.data?.items.length !== 0}
             checkingEmpty={checkForTasks && anyTask.isPending}
             setListVisibility={async (task, hide) => {
-              try {
-                await execute(
-                  `/tasks/${task.id}/${hide && task.canHideOverdue ? "overdue" : "visibility"}/${hide ? "hide" : "show"}`,
-                  {
-                    method: "POST",
-                    body: {},
-                    key: crypto.randomUUID(),
-                    owner: account.user.id,
-                  },
-                );
-              } catch (error) {
-                setMessage(errorMessage(error));
-              }
+              if (unconfirmed) return;
+              await submitTaskWrite({
+                path: `/tasks/${task.id}/${hide && task.canHideOverdue ? "overdue" : "visibility"}/${hide ? "hide" : "show"}`,
+                method: "POST",
+                body: {},
+                key: crypto.randomUUID(),
+              });
             }}
             onClearFilters={clearTaskFilters}
             status={status}
@@ -720,7 +715,7 @@ function AccountWorkspace() {
             zone={account.settings.timezone}
             allGroups={allGroups}
             disabled={
-              !connected || completing || unconfirmed || scheduling.blocked
+              !connected || writingTask || unconfirmed || scheduling.blocked
             }
             complete={complete}
             onOpen={(task) => openPanel({ type: "detail", task })}
@@ -824,7 +819,7 @@ function AccountWorkspace() {
           groups={allGroups}
           execute={execute}
           disabled={
-            !connected || completing || unconfirmed || scheduling.blocked
+            !connected || writingTask || unconfirmed || scheduling.blocked
           }
           onClose={() => setPanel(null)}
           onEdit={() => openCurrent(panel.task.id, "edit")}

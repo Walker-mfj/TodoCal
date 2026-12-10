@@ -222,3 +222,50 @@ func TestAutoHideRecurringAfterOvernightEnd(t *testing.T) {
 		t.Fatal("restore must only affect previous occurrences")
 	}
 }
+
+func TestOverdueHideSurvivesTimezoneChange(t *testing.T) {
+	tx, user, now := rangeFixture(t, 0)
+	ctx := context.Background()
+	p := Principal{User: models.User{ID: user}}
+	date, start, end := "2030-03-19", "00:30", "01:30"
+	task, err := CreateTask(ctx, tx, user, "UTC", now, TaskInput{Title: "Read", Priority: "medium", ScheduledDate: &date, StartTime: &start, EndTime: &end})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = OverdueVisibilityCommand(ctx, tx, p, "UTC", now, nil, Parameters{ID: task.ID, Action: "hide"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	zone := "America/New_York"
+	_, err = tx.Exec(ctx, "UPDATE settings SET timezone=$2 WHERE user_id=$1", user, zone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func(view string) []Task {
+		t.Helper()
+		out, err := ListTasksCommand(ctx, tx, p, zone, now, nil, Parameters{Query: url.Values{"groupSeries": {"true"}, "view": {view}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.(map[string]any)["items"].([]Task)
+	}
+	hidden := list("hidden")
+	if len(hidden) != 1 || hidden[0].ID != task.ID || *hidden[0].ScheduledDate != "2030-03-18" || len(list("all")) != 0 {
+		t.Fatal("timezone change lost hidden occurrence")
+	}
+	_, _, err = TaskListVisibilityCommand(ctx, tx, p, zone, now, nil, Parameters{ID: task.ID, Action: "show"})
+	if err != nil || len(list("all")) != 1 || len(list("hidden")) != 0 {
+		t.Fatal("show failed", err)
+	}
+	_, _, err = OverdueVisibilityCommand(ctx, tx, p, zone, now, nil, Parameters{ID: task.ID, Action: "hide"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = tx.Exec(ctx, `UPDATE tasks SET scheduled_date=scheduled_date+1, scheduled_end_date=scheduled_end_date+1,
+ scheduled_start_at=scheduled_start_at+interval '1 day', scheduled_end_at=scheduled_end_at+interval '1 day'
+ WHERE user_id=$1 AND id=$2`, user, task.ID)
+	if err != nil || len(list("hidden")) != 0 || len(list("all")) != 1 {
+		t.Fatal("rescheduling to a different date should reveal the occurrence", err)
+	}
+
+}

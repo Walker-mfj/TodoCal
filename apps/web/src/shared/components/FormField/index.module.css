@@ -5,6 +5,8 @@ label:where(.label) {
   font-size: 12px;
   font-weight: 600;
   margin-bottom: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 label:where(.label.checkbox) {
   flex-direction: row;

@@ -51,7 +51,6 @@ export function Groups({
     group: Group;
   } | null>(null);
   const actions = usePendingAction();
-  const [custom, setCustom] = useState(false);
   const form = useGroupDraft(owner);
   const command = useDurableMutation<GroupBody, unknown>({
     owner,
@@ -144,7 +143,6 @@ export function Groups({
                 disabled={rowActionsLocked}
                 onClick={() => {
                   edit({ editing: g, name: g.name, color: g.color });
-                  setCustom(!palette.some(([, hex]) => hex === g.color));
                 }}
               >
                 Edit
@@ -213,7 +211,7 @@ export function Groups({
         }}
       >
         <Fieldset disabled={disabled || locked}>
-          <div className={cx("form-row")}>
+          <div className={cx("group-fields")}>
             <FormField label="Group name">
               <Input
                 required
@@ -243,31 +241,20 @@ export function Groups({
                         "--swatch": hex,
                       } as React.CSSProperties
                     }
-                    onClick={() => {
-                      edit({ ...draft, color: hex });
-                      setCustom(false);
-                    }}
+                    onClick={() => edit({ ...draft, color: hex })}
                   />
                 ))}
-                <Button
-                  type="button"
-                  aria-pressed={
-                    custom || !palette.some(([, hex]) => hex === color)
-                  }
-                  onClick={() => setCustom(true)}
+                <FormField
+                  label="Custom color"
+                  className={cx("custom-color-field")}
                 >
-                  Custom color
-                </Button>
-              </div>
-              {(custom || !palette.some(([, hex]) => hex === color)) && (
-                <FormField label="Custom color">
                   <Input
                     type="color"
                     value={color}
                     onChange={(e) => edit({ ...draft, color: e.target.value })}
                   />
                 </FormField>
-              )}
+              </div>
             </div>
           </div>
         </Fieldset>

@@ -39,10 +39,12 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  padding: 2px;
 }
 .color-swatch {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+  flex: none;
   padding: 0;
   border-radius: 50%;
   border: 3px solid var(--color-panel);
@@ -55,12 +57,37 @@
   background: var(--swatch);
 }
 
-:global(.form-row) > .group-color-field {
-  flex: 1;
+.group-fields {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.group-fields > label {
+  margin-bottom: 0;
+}
+.group-color-field {
   min-width: 0;
+}
+.custom-color-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.custom-color-field input {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  cursor: pointer;
 }
 .color-label {
   display: block;
   font-weight: 600;
+  font-size: 12px;
   margin-bottom: 6px;
 }

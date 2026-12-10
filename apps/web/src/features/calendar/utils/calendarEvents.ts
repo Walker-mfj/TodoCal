@@ -10,7 +10,6 @@ export function calendarEvents({
   tasks = [],
   days,
   groups,
-  filter,
   disabled,
   zone = "UTC",
   draftPreview,
@@ -18,7 +17,6 @@ export function calendarEvents({
   tasks?: Task[] | undefined;
   days: Day[];
   groups: Group[];
-  filter: (task: Task) => boolean;
   disabled: boolean;
   zone?: string;
   draftPreview?: CalendarDraft | null | undefined;
@@ -55,7 +53,7 @@ export function calendarEvents({
       : undefined;
   return Array.from(entries.values()).flatMap(
     ({ task, historical, date, groupColor, zone: eventZone }) => {
-      if (task.id === hiddenTaskId || !filter(task)) return [];
+      if (task.id === hiddenTaskId) return [];
       const compatibleZone = supportedBrowserTimezone(eventZone);
       const schedule = taskSchedule(task, compatibleZone ?? undefined);
       const startDate = historical ? date : schedule.scheduledDate || date;

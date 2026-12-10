@@ -6,6 +6,7 @@ test("weekly/monthly analytics reconcile with daily details and preserve selecti
 }) => {
   const { today: date, send } = auth;
   await test.step("Progress changes from 66.7% to 60% to 50% to 33.3%; unscheduled completion is independent", async () => {
+    await page.getByRole("button", { name: "Tasks", exact: true }).click();
     const tasks = [];
     for (let i = 0; i < 5; i++) {
       const task = await send("/tasks", {

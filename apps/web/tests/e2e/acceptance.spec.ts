@@ -62,9 +62,7 @@ test("acceptance: keyboard-only task workflow, custom errors, long names and emp
   await tabTo(page, page.getByLabel("Password", { exact: true }));
   await page.keyboard.type("Keyboard-acceptance-password-123");
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByRole("heading", { name: "A week with room to focus." }),
-  ).toBeVisible();
+  await expect(page.locator(".fc-toolbar-title")).toBeVisible();
   await activate(
     page,
     page.getByRole("button", { name: "Tasks", exact: true }),

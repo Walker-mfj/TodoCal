@@ -28,6 +28,10 @@
   height: 64px;
   z-index: 25;
 }
+:global(.calendar-workspace) .floating-focus-group {
+  bottom: 68px;
+  bottom: max(68px, calc(anchor(--calendar-backlog top, 60px) + 8px));
+}
 .floating-focus-group .floating-focus {
   position: static;
 }

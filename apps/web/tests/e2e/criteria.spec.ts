@@ -112,6 +112,7 @@ test("criteria 35–36: every completion band and exact 100% checkmark across th
     tasks.push(
       await send("/tasks", { title: `Band ${i}`, scheduledDate: today }),
     );
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
   let done = 0;
   for (const [count, band] of [
     [0, "zero"],

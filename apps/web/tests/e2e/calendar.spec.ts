@@ -112,7 +112,7 @@ test("calendar drag snaps, Undo restores, resize saves, and Month moves preserve
   expect(current.startTime).toBe("09:00");
   expect(current.endTime).toBe("10:30");
 });
-test("calendar external drop assigns 30 minutes, clear-time drop and uncertain retry preserve identity", async ({
+test("calendar sidebar editor assigns a time, clear-time drop and uncertain retry preserve identity", async ({
   page,
   auth,
 }) => {
@@ -120,29 +120,14 @@ test("calendar external drop assigns 30 minutes, clear-time drop and uncertain r
   const task = await send("/tasks", { title: "From unscheduled" });
   await page.reload();
   await page.locator(".unscheduled-section summary").click();
-  const row = page
-    .locator(".unscheduled-section .task-row")
-    .filter({ hasText: "From unscheduled" });
-  await expect(row.locator(".drag-handle")).toBeVisible();
-  const col = await page.locator(".fc-timegrid-col.fc-day-today").boundingBox();
-  const targetSlot = page
-    .locator('.fc-timegrid-slot[data-time="09:00:00"]')
-    .last();
-  // The initial view now opens at the current time, which may be after 09:00.
-  await targetSlot.scrollIntoViewIfNeeded();
-  const slot = await targetSlot.boundingBox();
-  const grip = await row.locator(".drag-handle").boundingBox();
-  await page.mouse.move(grip!.x + 5, grip!.y + 5);
-  await page.mouse.down();
-  await page.mouse.move(col!.x + col!.width / 2, slot!.y + 5, { steps: 25 });
-  await page.mouse.up();
-  await expect
-    .poll(
-      async () =>
-        (await (await page.request.get(`/api/v1/tasks/${task.id}`)).json())
-          .scheduledDate,
-    )
-    .toBe(date);
+  const panel = page.locator(".unscheduled-section[open]");
+  await panel.getByRole("button", { name: /^From unscheduled/ }).click();
+  await page.getByRole("button", { name: "Edit task", exact: true }).click();
+  await page.getByLabel("Scheduled date").fill(date);
+  await page.getByLabel("Start time", { exact: true }).fill("09:00");
+  await page.getByLabel("End time", { exact: true }).fill("09:30");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByLabel("Task title")).toBeHidden();
   let current = await (
     await page.request.get(`/api/v1/tasks/${task.id}`)
   ).json();
@@ -310,7 +295,7 @@ test("task creation journey: select, validate, preview, save and preserve calend
     const before = await scroll();
     const next = new Date(date + "T12:00:00Z");
     next.setUTCDate(next.getUTCDate() + 14);
-    await page.getByPlaceholder("Search tasks…").fill("Something else");
+    await expect(page.getByPlaceholder("Search tasks…")).toHaveCount(0);
     await page
       .getByRole("button", { name: "New task", exact: true })
       .first()
@@ -599,4 +584,97 @@ test("overlapping calendar tasks keep time and recurrence separate", async ({
   await expect(repeat.locator("span")).toBeVisible();
   await expect(card.locator(".focus-card-focus-label")).toBeVisible();
   await fits();
+});
+
+test("calendar footer opens the floating backlog and today’s summary opens day details", async ({
+  page,
+  auth,
+}) => {
+  for (let i = 1; i <= 5; i++) {
+    await auth.send("/tasks", {
+      title: `Untimed item ${i}`,
+      scheduledDate: auth.today,
+    });
+  }
+  await page.reload();
+  await expect(page.getByLabel("Search tasks")).toHaveCount(0);
+  await expect(page.locator(".progress-hero")).toContainText("0 of 5");
+  await expect(page.locator(".progress-legend")).toContainText(
+    "No plan / future",
+  );
+  const cell = page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today");
+  await cell.locator(".fc-daygrid-more-link").click();
+  await expect(page.locator(".fc-more-popover .fc-event")).toHaveCount(5);
+  await page.locator(".fc-popover-close").click();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const view of ["Month", "Day", "Week"]) {
+      await page.getByRole("button", { name: view, exact: true }).click();
+      await page.getByRole("button", { name: /^View day/ }).click();
+      await expect(page.locator(".day-detail")).toContainText("0 of 5");
+      await page.getByRole("button", { name: "Close day details" }).click();
+    }
+    const calendar = page.locator(".calendar-card");
+    const before = await calendar.boundingBox();
+    const list = page.locator(".unscheduled-section");
+    await list.locator("summary").click();
+    await expect(list.getByRole("button", { name: "View all" })).toBeVisible();
+    expect((await list.boundingBox())!.width).toBeCloseTo(before!.width, 0);
+    expect(await calendar.boundingBox()).toEqual(before);
+    await list.locator("summary").click();
+    await expect(list.getByRole("button", { name: "View all" })).toBeHidden();
+  }
+});
+
+test("schedule from Without a date using the title and reorder tasks using the grip", async ({
+  page,
+  auth,
+}) => {
+  const endpoint = (id: string) =>
+    page.request.get(`/api/v1/tasks/${id}`).then((r) => r.json());
+  const first = await auth.send("/tasks", { title: "Plan outline" });
+  const second = await auth.send("/tasks", { title: "Write outline" });
+  const finished = await auth.send("/tasks", { title: "Finished outline" });
+  await auth.send(`/tasks/${finished.id}/completion`, {
+    complete: true,
+    expectedRevision: finished.revision,
+  });
+  await page.reload();
+  const list = page.locator(".unscheduled-section");
+  await list.locator("summary").click();
+  await expect(list.locator(".task-row")).toHaveCount(2);
+  await expect(list.locator("summary")).toContainText("2");
+
+  const titles = list.locator(".task-open strong");
+  const before = await titles.allTextContents();
+  const grip = list.getByRole("button", {
+    name: `Reorder ${before[0]}`,
+    exact: true,
+  });
+  const from = (await grip.boundingBox())!;
+  const to = (await titles.nth(1).boundingBox())!;
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, to.y + to.height / 2, { steps: 8 });
+  await expect(list).toHaveCSS("opacity", "1");
+  await page.mouse.up();
+  await expect(titles).toHaveText([...before].reverse());
+  await expect(list).toHaveCSS("opacity", "1");
+  expect((await endpoint(second.id)).scheduledDate).toBeNull();
+  await page.reload();
+  await list.locator("summary").click();
+  await expect(titles).toHaveText([...before].reverse());
+
+  await list
+    .getByRole("button", { name: /^Plan outline/ })
+    .dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
+  await expect
+    .poll(async () => (await endpoint(first.id)).scheduledDate)
+    .toBe(auth.today);
+  expect((await endpoint(first.id)).startTime).toBeNull();
+  await list.getByRole("button", { name: "View all" }).click();
+  await expect(
+    page.locator(".task-open").filter({ hasText: "Finished outline" }),
+  ).toBeVisible();
 });

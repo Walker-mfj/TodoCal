@@ -48,7 +48,6 @@ export default function Calendar({
   onRange,
   onTask,
   onCreate,
-  filter,
   disabled,
   onSchedule,
   onScheduleError,
@@ -71,7 +70,6 @@ export default function Calendar({
   onRange: (from: string, to: string) => void;
   onTask: (task: Task, historical: boolean) => void;
   onCreate: (seed: CalendarSlot) => void;
-  filter: (task: Task) => boolean;
   disabled: boolean;
   onSchedule: (task: Task, schedule: Schedule) => void;
   onScheduleError: (error: unknown) => void;
@@ -215,12 +213,11 @@ export default function Calendar({
         days,
         tasks,
         groups,
-        filter,
         disabled,
         draftPreview,
         zone: timezone,
       }),
-    [days, tasks, groups, filter, disabled, draftPreview, timezone],
+    [days, tasks, groups, disabled, draftPreview, timezone],
   );
   const progress = (date: string) => {
     const day = days.find((d) => d.date === date);
@@ -254,11 +251,7 @@ export default function Calendar({
           onDay?.(date);
         }}
       >
-        {day.percentage === null
-          ? date > today
-            ? "Upcoming"
-            : "No plan"
-          : `${day.percentage === 100 ? "✓ " : ""}${day.percentage}% · ${day.completed}/${day.planned}`}
+        {label}
       </Button>
     );
   };
@@ -303,7 +296,6 @@ export default function Calendar({
           center: "title",
           right: "timeGridDay,timeGridWeek,dayGridMonth",
         }}
-        buttonIcons={false}
         buttonText={{
           prev: "Previous",
           next: "Next",

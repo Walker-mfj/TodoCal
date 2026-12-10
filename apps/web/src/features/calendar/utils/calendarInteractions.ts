@@ -151,6 +151,12 @@ export function calendarInteractions({
       }
     },
     dateClick: (arg: DateClickArg) => {
+      // Month cells contain a separate day-details control.
+      if (
+        arg.jsEvent.target instanceof Element &&
+        arg.jsEvent.target.closest(".calendar-progress")
+      )
+        return;
       if (!disabled) onCreate(slotDraft(arg.dateStr, undefined, arg.allDay));
     },
     select: (arg: DateSelectArg) => {

@@ -44,15 +44,6 @@
   font-size: 14px;
   color: var(--color-muted);
 }
-.drag-handle {
-  cursor: grab;
-  color: var(--color-muted);
-  display: flex;
-  touch-action: none;
-}
-.drag-handle:active {
-  cursor: grabbing;
-}
 .task-row.completed {
   background: var(--color-success-soft);
 }

@@ -26,6 +26,7 @@ function loadOrder(key: string): string[] {
 }
 
 export function OrderedTasks({
+  calendar = false,
   owner,
   items,
   zone,
@@ -34,6 +35,7 @@ export function OrderedTasks({
   complete,
   onOpen,
 }: {
+  calendar?: boolean;
   owner: string;
   items: Task[];
   zone: string;
@@ -144,7 +146,8 @@ export function OrderedTasks({
             zone={zone}
             groups={groups}
             disabled={disabled}
-            summarizeSeries
+            draggable={calendar}
+            summarizeSeries={!calendar}
             onComplete={complete}
             onOpen={() => onOpen(task)}
             reorderHandle={

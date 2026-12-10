@@ -151,9 +151,16 @@
   display: flex;
   min-width: 0;
 }
-:global(.calendar-workspace) .progress-skeleton-copy {
-  gap: 3px;
+
+.progress-hero.compact {
+  --progress-hero-ring-size: 40px;
+  --progress-hero-gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
 }
-:global(.calendar-workspace) .progress-skeleton-title {
-  display: none;
+.compact :global(.eyebrow) {
+  margin-bottom: 3px;
+}
+.compact .progress-skeleton {
+  overflow: hidden;
 }

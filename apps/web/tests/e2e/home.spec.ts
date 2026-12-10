@@ -13,9 +13,7 @@ async function signIn(page: Page, email: string, register = false) {
       exact: true,
     })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "A week with room to focus." }),
-  ).toBeVisible();
+  await expect(page.locator(".fc-toolbar-title")).toBeVisible();
 }
 test("real API: tasks, recurrence, groups, progress, theme and second-browser persistence", async ({
   page,
@@ -35,8 +33,10 @@ test("real API: tasks, recurrence, groups, progress, theme and second-browser pe
     page.getByRole("button", { name: /^Read without a timer/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: /^Read without a timer/ }).click();
-  await expect(page.getByText("No focus goal", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit task", exact: true }).click();
+  await expect(page.getByLabel("Task title")).toHaveValue(
+    "Read without a timer",
+  );
   const date = await page.evaluate(() =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Tokyo",

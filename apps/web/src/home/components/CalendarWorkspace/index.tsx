@@ -3,9 +3,9 @@ import { Collapsible } from "../../../shared/components/Collapsible";
 import { Alert } from "../../../shared/components/Alert";
 import { Button } from "../../../shared/components/Button";
 import type { ReactNode } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
-import { TaskRow } from "../../../features/tasks";
+import { OrderedTasks } from "../TaskListPanel/orderedTasks";
 import { ToastNotice } from "../../../shared/components/Toast";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type {
@@ -18,30 +18,35 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 export function CalendarWorkspace({
+  owner,
+  zone,
   children,
   calendar,
   unscheduled,
   unscheduledOpen,
   setUnscheduledOpen,
   allGroups,
-  filter,
   taskActionsDisabled,
   complete,
   onTask,
   onCreate,
   onViewAll,
 }: {
+  owner: string;
+  zone: string;
   children: ReactNode;
   calendar: {
     error: unknown;
     refetch: () => Promise<unknown>;
     data?: CalendarRange | undefined;
   };
-  unscheduled: { error: unknown; data?: { items: Task[] } | undefined };
+  unscheduled: {
+    error: unknown;
+    data?: { items: Task[]; nextCursor?: string | null } | undefined;
+  };
   unscheduledOpen: boolean;
   setUnscheduledOpen: (open: boolean) => void;
   allGroups: Group[];
-  filter: (task: Task) => boolean;
   taskActionsDisabled: boolean;
   complete: (task: Task) => void | Promise<unknown>;
   onTask: (task: Task) => void;
@@ -58,7 +63,6 @@ export function CalendarWorkspace({
           </Alert>
         ) : null}
         {children}
-        <ProgressLegend />
       </div>
       {!!calendar.data?.warnings.length && (
         <ToastNotice tone="warning">
@@ -66,49 +70,52 @@ export function CalendarWorkspace({
           skipped: {calendar.data.warnings.map((w) => w.date).join(", ")}.
         </ToastNotice>
       )}
-      <Collapsible
-        className={cx("unscheduled-section")}
-        open={unscheduledOpen}
-        onOpenChange={setUnscheduledOpen}
-        summary={
-          <>
-            Without a date <span>{unscheduled.data?.items.length || 0}</span>
-          </>
-        }
-      >
-        <div className={cx("unscheduled-content")}>
-          <div className={cx("section-title")}>
-            <h2>Without a date</h2>
-            <Button className={cx("text-button")} onClick={onViewAll}>
-              View all <ArrowUpRight size={14} />
+      <footer className={cx("footer")}>
+        <Collapsible
+          className={cx("unscheduled-section")}
+          open={unscheduledOpen}
+          onOpenChange={setUnscheduledOpen}
+          summary={
+            <>
+              {!unscheduledOpen && <Inbox size={15} aria-hidden="true" />}
+              Without a date{" "}
+              <span>
+                {unscheduled.data?.items.length || 0}
+                {unscheduled.data?.nextCursor ? "+" : ""}
+              </span>
+            </>
+          }
+        >
+          <div className={cx("list-toolbar")}>
+            <p>Keep an idea here until you’re ready to make room.</p>
+            <Button className={cx("view-all")} onClick={onViewAll}>
+              View all <ArrowUpRight size={14} aria-hidden="true" />
             </Button>
           </div>
-          <p className={cx("muted")}>
-            Keep an idea here until you’re ready to make room.
-          </p>
-          {unscheduled.error ? (
-            <Alert tone="error">{errorMessage(unscheduled.error)}</Alert>
-          ) : unscheduled.data?.items.length ? (
-            unscheduled.data.items
-              .filter(filter)
-              .map((t) => (
-                <TaskRow
-                  draggable
-                  key={t.id}
-                  task={t}
-                  groups={allGroups}
-                  disabled={taskActionsDisabled}
-                  onComplete={complete}
-                  onOpen={() => onTask(t)}
-                />
-              ))
-          ) : (
-            <Button className={cx("empty-add")} onClick={onCreate}>
-              + Capture a task, no date needed
-            </Button>
-          )}
-        </div>
-      </Collapsible>
+          <div className={cx("unscheduled-content")}>
+            {unscheduled.error ? (
+              <Alert tone="error">{errorMessage(unscheduled.error)}</Alert>
+            ) : unscheduled.data?.items.length ? (
+              <OrderedTasks
+                key={owner}
+                owner={owner}
+                zone={zone}
+                calendar
+                items={unscheduled.data.items}
+                groups={allGroups}
+                disabled={taskActionsDisabled}
+                complete={complete}
+                onOpen={onTask}
+              />
+            ) : (
+              <Button className={cx("empty-add")} onClick={onCreate}>
+                + Capture a task, no date needed
+              </Button>
+            )}
+          </div>
+        </Collapsible>
+        <ProgressLegend />
+      </footer>
     </>
   );
 }

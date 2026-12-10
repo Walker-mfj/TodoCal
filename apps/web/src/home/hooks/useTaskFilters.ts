@@ -1,20 +1,17 @@
 "use client";
-import { useCallback, useState } from "react";
-import type { Task } from "../../shared/api/domainTypes";
+import { useState } from "react";
 
-export function useTaskFilters(tasksPage: boolean) {
+export function useTaskFilters() {
   const [filters, setFilters] = useState({
     search: "",
     group: "",
     priority: "",
     taskStatus: "incomplete",
-    calendarStatus: "",
     view: "all",
     cursor: "",
   });
   const { search, group, priority, view, cursor } = filters;
-  const statusKey = tasksPage ? "taskStatus" : "calendarStatus";
-  const status = filters[statusKey];
+  const status = filters.taskStatus;
   function changeFilter(
     key: Exclude<keyof typeof filters, "cursor">,
     value: string,
@@ -33,17 +30,6 @@ export function useTaskFilters(tasksPage: boolean) {
     ...(status ? { status } : {}),
     ...(cursor ? { cursor } : {}),
   });
-  const filter = useCallback(
-    (t: Task) =>
-      (!search ||
-        `${t.title} ${t.description}`
-          .toLowerCase()
-          .includes(search.toLowerCase())) &&
-      (!group || (group === "none" ? !t.groupId : t.groupId === group)) &&
-      (!priority || priority === t.priority) &&
-      (!status || status === t.status),
-    [search, group, priority, status],
-  );
   return {
     search,
     setSearch: (value: string) => changeFilter("search", value),
@@ -52,7 +38,7 @@ export function useTaskFilters(tasksPage: boolean) {
     priority,
     setPriority: (value: string) => changeFilter("priority", value),
     status,
-    setStatus: (value: string) => changeFilter(statusKey, value),
+    setStatus: (value: string) => changeFilter("taskStatus", value),
     view,
     setView: (value: string) => changeFilter("view", value),
     cursor,
@@ -71,6 +57,5 @@ export function useTaskFilters(tasksPage: boolean) {
         cursor: "",
       })),
     params,
-    filter,
   };
 }

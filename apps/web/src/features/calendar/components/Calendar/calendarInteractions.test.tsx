@@ -31,7 +31,6 @@ function calendar(overrides: Record<string, unknown> = {}) {
     onRange: vi.fn(),
     onTask: vi.fn(),
     onCreate,
-    filter: () => true,
     disabled: false,
     onSchedule,
     onScheduleError,
@@ -54,6 +53,7 @@ it("keeps fifteen-minute snapping and wall-clock slots across the DST date", () 
   expect(capture.props.snapDuration).toBe("00:15:00");
   expect(capture.props.timeZone).toBe("UTC");
   (capture.props.dateClick as Function)({
+    jsEvent: new MouseEvent("mouseup"),
     dateStr: "2030-03-10T01:45:00Z",
     allDay: false,
   });

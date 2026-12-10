@@ -24,7 +24,6 @@ it("prefers finalized snapshot clocks and history metadata over the live task", 
     tasks: [task],
     days: [day],
     groups: [],
-    filter: () => true,
     disabled: false,
   };
   const tokyo = calendarEvents({ ...options, zone: "Asia/Tokyo" });
@@ -48,7 +47,6 @@ it("renders an overlapping task even if its start day is outside the range", () 
       tasks: [task],
       days: [],
       groups: [],
-      filter: () => true,
       disabled: false,
       zone: "Asia/Tokyo",
     }),
@@ -60,7 +58,6 @@ it("keeps finalized snapshot dates and timezone when no current identity overlap
     calendarEvents({
       days: [day],
       groups: [],
-      filter: () => true,
       disabled: false,
       zone: "Asia/Ho_Chi_Minh",
     })[0],
@@ -82,7 +79,6 @@ it("shows both passes through a repeated hour without inventing a duration", () 
     ],
     days: [],
     groups: [],
-    filter: () => true,
     disabled: false,
     zone: "America/New_York",
   });
@@ -115,7 +111,6 @@ it("also splits a forward-looking wall interval across the repeated hour", () =>
     ],
     days: [],
     groups: [],
-    filter: () => true,
     disabled: false,
     zone: "America/New_York",
   });
@@ -134,7 +129,6 @@ it("disables historical dragging across zones but keeps same-zone and live tasks
   const options = {
     days: [day],
     groups: [],
-    filter: () => true,
     disabled: false,
   };
   expect(

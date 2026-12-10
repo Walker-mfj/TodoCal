@@ -33,7 +33,6 @@ const props = {
   onRange: vi.fn(),
   onTask: vi.fn(),
   onCreate: vi.fn(),
-  filter: () => true,
   disabled: false,
   onSchedule: vi.fn(),
   onScheduleError: vi.fn(),

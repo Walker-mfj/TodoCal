@@ -55,10 +55,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.detail-panel :global(.task-title) {
-  margin: 20px 0 14px;
-  overflow-wrap: anywhere;
-}
 @media (max-width: 1200px) {
   .detail-panel {
     padding: 28px 16px;

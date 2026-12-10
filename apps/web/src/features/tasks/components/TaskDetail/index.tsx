@@ -194,265 +194,272 @@ export function TaskDetail({
   };
   return (
     <SidebarPanel
+      className={cx("task-detail")}
+      title={task.title}
       label={historical ? "Historical task details" : "Task details"}
       eyebrow={historical ? "HISTORICAL TASK" : "TASK DETAILS"}
       closeLabel="Close details"
       onClose={onClose}
       disabled={busy}
     >
-      <PriorityBadge priority={task.priority} />
-      <h2 className={cx("task-title")}>{task.title}</h2>
-      <p className={cx("description")}>
-        {task.description || "No description added."}
-      </p>
-      {compatibleScheduleZone === null && (
-        <p role="status">
-          Showing the saved schedule in {scheduleZone}. Update your browser for
-          timezone calculations.
+      <div className={cx("detail-content")}>
+        <PriorityBadge priority={task.priority} />
+        <p className={cx("description")}>
+          {task.description || "No description added."}
         </p>
-      )}
-      {!compatibleSeriesZone && (
-        <p role="status">
-          This browser does not support recurrence timezone {seriesZone}. Update
-          your browser to delete this and following occurrences.
-        </p>
-      )}
-      <dl>
-        <dt>Status</dt>
-        <dd>{task.status === "complete" ? "Complete" : "To do"}</dd>
-        <dt>Group</dt>
-        <dd>{groupName}</dd>
-        <dt>Scheduled Time</dt>
-        <dd>
-          {schedule.scheduledDate
-            ? dateLabel(schedule.scheduledDate)
-            : "Unscheduled"}
-          <br />
-          {schedule.startTime ? (
-            <>
-              {schedule.startTime}–
-              {schedule.scheduledEndDate &&
-                schedule.scheduledEndDate !== schedule.scheduledDate &&
-                `${dateLabel(schedule.scheduledEndDate)} · `}
-              {schedule.endTime}
-              {scheduleZone && ` · ${scheduleZone}`}
-            </>
-          ) : (
-            "Untimed"
-          )}
-        </dd>
-        <dt>Completed at</dt>
-        <dd>
-          {task.completedAt ? timestamp(task.completedAt) : "Not completed"}
-        </dd>
-        <dt>Planned Focus Time</dt>
-        <dd>
-          {task.estimatedPomodoros
-            ? `${task.estimatedPomodoros} × ${task.focusMinutes || defaultFocusMinutes} min = ${task.estimatedPomodoros * (task.focusMinutes || defaultFocusMinutes)} min`
-            : "No focus goal"}
-        </dd>
-        <dt>Actual Focus Time</dt>
-        <dd>
-          {focus.isPending ? (
-            <LoadingRegion label="Loading…">
-              <Skeleton width={80} />
-            </LoadingRegion>
-          ) : focus.error ? (
-            "Unable to load focus time"
-          ) : (
-            `${Math.round(((focus.data?.actualFocusSeconds ?? task.actualFocusSeconds ?? 0) / 60) * 10) / 10} min`
-          )}
-        </dd>
-      </dl>
-      <small>
-        Scheduled time, planned focus and actual focus are separate. Focus
-        progress does not complete the task.
-      </small>
-      {historical && (
-        <Alert tone="info">
-          Changes update this day and its Analytics after saving.
-        </Alert>
-      )}
-      <div className={cx("button-stack")}>
-        <Button
-          color="primary"
-          variant="solid"
-          disabled={locked}
-          onClick={() => actions.run("complete", () => onComplete(task))}
-          loading={Boolean(actions.isPending("complete"))}
-        >
-          {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
-        </Button>
-        <Button disabled={locked} onClick={onEdit}>
-          Edit task
-        </Button>
-        {onFocus && (
-          <Button disabled={locked} onClick={onFocus}>
-            Focus on this task
-          </Button>
+        {compatibleScheduleZone === null && (
+          <p role="status">
+            Showing the saved schedule in {scheduleZone}. Update your browser
+            for timezone calculations.
+          </p>
         )}
-      </div>
-      {task.status === "complete" && (
-        <CompletionTimeForm
-          key={JSON.stringify([task.id, task.completedAt, zone])}
-          task={task}
-          zone={zone}
-          locked={locked}
-          saving={
+        {!compatibleSeriesZone && (
+          <p role="status">
+            This browser does not support recurrence timezone {seriesZone}.
+            Update your browser to delete this and following occurrences.
+          </p>
+        )}
+        <dl>
+          <dt>Status</dt>
+          <dd>{task.status === "complete" ? "Complete" : "To do"}</dd>
+          <dt>Group</dt>
+          <dd>{groupName}</dd>
+          <dt>Scheduled Time</dt>
+          <dd>
+            {schedule.scheduledDate
+              ? dateLabel(schedule.scheduledDate)
+              : "Unscheduled"}
+            <br />
+            {schedule.startTime ? (
+              <>
+                {schedule.startTime}–
+                {schedule.scheduledEndDate &&
+                  schedule.scheduledEndDate !== schedule.scheduledDate &&
+                  `${dateLabel(schedule.scheduledEndDate)} · `}
+                {schedule.endTime}
+                {scheduleZone && ` · ${scheduleZone}`}
+              </>
+            ) : (
+              "Untimed"
+            )}
+          </dd>
+          <dt>Completed at</dt>
+          <dd>
+            {task.completedAt ? timestamp(task.completedAt) : "Not completed"}
+          </dd>
+          <dt>Planned Focus Time</dt>
+          <dd>
+            {task.estimatedPomodoros
+              ? `${task.estimatedPomodoros} × ${task.focusMinutes || defaultFocusMinutes} min = ${task.estimatedPomodoros * (task.focusMinutes || defaultFocusMinutes)} min`
+              : "No focus goal"}
+          </dd>
+          <dt>Actual Focus Time</dt>
+          <dd>
+            {focus.isPending ? (
+              <LoadingRegion label="Loading…">
+                <Skeleton width={80} />
+              </LoadingRegion>
+            ) : focus.error ? (
+              "Unable to load focus time"
+            ) : (
+              `${Math.round(((focus.data?.actualFocusSeconds ?? task.actualFocusSeconds ?? 0) / 60) * 10) / 10} min`
+            )}
+          </dd>
+        </dl>
+        <small>
+          Scheduled time, planned focus and actual focus are separate. Focus
+          progress does not complete the task.
+        </small>
+        {historical && (
+          <Alert tone="info">
+            Changes update this day and its Analytics after saving.
+          </Alert>
+        )}
+        <div className={cx("button-stack")}>
+          <Button
+            color="primary"
+            variant="solid"
+            disabled={locked}
+            onClick={() => actions.run("complete", () => onComplete(task))}
+            loading={Boolean(actions.isPending("complete"))}
+          >
+            {task.status === "complete" ? "Mark incomplete" : "Mark complete"}
+          </Button>
+          <Button disabled={locked} onClick={onEdit}>
+            Edit task
+          </Button>
+          {onFocus && (
+            <Button disabled={locked} onClick={onFocus}>
+              Focus on this task
+            </Button>
+          )}
+        </div>
+        {task.status === "complete" && (
+          <CompletionTimeForm
+            key={JSON.stringify([task.id, task.completedAt, zone])}
+            task={task}
+            zone={zone}
+            locked={locked}
+            saving={
+              mutation.isPending &&
+              !retrying &&
+              mutation.variables.method === "POST"
+            }
+            onSave={(completedAt) =>
+              save(
+                `/tasks/${task.id}/completion`,
+                "POST",
+                {
+                  complete: true,
+                  completedAt,
+                  expectedRevision: task.revision,
+                },
+                onClose,
+              )
+            }
+          />
+        )}
+        {task.seriesId && (
+          <TaskRecurrenceDetails
+            series={series}
+            zone={zone}
+            stopped={stopped}
+            stopDate={stopDate ?? undefined}
+          />
+        )}
+        <TaskFocusHistory focus={focus} zone={zone} />
+        {mutation.isError && (
+          <Alert tone="error" role="alert">
+            {errorMessage(mutation.error)}
+          </Alert>
+        )}
+        <Button
+          color="danger"
+          className={cx("wide")}
+          disabled={locked}
+          onClick={() => {
+            setConfirmCompleted(false);
+            if (task.seriesId) setDeleteChoice(true);
+            else remove();
+          }}
+          loading={
             mutation.isPending &&
             !retrying &&
-            mutation.variables.method === "POST"
+            mutation.variables.method === "DELETE"
           }
-          onSave={(completedAt) =>
-            save(
-              `/tasks/${task.id}/completion`,
-              "POST",
-              { complete: true, completedAt, expectedRevision: task.revision },
-              onClose,
-            )
-          }
-        />
-      )}
-      {task.seriesId && (
-        <TaskRecurrenceDetails
-          series={series}
-          zone={zone}
-          stopped={stopped}
-          stopDate={stopDate ?? undefined}
-        />
-      )}
-      <TaskFocusHistory focus={focus} zone={zone} />
-      {mutation.isError && (
-        <Alert tone="error" role="alert">
-          {errorMessage(mutation.error)}
-        </Alert>
-      )}
-      <Button
-        color="danger"
-        className={cx("wide")}
-        disabled={locked}
-        onClick={() => {
-          setConfirmCompleted(false);
-          if (task.seriesId) setDeleteChoice(true);
-          else remove();
-        }}
-        loading={
-          mutation.isPending &&
-          !retrying &&
-          mutation.variables.method === "DELETE"
-        }
-      >
-        Delete task
-      </Button>
-      {(uncertain || retrying) && (
-        <Button
-          disabled={disabled || busy}
-          onClick={() => {
-            if (uncertain) submit({ ...mutation.variables, retry: true });
-          }}
-          loading={Boolean(retrying)}
         >
-          Retry request
+          Delete task
         </Button>
-      )}
-      {deleteChoice && (
-        <Dialog
-          title="Delete repeating task"
-          icon={Repeat2}
-          onDismiss={() => setDeleteChoice(false)}
-          description="Choose what to remove. Focus session history is retained."
-          actions={
-            <>
-              <Button color="danger" disabled={locked} onClick={remove}>
-                Delete this occurrence
-              </Button>
-              <Button
-                color="danger"
-                disabled={
-                  locked ||
-                  !stopDate ||
-                  !series.data ||
-                  !!series.data.stoppedAfter ||
-                  stopped ||
-                  !deletionPreview.data ||
-                  deletionPreview.isFetching ||
-                  !!deletionPreview.error ||
-                  (needsCompletedConfirmation && !confirmCompleted) ||
-                  !task.originalOccurrenceDate ||
-                  task.originalOccurrenceDate < stopDate
-                }
-                onClick={stop}
-              >
-                This and following
-              </Button>
-            </>
-          }
-        >
-          <p>
-            Delete this occurrence removes only this task. Other dates stay
-            unchanged.
-          </p>
-          <p>
-            Delete this task and future repetitions starting{" "}
-            {dateLabel(
-              task.originalOccurrenceDate ||
-                task.scheduledDate ||
-                stopDate ||
-                "",
-            )}{" "}
-            ({seriesZone}). Earlier repetitions stay unchanged.
-          </p>
-          {deletionPreview.isFetching && (
-            <p>
-              <LoadingRegion
-                label="Checking affected occurrences…"
-                layout="block"
-              >
-                <SkeletonStack>
-                  <Skeleton width="70%" height={20} />
-                  <Skeleton width="95%" height={14} />
-                </SkeletonStack>
-              </LoadingRegion>
-            </p>
-          )}
-          {deletionPreview.error && (
-            <Alert tone="error" variant="plain" role="alert">
-              Unable to check affected occurrences.{" "}
-              <Button onClick={() => deletionPreview.refetch()}>
-                Retry deletion preview
-              </Button>
-            </Alert>
-          )}
-          {needsCompletedConfirmation && (
-            <>
-              <p>
-                {deletionPreview.data?.completedCount} completed occurrence(s)
-                will be hidden from the calendar. Their completion and Focus
-                history are retained.
-              </p>
-              <label>
-                <Checkbox
-                  checked={confirmCompleted}
-                  onChange={(event) =>
-                    setConfirmCompleted(event.target.checked)
+        {(uncertain || retrying) && (
+          <Button
+            disabled={disabled || busy}
+            onClick={() => {
+              if (uncertain) submit({ ...mutation.variables, retry: true });
+            }}
+            loading={Boolean(retrying)}
+          >
+            Retry request
+          </Button>
+        )}
+        {deleteChoice && (
+          <Dialog
+            title="Delete repeating task"
+            icon={Repeat2}
+            onDismiss={() => setDeleteChoice(false)}
+            description="Choose what to remove. Focus session history is retained."
+            actions={
+              <>
+                <Button color="danger" disabled={locked} onClick={remove}>
+                  Delete this occurrence
+                </Button>
+                <Button
+                  color="danger"
+                  disabled={
+                    locked ||
+                    !stopDate ||
+                    !series.data ||
+                    !!series.data.stoppedAfter ||
+                    stopped ||
+                    !deletionPreview.data ||
+                    deletionPreview.isFetching ||
+                    !!deletionPreview.error ||
+                    (needsCompletedConfirmation && !confirmCompleted) ||
+                    !task.originalOccurrenceDate ||
+                    task.originalOccurrenceDate < stopDate
                   }
-                />{" "}
-                Include completed future occurrences, preserving their history
-              </label>
-            </>
-          )}
-          <p>
-            Undo restores the whole deletion while its task and series revisions
-            remain unchanged. Past original slots can only be deleted
-            individually.
-          </p>
-          {series.error && (
-            <Alert tone="error" variant="plain" role="alert">
-              Unable to load repeat details. Close and reopen to retry.
-            </Alert>
-          )}
-        </Dialog>
-      )}
+                  onClick={stop}
+                >
+                  This and following
+                </Button>
+              </>
+            }
+          >
+            <p>
+              Delete this occurrence removes only this task. Other dates stay
+              unchanged.
+            </p>
+            <p>
+              Delete this task and future repetitions starting{" "}
+              {dateLabel(
+                task.originalOccurrenceDate ||
+                  task.scheduledDate ||
+                  stopDate ||
+                  "",
+              )}{" "}
+              ({seriesZone}). Earlier repetitions stay unchanged.
+            </p>
+            {deletionPreview.isFetching && (
+              <p>
+                <LoadingRegion
+                  label="Checking affected occurrences…"
+                  layout="block"
+                >
+                  <SkeletonStack>
+                    <Skeleton width="70%" height={20} />
+                    <Skeleton width="95%" height={14} />
+                  </SkeletonStack>
+                </LoadingRegion>
+              </p>
+            )}
+            {deletionPreview.error && (
+              <Alert tone="error" variant="plain" role="alert">
+                Unable to check affected occurrences.{" "}
+                <Button onClick={() => deletionPreview.refetch()}>
+                  Retry deletion preview
+                </Button>
+              </Alert>
+            )}
+            {needsCompletedConfirmation && (
+              <>
+                <p>
+                  {deletionPreview.data?.completedCount} completed occurrence(s)
+                  will be hidden from the calendar. Their completion and Focus
+                  history are retained.
+                </p>
+                <label>
+                  <Checkbox
+                    checked={confirmCompleted}
+                    onChange={(event) =>
+                      setConfirmCompleted(event.target.checked)
+                    }
+                  />{" "}
+                  Include completed future occurrences, preserving their history
+                </label>
+              </>
+            )}
+            <p>
+              Undo restores the whole deletion while its task and series
+              revisions remain unchanged. Past original slots can only be
+              deleted individually.
+            </p>
+            {series.error && (
+              <Alert tone="error" variant="plain" role="alert">
+                Unable to load repeat details. Close and reopen to retry.
+              </Alert>
+            )}
+          </Dialog>
+        )}
+      </div>
     </SidebarPanel>
   );
 }

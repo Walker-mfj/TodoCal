@@ -465,11 +465,6 @@ function AccountWorkspace() {
             onChoose={scheduling.chooseScope}
           />
         )}
-        <FloatingFocus
-          hidden={focusHidden}
-          focus={focus}
-          onOpen={() => setShowFocus(true)}
-        />
         {(focus.command.error ||
           focus.command.conflict ||
           focus.command.uncertain ||
@@ -717,6 +712,11 @@ function AccountWorkspace() {
             />
           </>
         )}
+        <FloatingFocus
+          hidden={focusHidden}
+          focus={focus}
+          onOpen={() => setShowFocus(true)}
+        />
       </WorkspaceMain>
       {panel?.type === "new" || panel?.type === "edit" ? (
         <TaskEditor

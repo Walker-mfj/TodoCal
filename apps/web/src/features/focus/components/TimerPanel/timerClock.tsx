@@ -42,7 +42,7 @@ export function TimerClock({
             "Offline · estimated"
           ) : seconds === 0 ? (
             <>
-              {settlementPending && <LoadingIndicator />}
+              {settlementPending && <LoadingIndicator besideText />}
               Confirming completion…
             </>
           ) : (

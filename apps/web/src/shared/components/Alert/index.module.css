@@ -39,14 +39,15 @@
   background: var(--color-success-soft);
   border-color: var(--color-success-border);
 }
-.info svg,
-.warning svg,
-.success svg {
-  vertical-align: middle;
+.with-icon,
+.surface.field.with-icon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
 }
 .icon {
-  margin-inline-end: 6px;
-  vertical-align: middle;
+  margin-block-start: calc((1lh - 14px) / 2);
 }
 .surface.field {
   display: block;

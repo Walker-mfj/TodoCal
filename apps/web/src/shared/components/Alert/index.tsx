@@ -1,4 +1,10 @@
-import { AlertCircle, AlertTriangle, CheckCircle, Info } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle,
+  Info,
+  type LucideIcon,
+} from "lucide-react";
 import { createElement, type ComponentPropsWithRef } from "react";
 import styles from "./index.module.css";
 
@@ -12,6 +18,7 @@ type Props = NativeProps & {
   tone?: Tone;
   variant?: "surface" | "field" | "plain";
   showIcon?: boolean;
+  icon?: LucideIcon;
 };
 
 const icons = {
@@ -26,25 +33,28 @@ export function Alert({
   tone = "info",
   variant = "surface",
   showIcon = false,
+  icon,
   className,
   children,
   ...props
 }: Props) {
-  const Icon = icons[tone];
+  const Icon = icon ?? (showIcon ? icons[tone] : undefined);
+  const Body = as === "div" ? "div" : "span";
   const classes = [
     variant !== "plain" && (tone === "error" ? "error" : "notice"),
     variant !== "plain" && styles["surface"],
     variant !== "plain" && styles[tone],
     variant === "field" && "field-error",
     variant === "field" && styles["field"],
+    Icon && styles["with-icon"],
     className,
   ]
     .filter(Boolean)
     .join(" ");
-  const content = showIcon ? (
+  const content = Icon ? (
     <>
       <Icon size={14} className={styles["icon"]} aria-hidden="true" />
-      {children}
+      <Body>{children}</Body>
     </>
   ) : (
     children

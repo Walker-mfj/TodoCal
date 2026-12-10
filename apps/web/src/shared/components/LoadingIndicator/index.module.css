@@ -4,6 +4,9 @@
   vertical-align: middle;
   animation: rotate 0.8s linear infinite;
 }
+.beside-text {
+  margin-inline-end: 6px;
+}
 @keyframes rotate {
   to {
     transform: rotate(360deg);

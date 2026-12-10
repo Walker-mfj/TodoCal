@@ -407,7 +407,7 @@ function AccountWorkspace() {
         )}
         {scheduling.busy && (
           <ToastNotice duration={0}>
-            <LoadingIndicator />
+            <LoadingIndicator besideText />
             Saving calendar change…
           </ToastNotice>
         )}

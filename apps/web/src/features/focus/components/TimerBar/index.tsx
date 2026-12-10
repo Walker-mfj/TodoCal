@@ -43,7 +43,7 @@ export function TimerBar({
           "Offline · estimated"
         ) : remaining === 0 ? (
           <>
-            {focus.query.isFetching && <LoadingIndicator />}
+            {focus.query.isFetching && <LoadingIndicator besideText />}
             Confirming completion…
           </>
         ) : (

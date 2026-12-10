@@ -134,6 +134,11 @@
   anchor-name: --calendar-backlog;
   box-shadow: 0 -4px 20px var(--color-shadow-soft);
 }
+.unscheduled-section[open] summary::before {
+  content: "";
+  display: inline-block;
+  inline-size: 8px;
+}
 
 .unscheduled-content :global(.task-open) {
   cursor: grab;

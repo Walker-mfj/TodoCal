@@ -197,17 +197,6 @@
   font-weight: 700;
   line-height: 1.4;
 }
-:where(.calendar-wrap) :global(.fc) :global(.event-complete) {
-  opacity: 1;
-  background: var(--color-success-soft);
-  border-left-color: var(--color-success) !important;
-}
-:where(.calendar-wrap)
-  :global(.fc)
-  :global(.event-complete)
-  :global(.fc-event-main) {
-  color: var(--color-success);
-}
 :where(.calendar-wrap) :global(.event-complete) :global(.event-title) {
   text-decoration: line-through;
 }

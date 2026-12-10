@@ -232,35 +232,37 @@ export function TaskEditor({
           }
         }}
       >
-        <Fieldset disabled={locked || disabled}>
-          <TaskContentFields draft={draft} change={change} groups={groups} />
-          <TaskScheduleFields draft={draft} change={change} zone={zone} />
-          <TaskRecurrenceFields
-            draft={draft}
-            change={change}
-            task={task}
-            seriesRule={seriesRule}
-            readOnly={occurrenceOnly || checking}
-          />
-          <TaskFocusFields
-            draft={draft}
-            change={change}
-            planFocus={planFocus}
-            defaultFocusMinutes={defaultFocusMinutes}
-            onPlanFocusChange={(checked) => {
-              setError("");
-              setPlanFocus(checked);
-              setDraft((d) => ({
-                ...d,
-                estimatedPomodoros: checked ? "1" : "",
-                focusMinutes: checked
-                  ? d.focusMinutes || String(defaultFocusMinutes)
-                  : "",
-              }));
-              setFieldError(null);
-            }}
-          />
-        </Fieldset>
+        <div className={cx("editor-fields")}>
+          <Fieldset disabled={locked || disabled}>
+            <TaskContentFields draft={draft} change={change} groups={groups} />
+            <TaskScheduleFields draft={draft} change={change} zone={zone} />
+            <TaskRecurrenceFields
+              draft={draft}
+              change={change}
+              task={task}
+              seriesRule={seriesRule}
+              readOnly={occurrenceOnly || checking}
+            />
+            <TaskFocusFields
+              draft={draft}
+              change={change}
+              planFocus={planFocus}
+              defaultFocusMinutes={defaultFocusMinutes}
+              onPlanFocusChange={(checked) => {
+                setError("");
+                setPlanFocus(checked);
+                setDraft((d) => ({
+                  ...d,
+                  estimatedPomodoros: checked ? "1" : "",
+                  focusMinutes: checked
+                    ? d.focusMinutes || String(defaultFocusMinutes)
+                    : "",
+                }));
+                setFieldError(null);
+              }}
+            />
+          </Fieldset>
+        </div>
         {recurrence.error && (
           <Alert tone="error" role="alert">
             Repeat settings could not be checked. You can save this occurrence

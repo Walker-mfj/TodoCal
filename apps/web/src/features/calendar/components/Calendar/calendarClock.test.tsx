@@ -99,11 +99,19 @@ it.each([false, true])(
     const slots = container.querySelector<HTMLElement>(".fc-timegrid-slots")!;
     const scroller = slots.closest<HTMLElement>(".fc-scroller")!;
     let height = 600;
-    Object.defineProperty(slots, "offsetHeight", { get: () => 2400 });
+    let gridHeight = 0;
+    Object.defineProperty(slots, "offsetHeight", { get: () => gridHeight });
     Object.defineProperty(scroller, "clientHeight", { get: () => height });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
+    // The lazy calendar can mount before its time grid has a usable size.
+    gridHeight = 2400;
+    await act(async () => {
+      observers.find((observer) => observer.targets.includes(slots))?.notify();
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(scroller.scrollTop).toBe(1300);
     if (manual) scroller.scrollTop = 322;
     height = 650;
     await act(async () => {

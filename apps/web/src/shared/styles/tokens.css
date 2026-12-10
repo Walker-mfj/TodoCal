@@ -1,4 +1,9 @@
 :root {
+  --field-locked-bg: color-mix(
+    in srgb,
+    var(--color-panel) 89%,
+    var(--color-ink)
+  );
   --font-body: Arial, Helvetica, sans-serif;
   --font-display: Arial, Helvetica, sans-serif;
   --color-bg: oklch(98% 0.004 245);

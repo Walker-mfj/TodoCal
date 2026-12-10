@@ -34,7 +34,9 @@ test("past repeating task saves only its occurrence and keeps history editable",
     "readonly",
     "",
   );
-  await expect(page.getByLabel("Repeat", { exact: true })).toHaveValue("Daily");
+  await expect(page.getByLabel("Repeat", { exact: true })).toHaveValue(
+    "Every day",
+  );
   await page.getByLabel("Task title").fill("Revised past practice");
   const saved = page.waitForRequest(
     (request) =>

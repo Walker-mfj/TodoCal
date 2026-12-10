@@ -72,6 +72,7 @@ export function CalendarWorkspace({
       )}
       <footer className={cx("footer")}>
         <Collapsible
+          data-unschedule-target={!taskActionsDisabled || undefined}
           className={cx("unscheduled-section")}
           open={unscheduledOpen}
           onOpenChange={setUnscheduledOpen}

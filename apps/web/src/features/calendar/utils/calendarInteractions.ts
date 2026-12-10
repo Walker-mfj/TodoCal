@@ -2,6 +2,7 @@ import type { EventDropArg, DateSelectArg } from "@fullcalendar/core";
 import type {
   EventResizeDoneArg,
   EventReceiveArg,
+  EventDragStopArg,
   DateClickArg,
 } from "@fullcalendar/interaction";
 import type { Task } from "../../../shared/api/domainTypes";
@@ -57,6 +58,25 @@ export function calendarInteractions({
     });
   };
   return {
+    eventDragStop: ({ event, jsEvent }: EventDragStopArg) => {
+      const { task, draft } = event.extendedProps;
+      if (disabled || draft || !task || task.status === "complete") return;
+      // FullCalendar also forwards native touchend events on touch devices.
+      const release = jsEvent as MouseEvent | TouchEvent;
+      if (release.type === "touchcancel") return;
+      const point =
+        "changedTouches" in release ? release.changedTouches[0] : release;
+      if (!point) return;
+      const target = document.elementFromPoint(point.clientX, point.clientY);
+      if (target?.closest("[data-unschedule-target]")) {
+        onSchedule(task, {
+          scheduledDate: null,
+          scheduledEndDate: null,
+          startTime: null,
+          endTime: null,
+        });
+      }
+    },
     eventDrop: (arg: EventDropArg) => {
       try {
         if (arg.oldEvent.extendedProps["draft"]) {

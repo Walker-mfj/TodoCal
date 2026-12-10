@@ -626,7 +626,7 @@ test("calendar footer opens the floating backlog and today’s summary opens day
   }
 });
 
-test("schedule from Without a date using the title and reorder tasks using the grip", async ({
+test("drag tasks both ways between Without a date and the calendar, and reorder with the grip", async ({
   page,
   auth,
 }) => {
@@ -673,6 +673,20 @@ test("schedule from Without a date using the title and reorder tasks using the g
     .poll(async () => (await endpoint(first.id)).scheduledDate)
     .toBe(auth.today);
   expect((await endpoint(first.id)).startTime).toBeNull();
+  const event = page.locator(".fc-event").filter({ hasText: "Plan outline" });
+  await list.locator("summary").click();
+  await event.dragTo(list.locator("summary"));
+  await expect
+    .poll(async () => (await endpoint(first.id)).scheduledDate)
+    .toBeNull();
+  await expect(event).toHaveCount(0);
+  await list.locator("summary").click();
+  await expect(titles).toContainText(["Plan outline"]);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(event).toBeVisible();
+  await event.dragTo(list.locator(".list-toolbar p"));
+  await expect(titles).toContainText(["Plan outline"]);
+  await expect(event).toHaveCount(0);
   await list.getByRole("button", { name: "View all" }).click();
   await expect(
     page.locator(".task-open").filter({ hasText: "Finished outline" }),

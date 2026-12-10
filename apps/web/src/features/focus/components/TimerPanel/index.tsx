@@ -11,6 +11,7 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useRef, useState } from "react";
+import { scheduledMinutes } from "../../../../shared/utils/taskSchedule";
 import { today } from "../../../../shared/utils/dateUtils";
 import type { Task, Settings } from "../../../../shared/api/domainTypes";
 import { kindLabel } from "../../utils/clock";
@@ -66,6 +67,12 @@ export function TimerPanel({
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [onClose]);
+  const last = focus.state?.last;
+  const lastTask = last?.taskId
+    ? (choices.data?.find((choice) => choice.id === last.taskId) ??
+      (task?.id === last.taskId ? task : undefined))
+    : undefined;
+  const scheduled = scheduledMinutes(lastTask);
   const active = focus.active;
   const remaining = useRemaining(active, focus.receivedAt);
   const currentKind = active?.kind || kind;
@@ -233,13 +240,13 @@ export function TimerPanel({
             Refresh timer
           </Button>
         )}
-        {!active && focus.state?.last && (
+        {!active && last && (
           <p role="status" className={cx("focus-session-result")}>
-            {focus.state.last.status === "completed"
+            {last.status === "completed"
               ? "Session complete."
               : "Session ended."}{" "}
-            {focus.state.last.kind === "focus"
-              ? `${Math.floor(focus.state.last.focusSeconds / 60)} min saved · ${focus.state.last.pomodoros} Pomodoro.`
+            {last.kind === "focus"
+              ? `${Math.floor(last.focusSeconds / 60)} min focused${scheduled ? ` · ${scheduled} min scheduled` : ""} · ${last.pomodoros} Pomodoro.`
               : "Break saved. Break time does not count as focus."}
           </p>
         )}

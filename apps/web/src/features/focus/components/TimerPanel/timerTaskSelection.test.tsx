@@ -124,3 +124,39 @@ it("names session modes and explains denied notifications without blocking focus
   );
   expect(screen.getByRole("button", { name: "Start session" })).toBeEnabled();
 });
+
+it("compares saved focus time with the scheduled block after completion", () => {
+  render(
+    <TimerPanel
+      task={
+        {
+          id: "task",
+          title: "Read",
+          scheduledStartAt: "2026-12-10T10:00:00Z",
+          scheduledEndAt: "2026-12-10T10:50:00Z",
+        } as any
+      }
+      settings={{ timezone: "UTC", focusMinutes: 25 } as any}
+      focus={
+        {
+          state: {
+            last: {
+              taskId: "task",
+              kind: "focus",
+              status: "completed",
+              focusSeconds: 1500,
+              pomodoros: 1,
+            },
+          },
+          command: {},
+          query: {},
+        } as any
+      }
+      onClose={() => {}}
+      onFree={() => {}}
+    />,
+  );
+  expect(screen.getByText(/Session complete\./)).toHaveTextContent(
+    "25 min focused · 50 min scheduled · 1 Pomodoro",
+  );
+});

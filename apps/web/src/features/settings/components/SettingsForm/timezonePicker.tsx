@@ -51,32 +51,39 @@ export function TimezonePicker({
   }));
   return (
     <div className={cx("picker")}>
-      <FormLabel htmlFor={id}>Timezone</FormLabel>
-      <Combobox
-        id={id}
-        disabled={disabled}
-        value={value}
-        options={options}
-        onChange={onChange}
-        filterOption={(option, query) =>
-          (option.searchText ?? option.label).includes(normalize(query))
-        }
-        listLabel="Timezones"
-        emptyMessage="No matching timezone."
-      />
-      <Button
-        type="button"
-        className={cx("device")}
-        disabled={disabled || !device}
-        onClick={() => onChange(device)}
-      >
-        Use device timezone
-      </Button>
-      {device && (
-        <small className={cx("hint")}>
-          Device: {canonicalTimezone(device)}. Apply with Save changes.
-        </small>
-      )}
+      <div className={cx("copy")}>
+        <FormLabel htmlFor={id}>Timezone</FormLabel>
+        <p id={id + "-hint"}>
+          Timed tasks display in this timezone. Date-only tasks and saved
+          history keep their dates. Changing timezone can finalize past days.
+        </p>
+      </div>
+      <div className={cx("controls")}>
+        <Combobox
+          aria-describedby={id + "-hint"}
+          id={id}
+          disabled={disabled}
+          value={value}
+          options={options}
+          onChange={onChange}
+          filterOption={(option, query) =>
+            (option.searchText ?? option.label).includes(normalize(query))
+          }
+          listLabel="Timezones"
+          emptyMessage="No matching timezone."
+        />
+        <Button
+          type="button"
+          title={
+            device ? `Device timezone: ${canonicalTimezone(device)}` : undefined
+          }
+          className={cx("device")}
+          disabled={disabled || !device}
+          onClick={() => onChange(device)}
+        >
+          Use device timezone
+        </Button>
+      </div>
     </div>
   );
 }

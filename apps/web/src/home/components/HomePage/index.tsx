@@ -78,6 +78,7 @@ export default function HomePage() {
 }
 function AccountWorkspace() {
   const confirm = useConfirm();
+  const [settingsDirty, setSettingsDirty] = useState(false);
   const [draftPreview, setDraftPreview] = useState<CalendarDraft | null>(null);
   const [editorState, setEditorState] = useState({
     dirty: false,
@@ -244,13 +245,29 @@ function AccountWorkspace() {
   const openPanel = (next: Panel) => {
     open(next).catch((e) => setMessage(errorMessage(e)));
   };
-  const setPage = (next: string) => {
+  const navigate = async (next: string, groupId?: string) => {
+    if (
+      next !== page &&
+      page === "settings" &&
+      settingsDirty &&
+      !(await confirm("Leaving Settings will discard your unsaved changes.", {
+        title: "Leave without saving?",
+        confirmLabel: "Discard and leave",
+        cancelLabel: "Keep editing",
+        destructive: true,
+      }))
+    )
+      return;
+    if (groupId !== undefined) setGroup(groupId);
     if (next === page) return;
     // Drafts remain recoverable, but editors belong to the page where they opened.
     setPanel(null);
     setDraftPreview(null);
     setEditorState({ dirty: false, blocked: false });
     updatePage(next);
+  };
+  const setPage = (next: string, groupId?: string) => {
+    navigate(next, groupId).catch((e) => setMessage(errorMessage(e)));
   };
   const submitCompletion = (write: TaskWrite) => {
     if (
@@ -332,17 +349,14 @@ function AccountWorkspace() {
         allGroups={allGroups}
         onNew={() => openPanel({ type: "new" })}
         onPage={setPage}
-        onGroup={(id) => {
-          setGroup(id);
-          setPage("tasks");
-        }}
+        onGroup={(id) => setPage("tasks", id)}
         email={account.user.email}
         connected={connected}
         focusHidden={focusHidden}
         onToggleFocus={() => setFocusHidden((hidden) => !hidden)}
         onSignOut={async () => {
           if (
-            (editorState.dirty || restoredDrafts.length > 0) &&
+            (settingsDirty || editorState.dirty || restoredDrafts.length > 0) &&
             !(await confirm("Sign out and discard your saved drafts?", {
               title: "Sign out?",
               confirmLabel: "Sign out",
@@ -655,6 +669,7 @@ function AccountWorkspace() {
         {page === "settings" && (
           <>
             <SettingsForm
+              onDirtyChange={setSettingsDirty}
               key={account.user.id}
               owner={account.user.id}
               settings={account.settings}

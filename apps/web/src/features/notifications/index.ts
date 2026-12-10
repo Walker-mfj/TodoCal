@@ -1,4 +1,8 @@
-export { NotificationSettings } from "./components/NotificationSettings";
+export {
+  BrowserPermissionNotice,
+  useBrowserPermission,
+  NotificationSettings,
+} from "./components/NotificationSettings";
 export type {
   NotificationState,
   NotificationPreferences,

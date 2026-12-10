@@ -111,6 +111,10 @@ test("settings reset when leaving the page and save only changed values", async 
   await expect(save).toBeDisabled();
   await appearance.selectOption(changed);
   await page.getByRole("button", { name: "Calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(appearance).toHaveValue(changed);
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Discard and leave" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(appearance).toHaveValue(initial);
   await expect(save).toBeDisabled();

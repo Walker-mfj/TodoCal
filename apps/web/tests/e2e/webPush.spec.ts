@@ -100,10 +100,24 @@ test("Web Push permission denial never enrolls a device or blocks task creation"
     Object.defineProperty(Notification, "permission", { get: () => "denied" });
   });
   await account(page);
-  await page.getByRole("button", { name: "Enable on this device" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Notifications are blocked" }),
+    page.getByRole("button", { name: "Enable on this device" }),
+  ).toHaveCount(0);
+  const instructions = page.getByText(/Open this site's permissions/);
+  await expect(instructions).toBeHidden();
+  await page.getByRole("button", { name: "How to allow" }).click();
+  await expect(instructions).toBeVisible();
+  await page.getByRole("button", { name: "Hide instructions" }).click();
+  await expect(instructions).toBeHidden();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(
+    page.getByText("Notifications are still blocked in this browser."),
   ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Your browser is currently blocking notifications for TodoCal.",
+    ),
+  ).toHaveCount(0);
   expect(
     (await (await page.request.get("/api/v1/notifications")).json())
       .subscriptions,

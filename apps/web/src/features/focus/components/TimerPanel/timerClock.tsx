@@ -3,6 +3,7 @@ import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./timerClock.module.css";
 import { timerLabel } from "../../utils/clock";
 import type { FocusState } from "../../hooks/useFocus";
+const confirmingText = "Confirming completion…";
 const cx = bindStyles(styles);
 export function TimerClock({
   seconds,
@@ -41,10 +42,11 @@ export function TimerClock({
           ) : !connected ? (
             "Offline · estimated"
           ) : seconds === 0 ? (
-            <>
-              {settlementPending && <LoadingIndicator besideText />}
-              Confirming completion…
-            </>
+            settlementPending ? (
+              <LoadingIndicator text={confirmingText} />
+            ) : (
+              confirmingText
+            )
           ) : (
             "Time to focus"
           )

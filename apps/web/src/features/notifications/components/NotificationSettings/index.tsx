@@ -16,7 +16,7 @@ import {
   Skeleton,
   SkeletonStack,
 } from "../../../../shared/components/Skeleton";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   useDurableMutation,
   type CommandAdmission,
@@ -40,6 +40,68 @@ export type NotificationPreferences =
 export type NotificationState = components["schemas"]["NotificationState"];
 const cx = bindStyles(styles);
 
+function permissionBlocked() {
+  return (
+    typeof Notification !== "undefined" && Notification.permission === "denied"
+  );
+}
+
+export function useBrowserPermission() {
+  const [blocked, setBlocked] = useState(permissionBlocked);
+  function check() {
+    const denied = permissionBlocked();
+    setBlocked(denied);
+    return denied;
+  }
+  useEffect(() => {
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  return { blocked, check };
+}
+
+export function BrowserPermissionNotice({ check }: { check: () => boolean }) {
+  const helpId = useId();
+  const [help, setHelp] = useState(false);
+  const [checked, setChecked] = useState(false);
+  return (
+    <Alert as="div" tone="warning" className={cx("permission-notice")}>
+      <strong>Blocked in browser</strong>
+      <p role="status">
+        {checked
+          ? "Notifications are still blocked in this browser."
+          : "Your browser is currently blocking notifications for TodoCal."}
+      </p>
+      <div className={cx("permission-actions")}>
+        <Button
+          type="button"
+          aria-controls={helpId}
+          aria-expanded={help}
+          onClick={() => setHelp(!help)}
+        >
+          {help ? "Hide instructions" : "How to allow"}
+        </Button>
+        <Button
+          type="button"
+          color="primary"
+          variant="filled"
+          onClick={() => setChecked(check())}
+        >
+          Check again
+        </Button>
+      </div>
+      <p id={helpId} hidden={!help}>
+        Open this site's permissions in your browser settings and allow
+        notifications. Then return here and select Check again.
+      </p>
+    </Alert>
+  );
+}
+
 export function NotificationSettings({
   owner,
   state,
@@ -49,6 +111,7 @@ export function NotificationSettings({
   reload,
   disabled,
   deviceActionsDisabled = false,
+  permissionDenied = permissionBlocked(),
   onPendingChange,
   readWorkspaceAdmission,
 }: {
@@ -60,6 +123,7 @@ export function NotificationSettings({
   reload: () => Promise<NotificationState | null>;
   disabled: boolean;
   deviceActionsDisabled?: boolean;
+  permissionDenied?: boolean;
   readWorkspaceAdmission: () => CommandAdmission;
   onPendingChange: (pending: boolean) => void;
 }) {
@@ -209,6 +273,7 @@ export function NotificationSettings({
           {!checking && currentDevice && revokeButton(currentDevice)}
           {!checking &&
             !currentDevice &&
+            !permissionDenied &&
             state.publicKey &&
             supportsBrowserPush() && (
               <Button
@@ -230,13 +295,6 @@ export function NotificationSettings({
             TodoCal on your Home Screen first.
           </p>
         )}
-        {typeof Notification !== "undefined" &&
-          Notification.permission === "denied" && (
-            <p>
-              Notifications are blocked in browser settings. Allow notifications
-              there, then enable this device.
-            </p>
-          )}
         {(error || command.error) && (
           <Alert tone="error" role="alert">
             {error || command.error}

@@ -1,16 +1,43 @@
 .picker {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 210px);
+  gap: 16px 32px;
+  align-items: center;
+  padding: 18px 0;
+  border-block: 1px solid var(--color-border);
+}
+.copy label {
+  font-size: 15px;
+  margin: 0;
+}
+.copy p {
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.copy p {
+  margin: 6px 0 0;
+  max-width: 52ch;
+}
+.controls {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
-.picker > label {
-  margin-bottom: 0;
+.controls input {
+  min-height: 44px;
 }
 .device {
-  justify-self: start;
-  margin-top: 2px;
+  justify-self: end;
+  padding: 3px;
+  min-height: 24px;
+  background: transparent;
+  border-color: transparent;
+  font-size: 12px;
+  color: var(--color-accent);
 }
-.hint {
-  color: var(--color-muted);
+@media (max-width: 700px) {
+  .picker {
+    grid-template-columns: 1fr;
+  }
 }

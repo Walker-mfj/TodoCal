@@ -1,8 +1,26 @@
+.task-detail {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.task-detail :global(.panel-heading) h2 {
+  overflow-wrap: anywhere;
+  max-height: 25dvh;
+  overflow-y: auto;
+}
+.detail-content {
+  overflow-y: auto;
+  padding: 2px;
+}
 .description {
+  margin-top: 14px;
   white-space: pre-wrap;
   font-size: 13px;
   color: var(--color-muted);
   overflow-wrap: anywhere;
+}
+.completion-time-form {
+  margin-block-end: 16px;
 }
 .button-stack {
   display: grid;

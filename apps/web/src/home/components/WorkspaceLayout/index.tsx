@@ -4,19 +4,15 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import type { ReactNode } from "react";
 export function WorkspaceLayout({
-  hasPanel,
   sidebarCollapsed,
   children,
 }: {
-  hasPanel: boolean;
   sidebarCollapsed: boolean;
   children: ReactNode;
 }) {
   return (
     <div
-      className={cx(
-        `app-shell ${hasPanel ? "has-panel" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`,
-      )}
+      className={cx(`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`)}
     >
       <a className={cx("skip-link")} href="#main">
         Skip to workspace

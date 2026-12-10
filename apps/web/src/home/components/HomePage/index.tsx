@@ -364,7 +364,7 @@ function AccountWorkspace() {
           );
   const allGroups = groups.data?.items || [];
   return (
-    <WorkspaceLayout hasPanel={!!panel} sidebarCollapsed={sidebarCollapsed}>
+    <WorkspaceLayout sidebarCollapsed={sidebarCollapsed}>
       <WorkspaceSidebar
         page={page}
         sidebarCollapsed={sidebarCollapsed}

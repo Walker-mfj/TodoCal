@@ -128,6 +128,11 @@ it.each([
   fireEvent.change(screen.getByLabelText("Task title"), {
     target: { value: "Updated practice" },
   });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Dismiss repeating task notice" }),
+  );
+  expect(screen.queryByText(/Past occurrence/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Task title")).toHaveValue("Updated practice");
   fireEvent.change(screen.getByLabelText("Scheduled date"), {
     target: { value: "2030-12-15" },
   });

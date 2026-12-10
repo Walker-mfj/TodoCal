@@ -4,6 +4,7 @@ import { Alert } from "../../../../shared/components/Alert";
 import { FormField } from "../../../../shared/components/FormField";
 import { Input } from "../../../../shared/components/Input";
 import { Button } from "../../../../shared/components/Button";
+import styles from "./index.module.css";
 
 import { useState } from "react";
 import { DateTime } from "luxon";
@@ -32,6 +33,7 @@ export function CompletionTimeForm({
   );
   return (
     <form
+      className={styles["completion-time-form"]}
       onSubmit={(event) => {
         event.preventDefault();
         const value = DateTime.fromISO(completedAt, {

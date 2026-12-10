@@ -1,3 +1,8 @@
+.dismiss-notice {
+  float: inline-end;
+  margin-inline-start: 8px;
+  translate: 0 calc(0.5lh - 50%);
+}
 .task-editor {
   display: flex;
   flex-direction: column;

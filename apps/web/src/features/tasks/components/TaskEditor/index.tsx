@@ -12,7 +12,7 @@ import { useConfirm } from "../../../../shared/components/AppDialog";
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useEffect, useRef, useState } from "react";
-import { Repeat2 } from "lucide-react";
+import { Repeat2, X } from "lucide-react";
 import { useRecurrenceEditing } from "../../hooks/useRecurrenceEditing";
 import { errorMessage } from "../../../../shared/api/apiClient";
 import {
@@ -61,6 +61,8 @@ export function TaskEditor({
 }) {
   const confirm = useConfirm();
   const [scopePrompt, setScopePrompt] = useState(false);
+  const [recurrenceNoticeDismissed, setRecurrenceNoticeDismissed] =
+    useState(false);
   const recurrence = useRecurrenceEditing(task, zone);
   const { series, occurrenceOnly, checking } = recurrence;
   const seriesRule = series.data ?? null;
@@ -184,8 +186,16 @@ export function TaskEditor({
       disabled={busy}
       onClose={close}
     >
-      {task?.seriesId && (
+      {task?.seriesId && !recurrenceNoticeDismissed && (
         <Alert tone="info" as="div" icon={Repeat2}>
+          <Button
+            type="button"
+            className={cx("icon-button dismiss-notice")}
+            aria-label="Dismiss repeating task notice"
+            onClick={() => setRecurrenceNoticeDismissed(true)}
+          >
+            <X size={16} aria-hidden="true" />
+          </Button>
           {occurrenceOnly ? (
             <>
               <strong>

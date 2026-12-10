@@ -106,11 +106,10 @@ export function TaskRow({
             {summarizeSeries &&
               !!task.overdueOccurrences &&
               ` · ${task.overdueOccurrences} overdue`}
-            {group && !summarizeSeries ? ` · ${group.name}` : ""}
             {compatibleZone === null &&
               ` · Saved schedule (${zone}); update your browser for timezone calculations.`}
           </span>
-          {summarizeSeries && (group || !task.groupId) && (
+          {(group || (summarizeSeries && !task.groupId)) && (
             <span
               className={cx("task-group")}
               title={group?.name ?? "No group"}

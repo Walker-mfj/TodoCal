@@ -48,14 +48,8 @@
 .app-shell {
   grid-template-columns: 208px minmax(0, 1fr);
 }
-.app-shell.has-panel {
-  grid-template-columns: 208px minmax(0, 1fr) 320px;
-}
 .app-shell.sidebar-collapsed {
   grid-template-columns: 72px minmax(0, 1fr);
-}
-.app-shell.sidebar-collapsed.has-panel {
-  grid-template-columns: 72px minmax(0, 1fr) 320px;
 }
 .sidebar-collapsed :global(.brand) {
   justify-content: center;
@@ -88,30 +82,18 @@
   }
 }
 @media (max-width: 1000px) {
-  .app-shell.has-panel {
-    grid-template-columns: 180px minmax(0, 1fr);
-  }
-}
-@media (max-width: 1000px) {
   .app-shell.sidebar-collapsed {
     grid-template-columns: 72px minmax(0, 1fr);
   }
 }
-@media (max-width: 1000px) {
-  .app-shell.sidebar-collapsed.has-panel {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
-}
-@media (max-width: 1000px) {
-  .app-shell > :global(.detail-panel) {
-    position: fixed;
-    right: 0;
-    top: 0;
-    width: min(360px, 90vw);
-    height: 100dvh;
-    z-index: 15;
-    box-shadow: -8px 0 32px var(--color-shadow-soft);
-  }
+.app-shell > :global(.detail-panel) {
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: min(360px, 90vw);
+  height: 100dvh;
+  z-index: 15;
+  box-shadow: -8px 0 32px var(--color-shadow-soft);
 }
 @media (max-width: 1000px) {
   .calendar-workspace {
@@ -120,11 +102,6 @@
 }
 @media (max-width: 600px) {
   .app-shell {
-    grid-template-columns: 140px minmax(0, 1fr);
-  }
-}
-@media (max-width: 600px) {
-  .app-shell.has-panel {
     grid-template-columns: 140px minmax(0, 1fr);
   }
 }
@@ -161,17 +138,7 @@
   }
 }
 @media (max-width: 600px) {
-  .app-shell.has-panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 600px) {
   .app-shell.sidebar-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 600px) {
-  .app-shell.sidebar-collapsed.has-panel {
     grid-template-columns: minmax(0, 1fr);
   }
 }

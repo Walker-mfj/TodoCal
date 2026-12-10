@@ -43,6 +43,7 @@ input:where(.input)[type="datetime-local"] {
 }
 
 input:where(.input):is([readonly], :disabled) {
+  cursor: not-allowed;
   background: var(--field-locked-bg);
   color: var(--color-muted);
   opacity: 1;

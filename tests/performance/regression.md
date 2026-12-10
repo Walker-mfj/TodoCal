@@ -71,6 +71,12 @@ for both sizes.
 | Week | 37 | 419 | 14 | 142 | 7 | 9 |
 | Month | 51 | 433 | 28 | 156 | 7 | 9 |
 
+The task-list visibility migrations added three columns to `tasks` and one to
+`settings`. The input and post-operation row fingerprints were remeasured at
+`5ec8b00dc31c402fc991ad1f691192753b674d2f` to cover those columns. The
+`sourceRevision` above the cases identifies the original query budgets.
+All 24 cases reproduced the original row counts and business response hashes.
+
 The negative tests exceed every budget, remove every case and metric, substitute
 an unknown case, remove required diagnostic stages and mutate semantic evidence.
 They run without PostgreSQL. Baseline validation also runs without PostgreSQL;

@@ -42,3 +42,11 @@ export function taskSchedule(task: Task, zone?: string) {
     endTime: task.endTime,
   };
 }
+
+export function scheduledMinutes(task?: Task | null) {
+  if (!task?.scheduledStartAt || !task.scheduledEndAt) return null;
+  const minutes =
+    (Date.parse(task.scheduledEndAt) - Date.parse(task.scheduledStartAt)) /
+    60000;
+  return minutes > 0 ? minutes : null;
+}

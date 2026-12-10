@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { Pause, Play, Repeat2 } from "lucide-react";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import type { Task } from "../../../../shared/api/domainTypes";
+import { scheduledMinutes } from "../../../../shared/utils/taskSchedule";
 import type { FocusView } from "../../../focus";
 import { useRemaining } from "../../../focus";
 
@@ -80,7 +81,10 @@ export function CalendarEventContent({
       ? Math.max(0, active.targetSeconds - remaining) / active.targetSeconds
       : 0);
   const count = Math.max(planned, Math.ceil(units));
-  const label = `${Math.round(actual / 60)}${planned ? ` / ${planned * minutes}` : ""} min focus`;
+  const scheduled = scheduledMinutes(task);
+  const label = scheduled
+    ? `${Math.round(actual / 60)} min focused · ${scheduled} min scheduled`
+    : `${Math.round(actual / 60)}${planned ? ` / ${planned * minutes}` : ""} min focus`;
   const canStart = !!task && task.status !== "complete" && !draft;
   const action = own
     ? active.status === "paused"

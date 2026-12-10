@@ -65,6 +65,19 @@ it("shows actual partial focus adjacent to title and permits excess clocks", () 
   );
   expect(document.querySelectorAll(".focus-stopwatch")).toHaveLength(3);
 });
+it("shows one completed session alongside its longer scheduled block", () => {
+  const { container } = card({
+    scheduledStartAt: "2026-12-10T10:00:00Z",
+    scheduledEndAt: "2026-12-10T10:50:00Z",
+    actualFocusSeconds: 1500,
+    focusProgress: 1,
+    estimatedPomodoros: null,
+  });
+  expect(
+    screen.getByLabelText("25 min focused · 50 min scheduled"),
+  ).toBeVisible();
+  expect(container.querySelector('[data-fill="1"]')).toBeInTheDocument();
+});
 it("starts focus by keyboard without opening details or initiating a drag", async () => {
   const { focus, open, click, pointer } = card({
     estimatedPomodoros: null,

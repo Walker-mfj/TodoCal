@@ -11,3 +11,9 @@ it("is decorative beside existing labels and accessible when standalone", () => 
   rerender(<LoadingIndicator label="Saving changes" />);
   expect(screen.getByRole("status").textContent).toBe("Saving changes");
 });
+
+it("renders visible text beside the decorative spinner", () => {
+  render(<LoadingIndicator text="Saving changes" />);
+  expect(screen.getByText("Saving changes")).toBeVisible();
+  expect(screen.queryByRole("status")).toBeNull();
+});

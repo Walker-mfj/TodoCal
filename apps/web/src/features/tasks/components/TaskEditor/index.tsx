@@ -185,8 +185,7 @@ export function TaskEditor({
       onClose={close}
     >
       {task?.seriesId && (
-        <Alert tone="info" as="div">
-          <Repeat2 size={14} />
+        <Alert tone="info" as="div" icon={Repeat2}>
           {occurrenceOnly ? (
             <>
               <strong>

@@ -6,6 +6,7 @@ import { Button } from "../../../../shared/components/Button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
+const confirmingText = "Confirming completion…";
 const cx = bindStyles(styles);
 
 import { Timer, Pause, Play } from "lucide-react";
@@ -42,10 +43,11 @@ export function TimerBar({
         ) : !focus.connected ? (
           "Offline · estimated"
         ) : remaining === 0 ? (
-          <>
-            {focus.query.isFetching && <LoadingIndicator />}
-            Confirming completion…
-          </>
+          focus.query.isFetching ? (
+            <LoadingIndicator text={confirmingText} />
+          ) : (
+            confirmingText
+          )
         ) : (
           kindLabel[a.kind]
         )}

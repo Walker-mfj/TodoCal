@@ -10,16 +10,20 @@
   flex: 1;
   min-width: 130px;
   position: relative;
-  display: flex;
+  display: grid;
+  align-content: center;
 }
 .search svg {
-  position: absolute;
-  left: 11px;
-  top: 11px;
+  grid-area: 1 / 1;
+  align-self: center;
+  margin-inline-start: 11px;
+  z-index: 1;
+  pointer-events: none;
   color: var(--color-muted);
 }
 .search input {
-  padding-left: 35px;
+  grid-area: 1 / 1;
+  padding-inline-start: 35px;
 }
 .filters select {
   width: auto;

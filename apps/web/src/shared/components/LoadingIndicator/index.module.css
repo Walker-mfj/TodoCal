@@ -4,6 +4,13 @@
   vertical-align: middle;
   animation: rotate 0.8s linear infinite;
 }
+.message {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  vertical-align: middle;
+}
 @keyframes rotate {
   to {
     transform: rotate(360deg);

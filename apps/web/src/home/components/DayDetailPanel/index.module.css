@@ -11,8 +11,32 @@
   margin-top: 25px;
 }
 .day-detail :global(.task-row) {
-  gap: 7px;
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 6px 8px;
+  padding: 10px 8px;
 }
-.day-detail :global(.priority) {
-  display: none;
+.day-detail :global(.task-status) {
+  align-self: start;
+}
+.day-detail :global(.task-open) {
+  grid-column: 2 / -1;
+  justify-self: stretch;
+}
+.day-detail :global(.task-open) strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.day-detail :global(.task-meta) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-detail :global(.task-open) + * {
+  grid-column-start: 2;
 }

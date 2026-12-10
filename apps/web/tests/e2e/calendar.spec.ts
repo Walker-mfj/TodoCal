@@ -735,3 +735,59 @@ test("drag tasks both ways between Without a date and the calendar, and reorder 
     page.locator(".task-open").filter({ hasText: "Finished outline" }),
   ).toBeVisible();
 });
+
+test("insert a calendar task between backlog rows at the preview position", async ({
+  page,
+  auth,
+}) => {
+  const tasks = [];
+  for (let i = 0; i < 22; i++) {
+    tasks.push(await auth.send("/tasks", { title: `Draft ${i + 1}` }));
+  }
+  // The last UUID falls outside the backlog's first API page when returned.
+  const source = tasks.sort((a, b) => a.id.localeCompare(b.id)).pop()!;
+  await auth.send(`/tasks/${source.id}/schedule`, {
+    scheduledDate: auth.today,
+    startTime: null,
+    endTime: null,
+    expectedRevision: source.revision,
+  });
+  await page.reload();
+  const list = page.locator(".unscheduled-section");
+  await list.locator("summary").click();
+  const rows = list.locator("[data-task-order-id]");
+  const titles = rows.locator(".task-open strong");
+  await expect(titles).toHaveCount(20);
+  const original = await titles.allTextContents();
+  const event = page.locator(".fc-event").filter({ hasText: source.title });
+  const start = (await event.boundingBox())!;
+  const first = (await rows.first().boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    first.x + first.width / 2,
+    first.y + first.height * 0.75,
+    { steps: 1 },
+  );
+  // The drag first crosses FullCalendar's movement threshold.
+  await page.mouse.move(
+    first.x + first.width / 2 + 1,
+    first.y + first.height * 0.75,
+  );
+  const preview = list.locator("[data-drop-preview]");
+  await expect(preview).toHaveText(source.title);
+  const expected = [original[0]!, source.title, ...original.slice(1)];
+  const displayed = list.locator(".task-open strong, [data-drop-preview]");
+  await expect(displayed).toHaveText(expected);
+  const gap = (await preview.boundingBox())!;
+  const above = (await rows.first().boundingBox())!;
+  const below = (await rows.nth(1).boundingBox())!;
+  expect(above.y + above.height).toBeLessThanOrEqual(gap.y + 1);
+  expect(gap.y + gap.height).toBeLessThanOrEqual(below.y + 1);
+  await page.mouse.move(gap.x + gap.width / 2, gap.y + gap.height / 2);
+  await page.mouse.up();
+  await expect(titles).toHaveText(expected);
+  await page.reload();
+  await list.locator("summary").click();
+  await expect(titles).toHaveText(expected);
+});

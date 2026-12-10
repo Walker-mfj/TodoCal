@@ -48,10 +48,15 @@ import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
 import { WorkspaceLayout, WorkspaceMain } from "../WorkspaceLayout";
 import { WorkspaceHeading } from "../WorkspaceHeading";
 import { TaskFilters } from "../TaskFilters";
+import {
+  confirmBacklogPlacement,
+  prepareBacklogPlacement,
+} from "../../hooks/useTaskOrder";
 import { TaskListPanel } from "../TaskListPanel";
 import { ProgressPanel } from "../ProgressPanel";
 import { DayDetailPanel } from "../DayDetailPanel";
 import { CalendarWorkspace } from "../CalendarWorkspace";
+import { useBacklog } from "../../hooks/useBacklog";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { useTaskFilters } from "../../hooks/useTaskFilters";
 import { TimezoneGate } from "./timezoneGate";
@@ -207,10 +212,7 @@ function AccountWorkspace() {
   );
   const [calendarDragTask, setCalendarDragTask] = useState<Task | null>(null);
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
-  const unscheduled = useOwnedQuery<{
-    items: Task[];
-    nextCursor: string | null;
-  }>("unscheduled", "/tasks?view=unscheduled&status=incomplete&limit=20");
+  const unscheduled = useBacklog(unscheduledOpen);
   const client = useQueryClient();
   const completionOptions = taskMutationOptions(
     account.user.id,
@@ -222,7 +224,9 @@ function AccountWorkspace() {
     useIsMutating({ mutationKey: completionOptions.mutationKey }) > 0;
   const unconfirmed =
     completion.isError && !isDefinitiveRejection(completion.error);
-  const scheduling = useSchedule();
+  const scheduling = useSchedule((key) =>
+    confirmBacklogPlacement(account.user.id, key),
+  );
   const setRangeStable = useCallback(
     (from: string, to: string) =>
       setRange((r) => (r.from === from && r.to === to ? r : { from, to })),
@@ -643,7 +647,22 @@ function AccountWorkspace() {
                 scheduling.blocked
               }
               onDragTaskChange={setCalendarDragTask}
-              onSchedule={scheduling.schedule}
+              onSchedule={(task, value, before) =>
+                scheduling.schedule(
+                  task,
+                  value,
+                  before === undefined
+                    ? undefined
+                    : (key) =>
+                        prepareBacklogPlacement(
+                          account.user.id,
+                          key,
+                          unscheduled.data?.items ?? [],
+                          task,
+                          before,
+                        ),
+                )
+              }
               onScheduleError={scheduling.reportError}
             />
           </CalendarWorkspace>

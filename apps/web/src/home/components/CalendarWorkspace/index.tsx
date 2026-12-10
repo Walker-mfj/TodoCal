@@ -2,7 +2,7 @@
 import { Collapsible } from "../../../shared/components/Collapsible";
 import { Alert } from "../../../shared/components/Alert";
 import { Button } from "../../../shared/components/Button";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
 import { OrderedTasks } from "../TaskListPanel/orderedTasks";
@@ -56,7 +56,7 @@ export function CalendarWorkspace({
   onViewAll: () => void;
 }) {
   const section = useRef<HTMLDetailsElement>(null);
-  const preview = useRef<HTMLElement | null>(null);
+  const [slot, setSlot] = useState<{ before: string | null } | null>(null);
   useEffect(() => {
     if (!dragTask || taskActionsDisabled) return;
     const track = (event: MouseEvent | TouchEvent) => {
@@ -71,20 +71,45 @@ export function CalendarWorkspace({
       const target = inside
         ? hit.closest<HTMLElement>("[data-unschedule-target]")
         : null;
-      if (target === preview.current) return;
-      preview.current?.removeAttribute("data-drop-preview");
-      preview.current = target;
-      preview.current?.setAttribute("data-drop-preview", dragTask.title);
+      if (!target) {
+        setSlot(null);
+        return;
+      }
+      if (target.hasAttribute("data-drop-preview")) return;
+      const bounds = target.getBoundingClientRect();
+      let row: Element | null = target;
+      if (point.clientY >= bounds.top + bounds.height / 2) {
+        row = target.nextElementSibling;
+        if (row?.hasAttribute("data-drop-preview"))
+          row = row.nextElementSibling;
+      }
+      const before = row?.getAttribute("data-task-order-id") ?? null;
+      setSlot((current) => (current?.before === before ? current : { before }));
     };
     document.addEventListener("mousemove", track, true);
     document.addEventListener("touchmove", track, true);
     return () => {
       document.removeEventListener("mousemove", track, true);
       document.removeEventListener("touchmove", track, true);
-      preview.current?.removeAttribute("data-drop-preview");
-      preview.current = null;
+      setSlot(null);
     };
   }, [dragTask, taskActionsDisabled, setUnscheduledOpen]);
+  const insertion =
+    dragTask && slot && !taskActionsDisabled
+      ? {
+          before: slot.before,
+          row: (
+            <div
+              key="backlog-drop-preview"
+              data-drop-preview={dragTask.title}
+              data-before-task={slot.before ?? ""}
+              data-unschedule-target
+            >
+              {dragTask.title}
+            </div>
+          ),
+        }
+      : undefined;
   return (
     <>
       <div className={cx("calendar-card")}>
@@ -125,7 +150,7 @@ export function CalendarWorkspace({
               View all <ArrowUpRight size={14} aria-hidden="true" />
             </Button>
           </div>
-          <div className={cx("unscheduled-content")}>
+          <div className={cx("unscheduled-content")} data-backlog-list>
             {unscheduled.error ? (
               <Alert tone="error">{errorMessage(unscheduled.error)}</Alert>
             ) : unscheduled.data?.items.length ? (
@@ -134,12 +159,15 @@ export function CalendarWorkspace({
                 owner={owner}
                 zone={zone}
                 calendar
+                insertion={insertion}
                 items={unscheduled.data.items}
                 groups={allGroups}
                 disabled={taskActionsDisabled}
                 complete={complete}
                 onOpen={onTask}
               />
+            ) : insertion ? (
+              insertion.row
             ) : (
               <Button
                 data-unschedule-target={!taskActionsDisabled || undefined}

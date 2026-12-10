@@ -18,7 +18,7 @@ type Options = {
   zone?: string;
   onCreate: (slot: CalendarSlot) => void;
   onDragTaskChange?: ((task: Task | null) => void) | undefined;
-  onSchedule: (task: Task, schedule: Schedule) => void;
+  onSchedule: (task: Task, schedule: Schedule, before?: string | null) => void;
   onScheduleError: (error: unknown) => void;
 };
 export function calendarInteractions({
@@ -74,9 +74,10 @@ export function calendarInteractions({
         "changedTouches" in release ? release.changedTouches[0] : release;
       const target =
         point && document.elementFromPoint(point.clientX, point.clientY);
-      const overPreview = target?.closest(
-        "[data-unschedule-target][data-drop-preview]",
-      );
+      const overPreview = target
+        ?.closest("[data-unschedule-target]")
+        ?.closest("[data-backlog-list]")
+        ?.querySelector<HTMLElement>("[data-drop-preview]");
       onDragTaskChange?.(null);
       if (
         overPreview &&
@@ -86,12 +87,16 @@ export function calendarInteractions({
         task &&
         task.status !== "complete"
       ) {
-        onSchedule(task, {
-          scheduledDate: null,
-          scheduledEndDate: null,
-          startTime: null,
-          endTime: null,
-        });
+        onSchedule(
+          task,
+          {
+            scheduledDate: null,
+            scheduledEndDate: null,
+            startTime: null,
+            endTime: null,
+          },
+          overPreview.dataset["beforeTask"] || null,
+        );
       }
     },
     eventDrop: (arg: EventDropArg) => {

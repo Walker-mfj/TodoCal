@@ -148,12 +148,8 @@
   pointer-events: none;
 }
 .unscheduled-section [data-drop-preview] {
-  position: relative;
-}
-.unscheduled-section [data-drop-preview]::after {
-  content: attr(data-drop-preview);
-  position: absolute;
-  inset: 0;
+  min-height: 44px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   padding-inline: 12px;
@@ -162,7 +158,6 @@
   border-radius: 6px;
   background: var(--color-panel);
   color: var(--color-accent);
-  pointer-events: none;
 }
 :global(body):has(.unscheduled-section [data-drop-preview])
   :global(.fc-event-dragging) {

@@ -73,7 +73,7 @@ export default function Calendar({
   onCreate: (seed: CalendarSlot) => void;
   disabled: boolean;
   onDragTaskChange?: ((task: Task | null) => void) | undefined;
-  onSchedule: (task: Task, schedule: Schedule) => void;
+  onSchedule: (task: Task, schedule: Schedule, before?: string | null) => void;
   onScheduleError: (error: unknown) => void;
   onDay?: (date: string) => void;
 }) {

@@ -674,36 +674,62 @@ test("drag tasks both ways between Without a date and the calendar, and reorder 
   await page.mouse.down();
   await page.mouse.move(startX + 24, startY - 24, { steps: 4 });
   await expect(list).toHaveCSS("opacity", "0");
-  await page.mouse.move(startX, startY, { steps: 4 });
+  const slot = (await page
+    .locator(".fc-timegrid .fc-daygrid-day.fc-day-today")
+    .boundingBox())!;
+  await page.mouse.move(slot.x + slot.width / 2, slot.y + slot.height / 2, {
+    steps: 8,
+  });
   await page.mouse.up();
   await expect(list).toHaveCSS("opacity", "1");
-  await expect(title).toBeVisible();
-  const closeDetails = page.getByRole("button", { name: "Close details" });
-  await expect(closeDetails).toHaveCount(0);
-  expect((await endpoint(first.id)).scheduledDate).toBeNull();
-  await title.click();
-  await expect(closeDetails).toBeVisible();
-  await closeDetails.click();
-  await list.locator("summary").click();
-  await title.dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
   await expect
     .poll(async () => (await endpoint(first.id)).scheduledDate)
     .toBe(auth.today);
   expect((await endpoint(first.id)).startTime).toBeNull();
   const event = page.locator(".fc-event").filter({ hasText: "Plan outline" });
   await list.locator("summary").click();
-  await event.dragTo(list.locator("summary"));
-  await expect
-    .poll(async () => (await endpoint(first.id)).scheduledDate)
-    .toBeNull();
-  await expect(event).toHaveCount(0);
-  await list.locator("summary").click();
+  const center = async (locator: typeof list) => {
+    const box = (await locator.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const moveTo = async (locator: typeof list) => {
+    const { x, y } = await center(locator);
+    await page.mouse.move(x, y, { steps: 12 });
+  };
+  await moveTo(event);
+  await page.mouse.down();
+  await moveTo(list.locator("summary"));
+  await expect(list).toHaveAttribute("open", "");
+  const row = list.getByRole("button", { name: /^Write outline/ });
+  await moveTo(row);
+  const preview = list.locator("[data-drop-preview]");
+  await expect(preview).toHaveAttribute("data-drop-preview", "Plan outline");
+  expect((await endpoint(first.id)).scheduledDate).toBe(auth.today);
+  await moveTo(list.locator(".list-toolbar p"));
+  await expect(preview).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator(".fc-event-dragging")).toHaveCount(0);
+  await expect(event).toBeVisible();
+  expect((await endpoint(first.id)).scheduledDate).toBe(auth.today);
+  await moveTo(event);
+  await page.mouse.down();
+  await moveTo(row);
+  await expect(preview).toBeVisible();
+  await page.mouse.up();
   await expect(titles).toContainText(["Plan outline"]);
+  await expect(event).toHaveCount(0);
+  await expect(preview).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(event).toBeVisible();
-  await event.dragTo(list.locator(".list-toolbar p"));
-  await expect(titles).toContainText(["Plan outline"]);
-  await expect(event).toHaveCount(0);
+  await row.dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
+  const emptyFrame = list.getByRole("button", { name: /Capture a task/ });
+  await expect(emptyFrame).toBeVisible();
+  await moveTo(event);
+  await page.mouse.down();
+  await moveTo(emptyFrame);
+  await expect(preview).toHaveAttribute("data-drop-preview", "Plan outline");
+  await page.mouse.up();
+  await expect(titles).toHaveText(["Plan outline"]);
   await list.getByRole("button", { name: "View all" }).click();
   await expect(
     page.locator(".task-open").filter({ hasText: "Finished outline" }),

@@ -49,6 +49,7 @@ export default function Calendar({
   onTask,
   onCreate,
   disabled,
+  onDragTaskChange,
   onSchedule,
   onScheduleError,
   onDay,
@@ -71,6 +72,7 @@ export default function Calendar({
   onTask: (task: Task, historical: boolean) => void;
   onCreate: (seed: CalendarSlot) => void;
   disabled: boolean;
+  onDragTaskChange?: ((task: Task | null) => void) | undefined;
   onSchedule: (task: Task, schedule: Schedule) => void;
   onScheduleError: (error: unknown) => void;
   onDay?: (date: string) => void;
@@ -205,6 +207,7 @@ export default function Calendar({
         cancelAnimationFrame(scrollFrame.current);
     };
   }, [scrollToCurrentTime]);
+  useEffect(() => () => onDragTaskChange?.(null), [onDragTaskChange]);
   const preview = draftEvent(draftPreview, timezone);
   if (preview) preview.editable = !disabled && !draftDisabled;
   const events = useMemo(
@@ -341,6 +344,7 @@ export default function Calendar({
           draftDisabled,
           zone: timezone,
           onCreate,
+          onDragTaskChange,
           onSchedule,
           onScheduleError,
         })}

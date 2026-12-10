@@ -205,6 +205,7 @@ function AccountWorkspace() {
     "/tasks?limit=1",
     checkForTasks,
   );
+  const [calendarDragTask, setCalendarDragTask] = useState<Task | null>(null);
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
   const unscheduled = useOwnedQuery<{
     items: Task[];
@@ -569,6 +570,7 @@ function AccountWorkspace() {
             zone={account.settings.timezone}
             calendar={calendar}
             unscheduled={unscheduled}
+            dragTask={calendarDragTask}
             unscheduledOpen={unscheduledOpen}
             setUnscheduledOpen={setUnscheduledOpen}
             allGroups={allGroups}
@@ -640,6 +642,7 @@ function AccountWorkspace() {
                 calendar.isPending ||
                 scheduling.blocked
               }
+              onDragTaskChange={setCalendarDragTask}
               onSchedule={scheduling.schedule}
               onScheduleError={scheduling.reportError}
             />

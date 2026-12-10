@@ -147,7 +147,24 @@
   opacity: 0;
   pointer-events: none;
 }
-/* Dropping on the original title cancels the drag, even over the calendar. */
-.unscheduled-section [data-schedule-drag] :global(.task-open) {
-  pointer-events: auto;
+.unscheduled-section [data-drop-preview] {
+  position: relative;
+}
+.unscheduled-section [data-drop-preview]::after {
+  content: attr(data-drop-preview);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: 12px;
+  overflow: hidden;
+  border: 1px dashed var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-accent);
+  pointer-events: none;
+}
+:global(body):has(.unscheduled-section [data-drop-preview])
+  :global(.fc-event-dragging) {
+  visibility: hidden;
 }

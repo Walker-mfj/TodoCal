@@ -2,7 +2,7 @@
 import { Collapsible } from "../../../shared/components/Collapsible";
 import { Alert } from "../../../shared/components/Alert";
 import { Button } from "../../../shared/components/Button";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
 import { OrderedTasks } from "../TaskListPanel/orderedTasks";
@@ -23,6 +23,7 @@ export function CalendarWorkspace({
   children,
   calendar,
   unscheduled,
+  dragTask,
   unscheduledOpen,
   setUnscheduledOpen,
   allGroups,
@@ -44,6 +45,7 @@ export function CalendarWorkspace({
     error: unknown;
     data?: { items: Task[]; nextCursor?: string | null } | undefined;
   };
+  dragTask: Task | null;
   unscheduledOpen: boolean;
   setUnscheduledOpen: (open: boolean) => void;
   allGroups: Group[];
@@ -53,6 +55,36 @@ export function CalendarWorkspace({
   onCreate: () => void;
   onViewAll: () => void;
 }) {
+  const section = useRef<HTMLDetailsElement>(null);
+  const preview = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!dragTask || taskActionsDisabled) return;
+    const track = (event: MouseEvent | TouchEvent) => {
+      if ("buttons" in event && !event.buttons) return;
+      const point = "touches" in event ? event.touches[0] : event;
+      if (!point) return;
+      const hit = document.elementFromPoint(point.clientX, point.clientY);
+      const panel = section.current;
+      const inside = panel && hit && panel.contains(hit);
+      if (inside && !panel.open && hit.closest("summary"))
+        setUnscheduledOpen(true);
+      const target = inside
+        ? hit.closest<HTMLElement>("[data-unschedule-target]")
+        : null;
+      if (target === preview.current) return;
+      preview.current?.removeAttribute("data-drop-preview");
+      preview.current = target;
+      preview.current?.setAttribute("data-drop-preview", dragTask.title);
+    };
+    document.addEventListener("mousemove", track, true);
+    document.addEventListener("touchmove", track, true);
+    return () => {
+      document.removeEventListener("mousemove", track, true);
+      document.removeEventListener("touchmove", track, true);
+      preview.current?.removeAttribute("data-drop-preview");
+      preview.current = null;
+    };
+  }, [dragTask, taskActionsDisabled, setUnscheduledOpen]);
   return (
     <>
       <div className={cx("calendar-card")}>
@@ -72,7 +104,7 @@ export function CalendarWorkspace({
       )}
       <footer className={cx("footer")}>
         <Collapsible
-          data-unschedule-target={!taskActionsDisabled || undefined}
+          ref={section}
           className={cx("unscheduled-section")}
           open={unscheduledOpen}
           onOpenChange={setUnscheduledOpen}
@@ -109,7 +141,11 @@ export function CalendarWorkspace({
                 onOpen={onTask}
               />
             ) : (
-              <Button className={cx("empty-add")} onClick={onCreate}>
+              <Button
+                data-unschedule-target={!taskActionsDisabled || undefined}
+                className={cx("empty-add")}
+                onClick={onCreate}
+              >
                 + Capture a task, no date needed
               </Button>
             )}

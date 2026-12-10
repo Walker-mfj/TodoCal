@@ -2,6 +2,7 @@ import type { EventDropArg, DateSelectArg } from "@fullcalendar/core";
 import type {
   EventResizeDoneArg,
   EventReceiveArg,
+  EventDragStartArg,
   EventDragStopArg,
   DateClickArg,
 } from "@fullcalendar/interaction";
@@ -16,6 +17,7 @@ type Options = {
   draftDisabled: boolean;
   zone?: string;
   onCreate: (slot: CalendarSlot) => void;
+  onDragTaskChange?: ((task: Task | null) => void) | undefined;
   onSchedule: (task: Task, schedule: Schedule) => void;
   onScheduleError: (error: unknown) => void;
 };
@@ -25,6 +27,7 @@ export function calendarInteractions({
   draftDisabled,
   zone = "UTC",
   onCreate,
+  onDragTaskChange,
   onSchedule,
   onScheduleError,
 }: Options) {
@@ -58,17 +61,31 @@ export function calendarInteractions({
     });
   };
   return {
+    eventDragStart: ({ event }: EventDragStartArg) => {
+      const { task, draft } = event.extendedProps;
+      if (!disabled && !draft && task && task.status !== "complete")
+        onDragTaskChange?.(task);
+    },
     eventDragStop: ({ event, jsEvent }: EventDragStopArg) => {
       const { task, draft } = event.extendedProps;
-      if (disabled || draft || !task || task.status === "complete") return;
       // FullCalendar also forwards native touchend events on touch devices.
       const release = jsEvent as MouseEvent | TouchEvent;
-      if (release.type === "touchcancel") return;
       const point =
         "changedTouches" in release ? release.changedTouches[0] : release;
-      if (!point) return;
-      const target = document.elementFromPoint(point.clientX, point.clientY);
-      if (target?.closest("[data-unschedule-target]")) {
+      const target =
+        point && document.elementFromPoint(point.clientX, point.clientY);
+      const overPreview = target?.closest(
+        "[data-unschedule-target][data-drop-preview]",
+      );
+      onDragTaskChange?.(null);
+      if (
+        overPreview &&
+        release.type !== "touchcancel" &&
+        !disabled &&
+        !draft &&
+        task &&
+        task.status !== "complete"
+      ) {
         onSchedule(task, {
           scheduledDate: null,
           scheduledEndDate: null,

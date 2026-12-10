@@ -133,6 +133,7 @@ export function OrderedTasks({
         data-dragging={drag ? "true" : undefined}
         data-lifted={drag?.source === id ? "true" : undefined}
         style={{ "--row-offset": `${offset}px` } as CSSProperties}
+        data-unschedule-target={(calendar && !disabled) || undefined}
         data-task-order-id={id}
         className={
           drag?.target === id && drag.source !== id

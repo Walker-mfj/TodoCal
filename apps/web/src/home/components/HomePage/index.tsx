@@ -206,6 +206,7 @@ function AccountWorkspace() {
     "tasks",
     `/tasks?${params}`,
     page === "tasks",
+    account.settings.autoHideRecurring ? 60_000 : false,
   );
   const checkForTasks =
     page === "tasks" &&
@@ -676,6 +677,21 @@ function AccountWorkspace() {
             owner={account.user.id}
             filteredEmpty={hasTaskFilters && anyTask.data?.items.length !== 0}
             checkingEmpty={checkForTasks && anyTask.isPending}
+            setListVisibility={async (task, hide) => {
+              try {
+                await execute(
+                  `/tasks/${task.id}/${hide && task.canHideOverdue ? "overdue" : "visibility"}/${hide ? "hide" : "show"}`,
+                  {
+                    method: "POST",
+                    body: {},
+                    key: crypto.randomUUID(),
+                    owner: account.user.id,
+                  },
+                );
+              } catch (error) {
+                setMessage(errorMessage(error));
+              }
+            }}
             onClearFilters={clearTaskFilters}
             status={status}
             tasks={tasks}

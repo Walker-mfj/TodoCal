@@ -32,6 +32,8 @@ var routes = map[string]struct{}{
 	"GET /api/v1/tasks/{id}":                            {},
 	"PATCH /api/v1/tasks/{id}":                          {},
 	"DELETE /api/v1/tasks/{id}":                         {},
+	"POST /api/v1/tasks/{id}/visibility/{action}":       {},
+	"POST /api/v1/tasks/{id}/overdue/{action}":          {},
 	"POST /api/v1/tasks/{id}/completion":                {},
 	"POST /api/v1/tasks/{id}/restore":                   {},
 	"GET /api/v1/tasks/{id}/focus":                      {},

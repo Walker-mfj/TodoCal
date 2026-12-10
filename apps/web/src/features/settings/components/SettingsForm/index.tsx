@@ -1,6 +1,7 @@
 "use client";
 import {
   Bell,
+  ListTodo,
   ChevronDown,
   Settings2,
   Timer,
@@ -98,6 +99,7 @@ function sameSettings(a: Settings, b: Settings) {
     a.focusMinutes === b.focusMinutes &&
     a.shortBreakMinutes === b.shortBreakMinutes &&
     a.longBreakMinutes === b.longBreakMinutes &&
+    !!a.autoHideRecurring === !!b.autoHideRecurring &&
     a.sound === b.sound &&
     (a.timerSound ?? "classic") === (b.timerSound ?? "classic") &&
     (a.soundVolume ?? 75) === (b.soundVolume ?? 75)
@@ -478,6 +480,32 @@ function SettingsEditor({
               <option value="dark">Dark</option>
             </Select>
           </FormField>
+        </section>
+        <section
+          className={cx("group workspace-card")}
+          aria-labelledby="task-list-settings"
+        >
+          <header className={cx("workspace-intro")}>
+            <ListTodo
+              className={cx("group-icon")}
+              size={20}
+              aria-hidden="true"
+            />
+            <h2 id="task-list-settings">Task list</h2>
+          </header>
+          <FormField label="Auto-hide past recurring tasks" layout="checkbox">
+            <Checkbox
+              checked={draft.autoHideRecurring ?? false}
+              onChange={(event) =>
+                field("autoHideRecurring", event.target.checked)
+              }
+              aria-describedby="auto-hide-hint"
+            />
+          </FormField>
+          <small id="auto-hide-hint" className={cx("task-list-hint")}>
+            Hide unfinished occurrences from Your tasks after their day and
+            scheduled end. Find them in Hidden tasks or on the calendar.
+          </small>
         </section>
       </Fieldset>
       <div className={cx("group")}>

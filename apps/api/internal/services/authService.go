@@ -226,12 +226,9 @@ func (s *Auth) Authenticate(ctx context.Context, token string) (Principal, error
 	return p, e
 }
 func (s *Auth) Me(ctx context.Context, p Principal) (any, error) {
-	var zone, appearance, timerSound string
-	var focus, short, long, volume int
-	var sound bool
-	var revision int64
-	e := repository.ReadAccountSettings(ctx, s.Pool, p.ID, &zone, &appearance, &focus, &short, &long, &sound, &timerSound, &volume, &revision)
-	return map[string]any{"user": p.User, "csrfToken": tokenHash("csrf:" + p.Token), "settings": map[string]any{"timezone": zone, "appearance": appearance, "focusMinutes": focus, "shortBreakMinutes": short, "longBreakMinutes": long, "sound": sound, "timerSound": timerSound, "soundVolume": volume, "revision": revision}}, e
+	var settings Settings
+	err := repository.ReadSettings(ctx, s.Pool, p.ID, &settings)
+	return map[string]any{"user": p.User, "csrfToken": tokenHash("csrf:" + p.Token), "settings": settings}, err
 }
 func (s *Auth) Logout(ctx context.Context, p Principal) error {
 	_, e := repository.RevokeSession(ctx, s.Pool, s.Now(), p.SessionID, p.ID)

@@ -15,18 +15,26 @@ func ListTasks(ctx context.Context, db DBTX, userID, cursor, search, priority, s
  AND ($3='' OR strpos(lower(title),lower($3))>0)
  AND ($4='' OR priority=$4) AND ($5='' OR status=$5)
  AND ($6='' OR ($6='none' AND group_id IS NULL) OR group_id=NULLIF(NULLIF($6,'none'),'')::uuid)
- AND ($7 IN ('','all') OR ($7='today' AND task_local_date(tasks)=$8::date) OR ($7='upcoming' AND task_local_date(tasks)>$8::date)
+ AND ($7 IN ('','all','hidden') OR ($7='today' AND task_local_date(tasks)=$8::date) OR ($7='upcoming' AND task_local_date(tasks)>$8::date)
  OR ($7='overdue' AND ` + overdue + `) OR ($7='unscheduled' AND scheduled_date IS NULL)
  OR ($7='previously-unfinished' AND status='incomplete' AND task_local_date(tasks)<$8::date))
 `
-	query := ProjectTasks(`SELECT tasks.* FROM tasks`+filters+` AND ($2='' OR id>NULLIF($2,'')::uuid) ORDER BY id LIMIT $10`) + ` ORDER BY id`
+	const eligible = `status='incomplete' AND task_list_date(tasks)<$8::date`
+	const hidden = `list_hidden OR COALESCE((` + eligible + `) AND list_hidden_date=task_list_date(tasks),false)
+ OR ((SELECT auto_hide_recurring FROM settings WHERE user_id=$1)
+ AND NOT keep_in_task_list AND past_recurring_occurrence(tasks,$8::date,$9))`
+	visibility := ""
+	if grouped || view == "hidden" {
+		visibility = ` AND (` + hidden + `) = ($7='hidden')`
+	}
+	query := ProjectTasks(`SELECT tasks.* FROM tasks`+filters+visibility+` AND ($2='' OR id>NULLIF($2,'')::uuid) ORDER BY id LIMIT $10`) + ` ORDER BY id`
 	if grouped {
 		query = `WITH candidates AS (
      SELECT tasks AS occurrence, COALESCE(series_id,id) AS list_key, task_local_date(tasks) AS local_date,
-       (` + overdue + `) AS is_overdue
-     FROM tasks` + filters + ` AND ($2='' OR COALESCE(series_id,id)>NULLIF($2,'')::uuid)
+       (` + overdue + `) AS is_overdue, COALESCE((` + eligible + `),false) AS can_hide
+     FROM tasks` + filters + visibility + ` AND ($2='' OR COALESCE(series_id,id)>NULLIF($2,'')::uuid)
    ), representatives AS (
-     SELECT DISTINCT ON (list_key) occurrence, list_key,
+     SELECT DISTINCT ON (list_key) occurrence, list_key, can_hide,
        count(*) FILTER (WHERE (occurrence).series_id IS NOT NULL AND is_overdue) OVER (PARTITION BY list_key) AS overdue
      FROM candidates
      ORDER BY list_key, ((occurrence).status='complete'),
@@ -35,7 +43,7 @@ func ListTasks(ctx context.Context, db DBTX, userID, cursor, search, priority, s
      LIMIT $10
    ), selected_tasks AS (SELECT (occurrence).* FROM representatives),
    projected AS (` + taskProjection + `)
-   SELECT projected.*, overdue FROM projected JOIN representatives ON projected.id=(occurrence).id::text ORDER BY list_key`
+   SELECT projected.*, overdue, can_hide FROM projected JOIN representatives ON projected.id=(occurrence).id::text ORDER BY list_key`
 	}
 	rows, err := db.Query(ctx, query, userID, cursor, search, priority, status, groupID, view, today, now, limit)
 	if err != nil {
@@ -57,4 +65,32 @@ func ListCalendarTasks(ctx context.Context, db DBTX, user, from, to string, star
 		return nil, err
 	}
 	return collectTasks(rows)
+}
+
+func SetOverdueVisibility(ctx context.Context, db DBTX, userID string, task models.Task, today string, hide bool) error {
+	_, err := db.Exec(ctx, `UPDATE tasks SET list_hidden_date=CASE WHEN $5 THEN task_list_date(tasks) END
+ WHERE user_id=$1 AND (id=$2 OR series_id=$3) AND deleted_at IS NULL
+ AND status='incomplete' AND task_list_date(tasks)<$4::date
+ AND list_hidden_date IS DISTINCT FROM CASE WHEN $5 THEN task_list_date(tasks) END`,
+		userID, task.ID, task.SeriesID, today, hide)
+	return err
+}
+
+func SetTaskListVisibility(ctx context.Context, db DBTX, userID string, task models.Task, hide bool, now time.Time) error {
+	if hide {
+		_, err := db.Exec(ctx, `UPDATE tasks SET list_hidden=true WHERE user_id=$1 AND id=$2 AND deleted_at IS NULL AND NOT list_hidden`, userID, task.ID)
+		return err
+	}
+	// The hidden list groups occurrences into one row per series.
+	_, err := db.Exec(ctx, `WITH preference AS (
+ SELECT auto_hide_recurring, ($4::timestamptz AT TIME ZONE timezone)::date AS today FROM settings WHERE user_id=$1
+ ), candidates AS (
+ SELECT tasks.id, preference.auto_hide_recurring AND past_recurring_occurrence(tasks,preference.today,$4) AS auto_hidden
+ FROM tasks CROSS JOIN preference
+ WHERE user_id=$1 AND (id=$2 OR series_id=$3) AND deleted_at IS NULL
+  )
+ UPDATE tasks SET list_hidden=false, list_hidden_date=NULL, keep_in_task_list=keep_in_task_list OR candidates.auto_hidden
+ FROM candidates WHERE tasks.user_id=$1 AND tasks.id=candidates.id
+ AND (list_hidden OR list_hidden_date IS NOT NULL OR (candidates.auto_hidden AND NOT keep_in_task_list))`, userID, task.ID, task.SeriesID, now)
+	return err
 }

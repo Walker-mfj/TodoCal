@@ -31,10 +31,16 @@ export function mappedOwnedQueryOptions<T, R>(
   });
 }
 
-export function useOwnedQuery<T>(name: string, path: string, enabled = true) {
+export function useOwnedQuery<T>(
+  name: string,
+  path: string,
+  enabled = true,
+  refetchInterval: number | false = false,
+) {
   const { session, read } = useSession();
   return useQuery({
     ...ownedQueryOptions<T>(session?.user.id, name, path, read),
     enabled: !!session && enabled,
+    refetchInterval,
   });
 }

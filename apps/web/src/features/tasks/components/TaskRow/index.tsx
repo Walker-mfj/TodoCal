@@ -8,7 +8,7 @@ import { Button } from "../../../../shared/components/Button";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Draggable } from "@fullcalendar/interaction";
-import { Check, Repeat2 } from "lucide-react";
+import { Check, Eye, EyeOff, Repeat2 } from "lucide-react";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
 import { taskSchedule } from "../../../../shared/utils/taskSchedule";
@@ -20,6 +20,8 @@ export function TaskRow({
   historical = false,
   reorderHandle,
   summarizeSeries = false,
+  hiddenView = false,
+  setListVisibility,
   showSchedule = true,
   onOpen,
   onComplete,
@@ -31,6 +33,10 @@ export function TaskRow({
   groups?: Group[];
   historical?: boolean;
   reorderHandle?: ReactNode;
+  hiddenView?: boolean;
+  setListVisibility?:
+    | ((task: Task, hide: boolean) => Promise<void>)
+    | undefined;
   summarizeSeries?: boolean;
   showSchedule?: boolean;
   onOpen: () => void | Promise<void>;
@@ -151,6 +157,26 @@ export function TaskRow({
         <span className={cx("completed-label")}>Completed</span>
       )}
       {task.seriesId && <Repeat2 size={14} aria-label="Repeating" />}
+      {setListVisibility && (
+        <Button
+          className={cx("visibility-button")}
+          aria-label={`${hiddenView ? "Show" : "Hide"} ${task.title}`}
+          title={hiddenView ? "Show in task list" : "Hide from task list"}
+          disabled={disabled}
+          loading={actions.isPending("visibility")}
+          onClick={() =>
+            actions.run("visibility", () =>
+              setListVisibility(task, !hiddenView),
+            )
+          }
+          spinnerSize={14}
+          icon={hiddenView ? <Eye size={14} /> : <EyeOff size={14} />}
+        >
+          <span className={cx("visibility-label")}>
+            {hiddenView ? "Show" : "Hide"}
+          </span>
+        </Button>
+      )}
       <PriorityBadge priority={task.priority} />
     </div>
   );

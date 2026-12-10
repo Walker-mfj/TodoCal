@@ -94,3 +94,36 @@
 .list-row .task-meta {
   font-size: 12px;
 }
+
+.visibility-button {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 6px;
+  gap: 5px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.visibility-button:is(:hover, :focus-visible) {
+  color: var(--color-ink);
+}
+
+.visibility-label {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .visibility-button {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .visibility-label {
+    display: none;
+  }
+}

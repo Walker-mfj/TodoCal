@@ -339,6 +339,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tasks/{id}/visibility/{action}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["ResourceID"];
+        action: "hide" | "show";
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Hide the selected occurrence from the task list or show hidden occurrences of its series. */
+    post: operations["setTaskListVisibility"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tasks/{id}/overdue/{action}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components["parameters"]["ResourceID"];
+        action: "hide" | "show";
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Hide or show unfinished past dates for this task or its series in the grouped task list. */
+    post: operations["setOverdueVisibility"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/tasks/{id}/completion": {
     parameters: {
       query?: never;
@@ -722,6 +762,8 @@ export interface components {
       longBreakMinutes: number;
       /** @default true */
       sound: boolean;
+      /** @description Hide unfinished recurring occurrences after their local day and scheduled end. */
+      autoHideRecurring?: boolean;
       /** @default 75 */
       soundVolume: number;
       /**
@@ -865,6 +907,8 @@ export interface components {
       /** @description Sum of completed and ended focus session fractions, independent of current task duration. */
       focusProgress?: number;
       actualFocusSeconds?: number;
+      /** @description The grouped row represents an unfinished occurrence dated before today. */
+      canHideOverdue?: boolean;
       /** @description Number of overdue unfinished occurrences matching the grouped list filters. */
       overdueOccurrences?: number;
       recurrenceCadence?: string | null;
@@ -969,6 +1013,8 @@ export interface components {
       longBreakMinutes: number;
       /** @default true */
       sound: boolean;
+      /** @description Hide unfinished recurring occurrences after their local day and scheduled end. */
+      autoHideRecurring?: boolean;
       /** @default 75 */
       soundVolume: number;
       /**
@@ -1432,7 +1478,8 @@ export interface operations {
           | "upcoming"
           | "overdue"
           | "unscheduled"
-          | "previously-unfinished";
+          | "previously-unfinished"
+          | "hidden";
       };
       header?: never;
       path?: never;
@@ -1734,6 +1781,66 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Task"];
+        };
+      };
+      default: components["responses"]["Error"];
+    };
+  };
+  setTaskListVisibility: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Token": components["parameters"]["CSRF"];
+        /** @description Generate once per intended command. Retry the identical method, request URI, and JSON bytes with the same key. A different request using the key returns 409. Keys are scoped to the account. */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        id: components["parameters"]["ResourceID"];
+        action: "hide" | "show";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Visibility saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            ok?: boolean;
+          };
+        };
+      };
+      default: components["responses"]["Error"];
+    };
+  };
+  setOverdueVisibility: {
+    parameters: {
+      query?: never;
+      header: {
+        "X-CSRF-Token": components["parameters"]["CSRF"];
+        /** @description Generate once per intended command. Retry the identical method, request URI, and JSON bytes with the same key. A different request using the key returns 409. Keys are scoped to the account. */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        id: components["parameters"]["ResourceID"];
+        action: "hide" | "show";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Visibility saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            ok?: boolean;
+          };
         };
       };
       default: components["responses"]["Error"];

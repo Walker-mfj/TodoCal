@@ -27,6 +27,7 @@ export function TaskListPanel({
   allGroups,
   disabled,
   complete,
+  setListVisibility,
   onOpen,
   onCreate,
   view,
@@ -47,6 +48,7 @@ export function TaskListPanel({
   zone: string;
   allGroups: Group[];
   disabled: boolean;
+  setListVisibility: (task: Task, hide: boolean) => Promise<void>;
   complete: (task: Task) => void | Promise<unknown>;
   onOpen: (task: Task) => void;
   onCreate: () => void;
@@ -69,6 +71,7 @@ export function TaskListPanel({
             ["today", "Today"],
             ["upcoming", "Upcoming"],
             ["overdue", "Overdue"],
+            ["hidden", "Hidden tasks"],
             ["unscheduled", "Unscheduled"],
             ["previously-unfinished", "Previously unfinished"],
           ].map(([v, l]) => (
@@ -105,13 +108,17 @@ export function TaskListPanel({
           zone={zone}
           groups={allGroups}
           disabled={disabled}
+          hiddenView={view === "hidden"}
+          setListVisibility={setListVisibility}
           complete={complete}
           onOpen={onOpen}
         />
       ) : (
         <div className={cx("empty-state")}>
           <ListTodo size={30} />
-          {filteredEmpty ? (
+          {view === "hidden" ? (
+            <h3>No hidden tasks match this view.</h3>
+          ) : filteredEmpty ? (
             <>
               <h3>No tasks match this view.</h3>
               <p>

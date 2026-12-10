@@ -68,7 +68,7 @@ func EditSettingsCommand(ctx context.Context, tx pgx.Tx, p Principal, zone strin
 			return nil, 0, e
 		}
 	}
-	_, e = repository.UpdateSettings(ctx, tx, p.ID, in.Timezone, in.Appearance, in.FocusMinutes, in.ShortBreakMinutes, in.LongBreakMinutes, in.Sound, in.TimerSound, in.SoundVolume)
+	_, e = repository.UpdateSettings(ctx, tx, p.ID, in.Timezone, in.Appearance, in.FocusMinutes, in.ShortBreakMinutes, in.LongBreakMinutes, in.Sound, in.TimerSound, in.SoundVolume, in.AutoHideRecurring)
 	return Settings{SettingsInput: in, Revision: current.Revision + 1}, models.Updated, e
 }
 

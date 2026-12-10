@@ -154,7 +154,7 @@ func ListTasksCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, 
 		group = parsed.String()
 	}
 	switch view {
-	case "", "all", "today", "upcoming", "overdue", "unscheduled", "previously-unfinished":
+	case "", "all", "today", "upcoming", "overdue", "unscheduled", "previously-unfinished", "hidden":
 	default:
 		return nil, Invalid("Invalid task view")
 	}
@@ -194,4 +194,32 @@ func RestoreSeriesCommand(ctx context.Context, tx pgx.Tx, p Principal, zone stri
 	}
 	sr, e := RestoreStop(ctx, tx, p.ID, zone, params.ID, now, revision)
 	return sr, models.Updated, e
+}
+
+func OverdueVisibilityCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, models.Outcome, error) {
+	if params.Action != "hide" && params.Action != "show" {
+		return nil, 0, Invalid("Choose hide or show")
+	}
+	task, err := GetTask(ctx, tx, p.ID, params.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, 0, err
+	}
+	err = repository.SetOverdueVisibility(ctx, tx, p.ID, task, now.In(loc).Format(time.DateOnly), params.Action == "hide")
+	return map[string]bool{"ok": true}, models.Updated, err
+}
+
+func TaskListVisibilityCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, models.Outcome, error) {
+	if params.Action != "hide" && params.Action != "show" {
+		return nil, 0, Invalid("Choose hide or show")
+	}
+	task, err := GetTask(ctx, tx, p.ID, params.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	err = repository.SetTaskListVisibility(ctx, tx, p.ID, task, params.Action == "hide", now)
+	return map[string]bool{"ok": true}, models.Updated, err
 }

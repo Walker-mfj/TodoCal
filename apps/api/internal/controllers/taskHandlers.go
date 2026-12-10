@@ -35,3 +35,11 @@ func (s *Server) RestoreSeries(w http.ResponseWriter, r *http.Request) {
 func (s *Server) FollowingDeletionPreview(w http.ResponseWriter, r *http.Request) {
 	s.view(w, r, services.FollowingDeletionPreviewCommand)
 }
+
+func (s *Server) OverdueVisibility(w http.ResponseWriter, r *http.Request) {
+	s.mutate(w, r, services.OverdueVisibilityCommand)
+}
+
+func (s *Server) TaskListVisibility(w http.ResponseWriter, r *http.Request) {
+	s.mutate(w, r, services.TaskListVisibilityCommand)
+}

@@ -28,6 +28,8 @@ export function OrderedTasks({
   groups,
   disabled,
   complete,
+  hiddenView = false,
+  setListVisibility,
   onOpen,
 }: {
   calendar?: boolean;
@@ -37,6 +39,8 @@ export function OrderedTasks({
   zone: string;
   groups: Group[];
   disabled: boolean;
+  hiddenView?: boolean;
+  setListVisibility?: (task: Task, hide: boolean) => Promise<void>;
   complete: (task: Task) => void | Promise<unknown>;
   onOpen: (task: Task) => void;
 }) {
@@ -138,6 +142,8 @@ export function OrderedTasks({
             zone={zone}
             groups={groups}
             disabled={disabled}
+            hiddenView={hiddenView}
+            setListVisibility={setListVisibility}
             draggable={calendar}
             summarizeSeries={!calendar}
             onComplete={complete}

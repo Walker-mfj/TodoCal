@@ -50,18 +50,26 @@ function workspace(
   {
     finalized = true,
     recurring = false,
+    visibilityRequest,
     dayReady = Promise.resolve(),
   }: {
     finalized?: boolean;
     recurring?: boolean;
+    visibilityRequest?: (path: string, request: RequestInit) => Response;
     dayReady?: Promise<void>;
   } = {},
 ) {
   const dayReads: string[] = [];
   let owner = "first";
   let seriesRevision = 5;
+  let savedSettings = {
+    timezone: "UTC",
+    appearance: "light",
+    revision: 1,
+    autoHideRecurring: false,
+  };
   const dayTask = recurring ? { ...task, seriesId: "recurring" } : task;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     const path = (url instanceof Request ? url.url : String(url)).replace(
       "/api/v1",
       "",
@@ -71,10 +79,21 @@ function workspace(
     if (path === "/auth/me")
       value = {
         user: { id: owner, email: owner },
-        settings: { timezone: "UTC", appearance: "light", revision: 1 },
+        settings: savedSettings,
         csrfToken: "csrf",
       };
-    else if (path.startsWith("/reports/days/")) {
+    else if (path === "/settings" && init?.method === "PATCH") {
+      if (typeof init.body !== "string")
+        throw new Error("Expected JSON settings");
+      const body = JSON.parse(init.body);
+      expect(body.expectedRevision).toBe(savedSettings.revision);
+      savedSettings = {
+        ...savedSettings,
+        autoHideRecurring: body.autoHideRecurring,
+        revision: savedSettings.revision + 1,
+      };
+      value = savedSettings;
+    } else if (path.startsWith("/reports/days/")) {
       dayReads.push(owner);
       await dayReady;
       value = {
@@ -109,6 +128,17 @@ function workspace(
     else if (path === "/tasks/one/focus")
       value = { sessions: [], actualFocusSeconds: 0 };
     else if (path === "/focus") value = { active: null, last: null };
+    else if (
+      visibilityRequest &&
+      path.startsWith("/tasks/one/") &&
+      init?.method === "POST"
+    )
+      return visibilityRequest(path, init);
+    else if (visibilityRequest && path.startsWith("/tasks?"))
+      value = {
+        items: [{ ...dayTask, canHideOverdue: true }],
+        nextCursor: null,
+      };
     else if (path.includes("/tasks?") || path === "/groups")
       value = { items: [], nextCursor: null };
     else throw new Error("Unexpected read " + path);
@@ -309,4 +339,53 @@ it("does not restart a cancelled read after another task selection", async () =>
   });
   expect(read).toHaveBeenCalledOnce();
   expect(screen.getByRole("heading", { name: "Snapshot title" })).toBeVisible();
+});
+
+it("saves auto-hide immediately from the Tasks page", async () => {
+  workspace(vi.fn());
+  fireEvent.click(await screen.findByRole("button", { name: "Tasks" }));
+  const toggle = await screen.findByRole("switch", {
+    name: "Auto-hide past recurring tasks",
+  });
+  for (const checked of [true, false]) {
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(toggle).toBeEnabled();
+      expect(toggle).toHaveAttribute("aria-checked", String(checked));
+    });
+  }
+});
+
+it.each([
+  ["Hide", "overdue/hide"],
+  ["Show", "visibility/show"],
+])("retries %s with the original task command", async (action, route) => {
+  const writes = vi
+    .fn<(path: string, request: RequestInit) => Response>()
+    .mockReturnValueOnce(
+      Response.json({ error: { message: "Uncertain write" } }, { status: 500 }),
+    )
+    .mockReturnValueOnce(
+      Response.json({ ok: true }, { headers: { "X-Account-ID": "first" } }),
+    );
+  workspace(vi.fn(), { recurring: true, visibilityRequest: writes });
+  fireEvent.click(await screen.findByRole("button", { name: "Tasks" }));
+  if (action === "Show")
+    fireEvent.change(
+      await screen.findByRole("combobox", { name: "Task view" }),
+      { target: { value: "hidden" } },
+    );
+  const button = await screen.findByRole("button", {
+    name: action + " Snapshot title",
+  });
+  fireEvent.click(button);
+  const retry = await screen.findByRole("button", { name: "Retry request" });
+  expect(button).toBeDisabled();
+  fireEvent.click(retry);
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(writes).toHaveBeenCalledTimes(2);
+  const [first, second] = writes.mock.calls;
+  expect(first![0]).toBe("/tasks/one/" + route);
+  expect(new Headers(first![1].headers).get("Idempotency-Key")).toBeTruthy();
+  expect(second).toEqual(first);
 });

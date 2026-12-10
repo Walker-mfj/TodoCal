@@ -20,6 +20,7 @@ type TaskInput struct {
 }
 type Task struct {
 	TaskInput
+	CanHideOverdue         bool       `json:"canHideOverdue,omitempty"`
 	OverdueOccurrences     int        `json:"overdueOccurrences,omitempty"`
 	ScheduledStartAt       *time.Time `json:"scheduledStartAt"`
 	ScheduledEndAt         *time.Time `json:"scheduledEndAt"`

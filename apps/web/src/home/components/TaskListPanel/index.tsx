@@ -1,5 +1,7 @@
 "use client";
 import { Alert } from "../../../shared/components/Alert";
+import { Switch } from "../../../shared/components/Switch";
+import { FormField } from "../../../shared/components/FormField";
 import { Select } from "../../../shared/components/Select";
 import { Button } from "../../../shared/components/Button";
 import { LoadingRegion } from "../../../shared/components/LoadingRegion";
@@ -19,6 +21,9 @@ import type { Task, Group } from "../../../shared/api/domainTypes";
 export function TaskListPanel({
   owner,
   tasks,
+  autoHideRecurring,
+  savingAutoHide,
+  onAutoHideChange,
   filteredEmpty,
   checkingEmpty,
   onClearFilters,
@@ -27,6 +32,7 @@ export function TaskListPanel({
   allGroups,
   disabled,
   complete,
+  setListVisibility,
   onOpen,
   onCreate,
   view,
@@ -35,6 +41,9 @@ export function TaskListPanel({
   setCursor,
 }: {
   owner: string;
+  autoHideRecurring: boolean;
+  savingAutoHide: boolean;
+  onAutoHideChange: (checked: boolean) => void;
   filteredEmpty: boolean;
   checkingEmpty: boolean;
   onClearFilters: () => void;
@@ -47,6 +56,7 @@ export function TaskListPanel({
   zone: string;
   allGroups: Group[];
   disabled: boolean;
+  setListVisibility: (task: Task, hide: boolean) => Promise<void>;
   complete: (task: Task) => void | Promise<unknown>;
   onOpen: (task: Task) => void;
   onCreate: () => void;
@@ -59,6 +69,18 @@ export function TaskListPanel({
     <section className={cx("task-list-card")}>
       <div className={cx("list-heading")}>
         <h2>Your tasks</h2>
+        <FormField
+          layout="checkbox"
+          className={cx("auto-hide")}
+          label="Auto-hide past recurring tasks"
+          title="Hide unfinished recurring tasks after their day and scheduled end. Find them in Hidden tasks or on the calendar."
+        >
+          <Switch
+            checked={autoHideRecurring}
+            onCheckedChange={onAutoHideChange}
+            disabled={disabled || savingAutoHide}
+          />
+        </FormField>
         <Select
           aria-label="Task view"
           value={view}
@@ -69,6 +91,7 @@ export function TaskListPanel({
             ["today", "Today"],
             ["upcoming", "Upcoming"],
             ["overdue", "Overdue"],
+            ["hidden", "Hidden tasks"],
             ["unscheduled", "Unscheduled"],
             ["previously-unfinished", "Previously unfinished"],
           ].map(([v, l]) => (
@@ -105,13 +128,17 @@ export function TaskListPanel({
           zone={zone}
           groups={allGroups}
           disabled={disabled}
+          hiddenView={view === "hidden"}
+          setListVisibility={setListVisibility}
           complete={complete}
           onOpen={onOpen}
         />
       ) : (
         <div className={cx("empty-state")}>
           <ListTodo size={30} />
-          {filteredEmpty ? (
+          {view === "hidden" ? (
+            <h3>No hidden tasks match this view.</h3>
+          ) : filteredEmpty ? (
             <>
               <h3>No tasks match this view.</h3>
               <p>

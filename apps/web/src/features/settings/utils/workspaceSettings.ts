@@ -7,8 +7,18 @@ export type WorkspaceDraft =
 type Request = Update["requestBody"]["content"]["application/json"];
 // The editor submits both groups in full. revision is read-only in the API.
 export type WorkspaceBody = {
-  settings: Required<Omit<Request["settings"], "timerSound" | "soundVolume">> &
-    Partial<Pick<Request["settings"], "timerSound" | "soundVolume">>;
+  settings: Required<
+    Omit<
+      Request["settings"],
+      "timerSound" | "soundVolume" | "autoHideRecurring"
+    >
+  > &
+    Partial<
+      Pick<
+        Request["settings"],
+        "timerSound" | "soundVolume" | "autoHideRecurring"
+      >
+    >;
   notifications: Omit<Request["notifications"], "revision">;
 };
 
@@ -35,6 +45,7 @@ export function validWorkspaceBody(
       [
         "timezone",
         "appearance",
+        "autoHideRecurring",
         "focusMinutes",
         "shortBreakMinutes",
         "longBreakMinutes",
@@ -49,6 +60,8 @@ export function validWorkspaceBody(
     Number.isSafeInteger(settings["focusMinutes"]) &&
     Number.isSafeInteger(settings["shortBreakMinutes"]) &&
     Number.isSafeInteger(settings["longBreakMinutes"]) &&
+    (settings["autoHideRecurring"] === undefined ||
+      typeof settings["autoHideRecurring"] === "boolean") &&
     typeof settings["sound"] === "boolean" &&
     (settings["timerSound"] === undefined ||
       timerSounds.some((sound) => sound.value === settings["timerSound"])) &&

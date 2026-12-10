@@ -137,9 +137,13 @@ it("shows the canonical response and keeps ordinary drafts out of storage", asyn
     sessionStorage.getItem("focus:form:canonical-response:workspace-settings"),
   ).toBeNull();
 });
-it("persists Light/Dark with the account revision", async () => {
+it("persists workspace preferences with the account revision", async () => {
   const save = vi.fn().mockResolvedValue({
-    settings: { ...settings, appearance: "dark", revision: 5 },
+    settings: {
+      ...settings,
+      appearance: "dark",
+      revision: 5,
+    },
     notifications: { ...notifications.preferences, revision: 3 },
   });
   const publishSettings = vi.fn();
@@ -170,7 +174,10 @@ it("persists Light/Dark with the account revision", async () => {
   await waitFor(() =>
     expect(publishSettings).toHaveBeenCalledWith(
       "owner",
-      expect.objectContaining({ appearance: "dark", revision: 5 }),
+      expect.objectContaining({
+        appearance: "dark",
+        revision: 5,
+      }),
     ),
   );
   const toast = await screen.findByText("Changes saved.");

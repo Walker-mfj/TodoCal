@@ -98,6 +98,7 @@ function sameSettings(a: Settings, b: Settings) {
     a.focusMinutes === b.focusMinutes &&
     a.shortBreakMinutes === b.shortBreakMinutes &&
     a.longBreakMinutes === b.longBreakMinutes &&
+    !!a.autoHideRecurring === !!b.autoHideRecurring &&
     a.sound === b.sound &&
     (a.timerSound ?? "classic") === (b.timerSound ?? "classic") &&
     (a.soundVolume ?? 75) === (b.soundVolume ?? 75)

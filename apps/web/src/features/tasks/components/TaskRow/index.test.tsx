@@ -74,3 +74,27 @@ it.each([
     });
   },
 );
+
+it("offers hide for unscheduled tasks and show in the hidden list", () => {
+  const visibility = vi.fn().mockResolvedValue(undefined);
+  const props = {
+    task: {
+      id: "past",
+      title: "Walk",
+      status: "incomplete",
+      priority: "low",
+    } as any,
+    onOpen: vi.fn(),
+    setListVisibility: visibility,
+  };
+  const { rerender } = render(<TaskRow {...props} />);
+  const hide = screen.getByRole("button", { name: "Hide Walk" });
+  expect(hide).toHaveAttribute("title", "Hide from task list");
+  fireEvent.click(hide);
+  expect(visibility).toHaveBeenCalledWith(props.task, true);
+  rerender(<TaskRow key="hidden" {...props} hiddenView />);
+  const show = screen.getByRole("button", { name: "Show Walk" });
+  expect(show).toHaveAttribute("title", "Show in task list");
+  fireEvent.click(show);
+  expect(visibility).toHaveBeenCalledWith(props.task, false);
+});

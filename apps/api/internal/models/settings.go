@@ -1,6 +1,7 @@
 package models
 
 type SettingsInput struct {
+	AutoHideRecurring bool   `json:"autoHideRecurring"`
 	SoundVolume       int    `json:"soundVolume"`
 	TimerSound        string `json:"timerSound"`
 	Timezone          string `json:"timezone"`

@@ -323,6 +323,7 @@ paths:
           - overdue
           - unscheduled
           - previously-unfinished
+          - hidden
     post:
       operationId: createTask
       responses:
@@ -537,6 +538,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Task'
+        default:
+          $ref: '#/components/responses/Error'
+  /tasks/{id}/visibility/{action}:
+    parameters:
+    - $ref: '#/components/parameters/ResourceID'
+    - in: path
+      name: action
+      required: true
+      schema:
+        type: string
+        enum: [hide, show]
+    post:
+      operationId: setTaskListVisibility
+      description: Hide the selected occurrence from the task list or show hidden occurrences of its series.
+      parameters:
+      - $ref: '#/components/parameters/CSRF'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Visibility saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        default:
+          $ref: '#/components/responses/Error'
+  /tasks/{id}/overdue/{action}:
+    parameters:
+    - $ref: '#/components/parameters/ResourceID'
+    - in: path
+      name: action
+      required: true
+      schema:
+        type: string
+        enum: [hide, show]
+    post:
+      operationId: setOverdueVisibility
+      description: Hide or show unfinished past dates for this task or its series in the grouped task list.
+      parameters:
+      - $ref: '#/components/parameters/CSRF'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Visibility saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
         default:
           $ref: '#/components/responses/Error'
   /tasks/{id}/completion:
@@ -1201,6 +1256,9 @@ components:
         sound:
           type: boolean
           default: true
+        autoHideRecurring:
+          type: boolean
+          description: Hide unfinished recurring occurrences after their local day and scheduled end.
         soundVolume:
           type: integer
           minimum: 0
@@ -1465,6 +1523,9 @@ components:
         actualFocusSeconds:
           type: integer
           minimum: 0
+        canHideOverdue:
+          type: boolean
+          description: The grouped row represents an unfinished occurrence dated before today.
         overdueOccurrences:
           type: integer
           minimum: 0
@@ -1701,6 +1762,9 @@ components:
         sound:
           type: boolean
           default: true
+        autoHideRecurring:
+          type: boolean
+          description: Hide unfinished recurring occurrences after their local day and scheduled end.
         soundVolume:
           type: integer
           minimum: 0

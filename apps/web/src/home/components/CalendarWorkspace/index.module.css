@@ -21,7 +21,7 @@
 }
 .empty-add {
   width: 100%;
-  margin-bottom: 12px;
+  margin-block: 12px;
 }
 
 .footer :global(.progress-legend) {

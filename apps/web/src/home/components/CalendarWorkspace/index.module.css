@@ -143,3 +143,11 @@
 .unscheduled-content :global(.task-open) {
   cursor: grab;
 }
+.unscheduled-section:has([data-schedule-drag]) {
+  opacity: 0;
+  pointer-events: none;
+}
+/* Dropping on the original title cancels the drag, even over the calendar. */
+.unscheduled-section [data-schedule-drag] :global(.task-open) {
+  pointer-events: auto;
+}

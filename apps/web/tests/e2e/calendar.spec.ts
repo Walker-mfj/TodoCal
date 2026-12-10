@@ -666,9 +666,26 @@ test("drag tasks both ways between Without a date and the calendar, and reorder 
   await list.locator("summary").click();
   await expect(titles).toHaveText([...before].reverse());
 
-  await list
-    .getByRole("button", { name: /^Plan outline/ })
-    .dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
+  const title = list.getByRole("button", { name: /^Plan outline/ });
+  const origin = (await title.boundingBox())!;
+  const startX = origin.x + origin.width / 2;
+  const startY = origin.y + origin.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 24, startY - 24, { steps: 4 });
+  await expect(list).toHaveCSS("opacity", "0");
+  await page.mouse.move(startX, startY, { steps: 4 });
+  await page.mouse.up();
+  await expect(list).toHaveCSS("opacity", "1");
+  await expect(title).toBeVisible();
+  const closeDetails = page.getByRole("button", { name: "Close details" });
+  await expect(closeDetails).toHaveCount(0);
+  expect((await endpoint(first.id)).scheduledDate).toBeNull();
+  await title.click();
+  await expect(closeDetails).toBeVisible();
+  await closeDetails.click();
+  await list.locator("summary").click();
+  await title.dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
   await expect
     .poll(async () => (await endpoint(first.id)).scheduledDate)
     .toBe(auth.today);

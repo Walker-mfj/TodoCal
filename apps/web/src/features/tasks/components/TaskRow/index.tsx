@@ -57,6 +57,9 @@ export function TaskRow({
       }),
     });
     const finishDrag = () => row.removeAttribute("data-schedule-drag");
+    drag.dragging.emitter.on("pointerdown", () => {
+      wasScheduleDrag.current = false;
+    });
     drag.dragging.emitter.on("dragstart", () => {
       wasScheduleDrag.current = true;
       row.setAttribute("data-schedule-drag", "");
@@ -99,11 +102,9 @@ export function TaskRow({
             ? "Drag to schedule; or open task to edit its date"
             : undefined
         }
-        onPointerDown={() => {
-          wasScheduleDrag.current = false;
-        }}
         onClick={(event) => {
-          if (event.detail === 0 || !wasScheduleDrag.current) return onOpen();
+          if (!canDrag || event.detail === 0 || !wasScheduleDrag.current)
+            return onOpen();
         }}
       >
         <strong>{task.title}</strong>

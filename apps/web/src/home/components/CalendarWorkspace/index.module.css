@@ -159,6 +159,9 @@
   background: var(--color-panel);
   color: var(--color-accent);
 }
+.unscheduled-content:has([data-drop-preview]) [data-task-order-id] > * {
+  pointer-events: none;
+}
 :global(body):has(.unscheduled-section [data-drop-preview])
   :global(.fc-event-dragging) {
   visibility: hidden;

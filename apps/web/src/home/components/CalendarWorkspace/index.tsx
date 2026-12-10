@@ -2,7 +2,13 @@
 import { Collapsible } from "../../../shared/components/Collapsible";
 import { Alert } from "../../../shared/components/Alert";
 import { Button } from "../../../shared/components/Button";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
 import { OrderedTasks } from "../TaskListPanel/orderedTasks";
@@ -57,8 +63,47 @@ export function CalendarWorkspace({
 }) {
   const section = useRef<HTMLDetailsElement>(null);
   const [slot, setSlot] = useState<{ before: string | null } | null>(null);
+  const previousTops = useRef(new Map<HTMLElement, number>());
+  useLayoutEffect(() => {
+    // Animate the content; the outer rows stay at their final drop coordinates.
+    const animations: Animation[] = [];
+    for (const [content, previousTop] of previousTops.current) {
+      if (!content.isConnected) continue;
+      const distance = previousTop - content.getBoundingClientRect().top;
+      if (distance)
+        animations.push(
+          content.animate(
+            [
+              { transform: `translateY(${distance}px)` },
+              { transform: "translateY(0)" },
+            ],
+            { duration: 150, easing: "ease-out" },
+          ),
+        );
+    }
+    previousTops.current.clear();
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [slot]);
   useEffect(() => {
     if (!dragTask || taskActionsDisabled) return;
+    const changeSlot = (before: string | null | undefined) => {
+      const panel = section.current;
+      const preview = panel?.querySelector<HTMLElement>("[data-drop-preview]");
+      const next = before === null ? "" : before;
+      if (!panel || preview?.dataset["beforeTask"] === next) return;
+      previousTops.current.clear();
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        for (const content of panel.querySelectorAll<HTMLElement>(
+          "[data-task-order-id] > *",
+        )) {
+          previousTops.current.set(
+            content,
+            content.getBoundingClientRect().top,
+          );
+        }
+      }
+      setSlot(before === undefined ? null : { before });
+    };
     const track = (event: MouseEvent | TouchEvent) => {
       if ("buttons" in event && !event.buttons) return;
       const point = "touches" in event ? event.touches[0] : event;
@@ -72,7 +117,7 @@ export function CalendarWorkspace({
         ? hit.closest<HTMLElement>("[data-unschedule-target]")
         : null;
       if (!target) {
-        setSlot(null);
+        changeSlot(undefined);
         return;
       }
       if (target.hasAttribute("data-drop-preview")) return;
@@ -84,7 +129,7 @@ export function CalendarWorkspace({
           row = row.nextElementSibling;
       }
       const before = row?.getAttribute("data-task-order-id") ?? null;
-      setSlot((current) => (current?.before === before ? current : { before }));
+      changeSlot(before);
     };
     document.addEventListener("mousemove", track, true);
     document.addEventListener("touchmove", track, true);

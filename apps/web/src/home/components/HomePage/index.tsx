@@ -6,7 +6,7 @@ import { ToastProvider, ToastNotice } from "../../../shared/components/Toast";
 import type { CalendarDraft } from "../../../features/calendar";
 import { useConfirm } from "../../../shared/components/AppDialog";
 import { sessionStore } from "../../../shared/utils/sessionStorage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import { useDayReport, type PeriodReport } from "../../../features/analytics";
 import { useFocus } from "../../../features/focus";
@@ -189,6 +189,13 @@ function AccountWorkspace() {
   const calendar = useOwnedQuery<CalendarRange>(
     "calendar",
     `/calendar?from=${page === "progress" ? reportFrom : range.from}&to=${page === "progress" ? reportTo : range.to}`,
+  );
+  const calendarDays = useMemo(
+    () => [
+      ...(calendar.data?.days ?? []),
+      ...(calendar.data?.overlappingHistory ?? []),
+    ],
+    [calendar.data?.days, calendar.data?.overlappingHistory],
   );
   const groups = useOwnedQuery<{ items: Group[] }>("groups", "/groups");
   const todayReport = useDayReport(
@@ -617,10 +624,7 @@ function AccountWorkspace() {
                   ? draftPreview
                   : null
               }
-              days={[
-                ...(calendar.data?.days || []),
-                ...(calendar.data?.overlappingHistory || []),
-              ]}
+              days={calendarDays}
               tasks={calendar.data?.tasks}
               groups={allGroups}
               today={date}

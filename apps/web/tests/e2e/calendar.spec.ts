@@ -776,6 +776,48 @@ test("insert a calendar task between backlog rows at the preview position", asyn
   );
   const preview = list.locator("[data-drop-preview]");
   await expect(preview).toHaveText(source.title);
+  await rows.evaluateAll((elements) =>
+    Promise.all(
+      elements.flatMap((el) =>
+        el
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished),
+      ),
+    ).then(() => undefined),
+  );
+  const third = (await rows.nth(2).boundingBox())!;
+  const rowAnimations = page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("[data-task-order-id] > *")).some(
+      (element) =>
+        element
+          .getAnimations()
+          .some((animation) => animation.playState === "running"),
+    ),
+  );
+  await page.mouse.move(
+    third.x + third.width / 2,
+    third.y + third.height * 0.75,
+  );
+  await expect(preview).toHaveAttribute(
+    "data-before-task",
+    (await rows.nth(3).getAttribute("data-task-order-id"))!,
+  );
+  await rowAnimations;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(
+    first.x + first.width / 2,
+    first.y + first.height * 0.75,
+  );
+  await expect(preview).toHaveAttribute(
+    "data-before-task",
+    (await rows.nth(1).getAttribute("data-task-order-id"))!,
+  );
+  expect(
+    await rows.evaluateAll(
+      (elements) =>
+        elements.flatMap((el) => el.getAnimations({ subtree: true })).length,
+    ),
+  ).toBe(0);
   const expected = [original[0]!, source.title, ...original.slice(1)];
   const displayed = list.locator(".task-open strong, [data-drop-preview]");
   await expect(displayed).toHaveText(expected);
@@ -790,4 +832,51 @@ test("insert a calendar task between backlog rows at the preview position", asyn
   await page.reload();
   await list.locator("summary").click();
   await expect(titles).toHaveText(expected);
+});
+
+test("open a task from the backlog and calendar with a single activation", async ({
+  page,
+  auth,
+}) => {
+  const backlog = await auth.send("/tasks", { title: "Backlog details" });
+  const scheduled = await auth.send("/tasks", {
+    title: "Calendar details",
+    scheduledDate: auth.today,
+  });
+  await page.reload();
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/focus"))
+      requests.push(new URL(request.url()).pathname);
+  });
+  const list = page.locator(".unscheduled-section");
+  await list.locator("summary").click();
+  await list.getByRole("button", { name: /^Backlog details/ }).click();
+  const panel = page.getByRole("complementary", { name: "Task details" });
+  await expect(
+    panel.getByRole("heading", { name: "Backlog details" }),
+  ).toBeVisible();
+  await panel.getByRole("button", { name: "Close details" }).click();
+  const event = page
+    .locator(".fc-event")
+    .filter({ hasText: "Calendar details" });
+  await event.click();
+  await expect(
+    panel.getByRole("heading", { name: "Calendar details" }),
+  ).toBeVisible();
+  expect(
+    requests.filter((path) => path.endsWith(`/${backlog.id}/focus`)),
+  ).toHaveLength(1);
+  await expect
+    .poll(
+      () =>
+        requests.filter((path) => path.endsWith(`/${scheduled.id}/focus`))
+          .length,
+    )
+    .toBe(1);
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await event.press("Enter");
+  await expect(
+    panel.getByRole("heading", { name: "Calendar details" }),
+  ).toBeVisible();
 });

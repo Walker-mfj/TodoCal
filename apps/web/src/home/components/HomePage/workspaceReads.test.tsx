@@ -141,7 +141,9 @@ function workspace(
   };
 }
 async function selectDayTask() {
-  fireEvent.click(await screen.findByRole("button", { name: /View day/ }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open calendar day" }),
+  );
   fireEvent.click(
     await screen.findByRole("button", { name: /Snapshot title/ }),
   );

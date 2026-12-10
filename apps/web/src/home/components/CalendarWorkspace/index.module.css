@@ -1,62 +1,39 @@
 .calendar-card {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-panel);
-  overflow: hidden;
-}
-.calendar-card > :global(.day-strip) {
-  padding: 16px;
-  border-bottom: 1px solid var(--color-border);
-}
-.section-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-.section-title h2 {
-  font-size: 17px;
-}
-.section-title button {
-  font-size: 11px;
-}
-.unscheduled-section {
-  padding-top: 28px;
-}
-.unscheduled-section > :global(.muted) {
-  font-size: 12px;
-}
-.empty-add {
-  border: 1px dashed var(--color-border);
-  width: 100%;
-  font-size: 12px;
-  color: var(--color-muted);
-  padding: 20px;
-  background: transparent;
-}
-@media (max-width: 480px) {
-  .calendar-card {
-    padding: 12px;
-    min-width: 0;
-  }
-}
-:global(.calendar-workspace) .calendar-card {
   flex: 1 1 0;
-  min-height: 260px;
   display: flex;
   flex-direction: column;
-  padding: 16px;
+  min-height: 260px;
+  min-width: 0;
 }
-:global(.calendar-workspace) .unscheduled-section {
-  padding: 0;
-  margin-top: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-panel);
+.footer {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+.calendar-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.empty-add {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.footer :global(.progress-legend) {
+  grid-column: 2;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  padding: 2px 0;
+  gap: 4px 10px;
+  font-size: 10px;
 }
 .unscheduled-section summary {
-  padding: 12px 16px;
+  padding: 8px 12px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -64,35 +41,105 @@
   color: var(--color-muted);
   margin-left: 8px;
 }
-.unscheduled-content {
-  max-height: 180px;
-  overflow-y: auto;
-  padding: 0 16px 12px;
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px 10px;
+  border-bottom: 1px solid var(--color-border);
 }
-.unscheduled-content .section-title {
-  margin-bottom: 8px;
-}
-.unscheduled-content .section-title h2 {
-  display: none;
-}
-.unscheduled-content > :global(.muted) {
+.list-toolbar p {
+  margin: 0;
+  color: var(--color-muted);
   font-size: 12px;
 }
-@media (max-width: 600px) {
-  :global(.calendar-workspace) .calendar-card {
-    padding: 8px;
+.view-all {
+  flex: none;
+  padding: 5px 8px;
+  color: var(--color-accent);
+  font-size: 12px;
+}
+.unscheduled-content {
+  max-height: min(42dvh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px;
+}
+.unscheduled-content :global(.task-row) {
+  padding: 9px 4px;
+}
+.unscheduled-content :global(.task-open) strong {
+  font-size: 14px;
+}
+.unscheduled-content :global(.task-row.completed) {
+  background: transparent;
+}
+.unscheduled-content :global(.task-row):last-child {
+  border-bottom: 0;
+}
+.unscheduled-content :global(.task-row):focus-within {
+  background: var(--color-accent-soft);
+}
+@media (hover: hover) {
+  .unscheduled-content :global(.task-row):hover {
+    background: var(--color-accent-soft);
   }
 }
-@media (max-width: 480px) {
-  .section-heading {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
+.footer {
+  position: relative;
+  min-height: 54px;
 }
-
-.calendar-retry {
-  display: flex;
-  flex-wrap: wrap;
+.unscheduled-section {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.unscheduled-section:not([open]) {
+  justify-self: start;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.unscheduled-section:not([open]) summary {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 32px;
+  padding: 4px 7px 4px 11px;
+  border-radius: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.unscheduled-section:not([open]) summary::-webkit-details-marker {
+  display: none;
+}
+.unscheduled-section:not([open]) summary span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 5px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--color-panel);
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.unscheduled-section[open] {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 26;
+  box-shadow: 0 -4px 20px var(--color-shadow-soft);
+}
+
+.unscheduled-content :global(.task-row:has(.drag-handle) .task-open) {
+  cursor: grab;
+}
+/* Keep the source mounted while FullCalendar hit-tests the grid beneath it. */
+:global(body:has(> .fc-event-dragging:is(.drag-handle, .task-open)))
+  .unscheduled-section[open] {
+  opacity: 0;
+  pointer-events: none;
 }

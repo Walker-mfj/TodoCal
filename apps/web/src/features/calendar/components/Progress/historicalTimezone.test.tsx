@@ -61,7 +61,6 @@ it("keeps unsupported snapshot calendar events visible but not draggable", () =>
   const events = calendarEvents({
     days: [day],
     groups: [],
-    filter: () => true,
     disabled: false,
     zone: "Asia/Tokyo",
   });

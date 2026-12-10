@@ -44,9 +44,7 @@ test("account popover contains focus toggle and sign out, dismisses and works co
   ).toBeVisible();
   await trigger.click();
   await expect(panel.getByRole("switch")).toBeVisible();
-  await page
-    .getByRole("heading", { name: "A week with room to focus." })
-    .click();
+  await page.locator(".fc-toolbar-title").click();
   await expect(panel).toBeHidden();
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await page.reload();

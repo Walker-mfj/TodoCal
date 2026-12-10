@@ -23,23 +23,13 @@
     display: none;
   }
 }
-:global(.calendar-workspace) .workspace-heading {
-  margin-bottom: 16px;
-}
-:global(.calendar-workspace) .workspace-heading h1 {
-  font-size: 26px;
-}
-:global(.calendar-workspace) .workspace-heading :global(.muted) {
-  display: none;
-}
-@media (max-width: 600px) {
-  :global(.calendar-workspace) .workspace-heading h1 {
-    font-size: 20px;
-  }
-}
 @media (max-width: 480px) {
   .workspace-header {
     flex-wrap: wrap;
     gap: 12px;
   }
+}
+
+.calendar-date p {
+  margin: 0 0 8px;
 }

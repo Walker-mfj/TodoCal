@@ -48,7 +48,3 @@
     max-width: 100%;
   }
 }
-:global(.calendar-workspace) .filters {
-  margin-bottom: 14px;
-  gap: 8px;
-}

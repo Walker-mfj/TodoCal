@@ -20,16 +20,20 @@ export function DailyProgress({
   day,
   onOpen,
   error,
+  compact = false,
 }: {
   day?: Day | undefined;
   error?: unknown;
+  compact?: boolean;
   onOpen: (date: string) => void;
 }) {
   if (!day && error)
     return <section role="alert">Unable to load today’s progress.</section>;
   if (!day)
     return (
-      <section className={cx("progress-hero")}>
+      <section
+        className={cx(compact ? "progress-hero compact" : "progress-hero")}
+      >
         <LoadingRegion label="Loading today’s progress…" layout="block">
           <span className={styles["progress-skeleton"]}>
             <Skeleton
@@ -39,9 +43,11 @@ export function DailyProgress({
             />
             <span className={styles["progress-skeleton-copy"]}>
               <Skeleton width="105px" height={9} />
-              <span className={styles["progress-skeleton-title"]}>
-                <Skeleton width="240px" height={17} />
-              </span>
+              {!compact && (
+                <span className={styles["progress-skeleton-title"]}>
+                  <Skeleton width="240px" height={17} />
+                </span>
+              )}
               <Skeleton width="260px" height={12} />
             </span>
             <Skeleton width={64} height={12} />
@@ -57,14 +63,20 @@ export function DailyProgress({
         : "A fresh start, at your own pace.";
   return (
     <section
-      className={cx(`progress-hero ${progressLevel(completionRatio(day))}`)}
+      className={cx(
+        `progress-hero ${compact ? "compact" : ""} ${progressLevel(completionRatio(day))}`,
+      )}
     >
-      <Ring value={day.percentage} ratio={completionRatio(day)} />
+      <Ring
+        value={day.percentage}
+        ratio={completionRatio(day)}
+        small={compact}
+      />
       <div>
         <p className={cx("eyebrow")}>
           TODAY · {dateLabel(day.date, "EEE, MMM d")}
         </p>
-        <h2>{title}</h2>
+        {!compact && <h2>{title}</h2>}
         <p>
           {day.planned
             ? `${day.completed} of ${day.planned} tasks complete. ${day.percentage === 100 ? "Enjoy a well-earned pause." : "Every small step counts."}`

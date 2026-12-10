@@ -28,7 +28,6 @@ it("moves today's highlight at midnight and keeps navigation on the selected wee
         onRange={vi.fn()}
         onTask={vi.fn()}
         onCreate={vi.fn()}
-        filter={() => true}
         disabled={false}
         onSchedule={vi.fn()}
         onScheduleError={vi.fn()}
@@ -87,7 +86,6 @@ it.each([false, true])(
         onRange={vi.fn()}
         onTask={vi.fn()}
         onCreate={vi.fn()}
-        filter={() => true}
         disabled={false}
         onSchedule={vi.fn()}
         onScheduleError={vi.fn()}

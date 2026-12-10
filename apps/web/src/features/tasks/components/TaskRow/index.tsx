@@ -20,6 +20,7 @@ export function TaskRow({
   historical = false,
   reorderHandle,
   summarizeSeries = false,
+  showSchedule = true,
   onOpen,
   onComplete,
   disabled = false,
@@ -31,7 +32,8 @@ export function TaskRow({
   historical?: boolean;
   reorderHandle?: ReactNode;
   summarizeSeries?: boolean;
-  onOpen: () => void;
+  showSchedule?: boolean;
+  onOpen: () => void | Promise<void>;
   onComplete?: (task: Task) => void | Promise<unknown>;
   disabled?: boolean;
   draggable?: boolean;
@@ -43,7 +45,7 @@ export function TaskRow({
   useEffect(() => {
     if (!canDrag || !element.current) return;
     const drag = new Draggable(element.current, {
-      itemSelector: ".drag-handle",
+      itemSelector: ".drag-handle, .task-open",
       eventData: () => ({
         title: task.title,
         duration: "00:30:00",
@@ -88,37 +90,44 @@ export function TaskRow({
       )}
       <Button className={cx("task-open")} onClick={onOpen}>
         <strong>{task.title}</strong>
-        <span className={cx("task-meta")}>
-          <span>
-            {schedule.scheduledDate || "Unscheduled"}
-            {schedule.startTime && (
-              <>
-                {" · "}
-                {schedule.startTime}–
-                {schedule.scheduledEndDate !== schedule.scheduledDate &&
-                  `${schedule.scheduledEndDate} · `}
-                {schedule.endTime}
-              </>
+        {(showSchedule || group || summarizeSeries) && (
+          <span className={cx("task-meta")}>
+            {showSchedule && (
+              <span>
+                {schedule.scheduledDate || "Unscheduled"}
+                {schedule.startTime && (
+                  <>
+                    {" · "}
+                    {schedule.startTime}–
+                    {schedule.scheduledEndDate !== schedule.scheduledDate &&
+                      `${schedule.scheduledEndDate} · `}
+                    {schedule.endTime}
+                  </>
+                )}
+                {summarizeSeries &&
+                  task.recurrenceCadence &&
+                  ` · ${recurrenceSummary(task.recurrenceCadence, task.recurrenceIntervalDays ?? undefined)}`}
+                {summarizeSeries &&
+                  !!task.overdueOccurrences &&
+                  ` · ${task.overdueOccurrences} overdue`}
+                {compatibleZone === null &&
+                  ` · Saved schedule (${zone}); update your browser for timezone calculations.`}
+              </span>
             )}
-            {summarizeSeries &&
-              task.recurrenceCadence &&
-              ` · ${recurrenceSummary(task.recurrenceCadence, task.recurrenceIntervalDays ?? undefined)}`}
-            {summarizeSeries &&
-              !!task.overdueOccurrences &&
-              ` · ${task.overdueOccurrences} overdue`}
-            {compatibleZone === null &&
-              ` · Saved schedule (${zone}); update your browser for timezone calculations.`}
+            {(group || (summarizeSeries && !task.groupId)) && (
+              <span
+                className={cx("task-group")}
+                title={group?.name ?? "No group"}
+              >
+                <i
+                  aria-hidden="true"
+                  style={{ backgroundColor: group?.color }}
+                />
+                {group?.name ?? "No group"}
+              </span>
+            )}
           </span>
-          {(group || (summarizeSeries && !task.groupId)) && (
-            <span
-              className={cx("task-group")}
-              title={group?.name ?? "No group"}
-            >
-              <i aria-hidden="true" style={{ backgroundColor: group?.color }} />
-              {group?.name ?? "No group"}
-            </span>
-          )}
-        </span>
+        )}
       </Button>
       {task.status === "complete" && (
         <span className={cx("completed-label")}>Completed</span>

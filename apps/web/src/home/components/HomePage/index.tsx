@@ -138,10 +138,9 @@ function AccountWorkspace() {
     cursor,
     setCursor,
     params,
-    filter,
     clearTaskFilters,
     hasTaskFilters,
-  } = useTaskFilters(page === "tasks");
+  } = useTaskFilters();
   const editingTaskId = panel?.type === "edit" ? panel.task.id : undefined;
   const onDraftChange = useCallback(
     (draft: Draft) => {
@@ -154,7 +153,6 @@ function AccountWorkspace() {
   );
   const [recovery, setRecovery] = useState<RecoveryItem | null>(null);
   const [saveNotice, setSaveNotice] = useState("");
-  const [unscheduledOpen, setUnscheduledOpen] = useState(false);
   const [range, setRange] = useState(() => ({
     from: DateTime.fromISO(date).startOf("week").toISODate()!,
     to: DateTime.fromISO(date).startOf("week").plus({ weeks: 1 }).toISODate()!,
@@ -188,7 +186,9 @@ function AccountWorkspace() {
     `/calendar?from=${page === "progress" ? reportFrom : range.from}&to=${page === "progress" ? reportTo : range.to}`,
   );
   const groups = useOwnedQuery<{ items: Group[] }>("groups", "/groups");
-  const todayReport = useDayReport(date);
+  const todayReport = useDayReport(
+    page === "tasks" || page === "calendar" ? date : null,
+  );
   const day = useDayReport(panel?.type === "day" ? panel.date : null);
   const tasks = useOwnedQuery<{ items: Task[]; nextCursor: string | null }>(
     "tasks",
@@ -205,10 +205,11 @@ function AccountWorkspace() {
     "/tasks?limit=1",
     checkForTasks,
   );
+  const [unscheduledOpen, setUnscheduledOpen] = useState(false);
   const unscheduled = useOwnedQuery<{
     items: Task[];
     nextCursor: string | null;
-  }>("unscheduled", "/tasks?view=unscheduled&limit=20");
+  }>("unscheduled", "/tasks?view=unscheduled&status=incomplete&limit=20");
   const client = useQueryClient();
   const completionOptions = taskMutationOptions(
     account.user.id,
@@ -547,24 +548,25 @@ function AccountWorkspace() {
           </ToastNotice>
         )}
         {(page === "calendar" || page === "tasks") && (
-          <>
-            <DailyProgress
-              day={todayReport.data}
-              error={todayReport.error}
-              onOpen={(date) => openPanel({ type: "day", date })}
-            />
-            <TaskFilters
-              search={search}
-              setSearch={setSearch}
-              group={group}
-              setGroup={setGroup}
-              priority={priority}
-              setPriority={setPriority}
-              status={status}
-              setStatus={setStatus}
-              allGroups={allGroups}
-            />
-          </>
+          <DailyProgress
+            compact={page === "calendar"}
+            day={todayReport.data}
+            error={todayReport.error}
+            onOpen={(date) => openPanel({ type: "day", date })}
+          />
+        )}
+        {page === "tasks" && (
+          <TaskFilters
+            search={search}
+            setSearch={setSearch}
+            group={group}
+            setGroup={setGroup}
+            priority={priority}
+            setPriority={setPriority}
+            status={status}
+            setStatus={setStatus}
+            allGroups={allGroups}
+          />
         )}
         {page === "calendar" && (
           <CalendarWorkspace
@@ -573,14 +575,21 @@ function AccountWorkspace() {
             unscheduledOpen={unscheduledOpen}
             setUnscheduledOpen={setUnscheduledOpen}
             allGroups={allGroups}
-            filter={filter}
             taskActionsDisabled={
               !connected || completing || unconfirmed || scheduling.blocked
             }
             complete={complete}
-            onTask={(task) => openPanel({ type: "detail", task })}
-            onCreate={() => openPanel({ type: "new" })}
+            onTask={(task) => {
+              setUnscheduledOpen(false);
+              openPanel({ type: "detail", task });
+            }}
+            onCreate={() => {
+              setUnscheduledOpen(false);
+              openPanel({ type: "new" });
+            }}
             onViewAll={() => {
+              setUnscheduledOpen(false);
+              clearTaskFilters();
               setView("unscheduled");
               setPage("tasks");
             }}
@@ -628,7 +637,6 @@ function AccountWorkspace() {
                   setPanel({ ...panel, seed });
                 } else openPanel({ type: "new", seed });
               }}
-              filter={filter}
               disabled={
                 !connected ||
                 !!calendar.error ||
@@ -730,18 +738,11 @@ function AccountWorkspace() {
             setEditorState({ dirty: false, blocked: false });
             setPanel(null);
             if (!created) return;
-            if (!created.scheduledDate) setUnscheduledOpen(true);
-            if (page === "calendar") {
-              setSearch("");
-              setGroup("");
-              setPriority("");
-              setStatus("");
-            }
+            if (page === "calendar" && !created.scheduledDate)
+              setUnscheduledOpen(true);
             setSaveNotice(
               created.scheduledDate
-                ? page === "calendar"
-                  ? "Task created. Calendar filters cleared to show your new task."
-                  : "Task created."
+                ? "Task created."
                 : "Task created in Unscheduled. Add a scheduled date to place it on the calendar.",
             );
           }}

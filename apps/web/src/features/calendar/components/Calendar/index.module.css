@@ -1,6 +1,6 @@
 .calendar-wrap {
   --calendar-slot-height: 27px;
-  padding: 18px 14px 0;
+  padding: 0;
 }
 :where(.calendar-wrap) :global(.fc) {
   --fc-border-color: var(--color-border);
@@ -146,20 +146,16 @@
 }
 .month-day-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 4px;
+  justify-items: center;
+  gap: 2px;
   min-width: 0;
 }
-.month-day-number {
-  grid-column: 2;
+.calendar-wrap :global(.fc-timegrid .fc-daygrid-day-frame) {
+  min-height: 42px;
 }
-.month-day-heading :global(.calendar-progress) {
-  grid-column: 3;
-  justify-self: end;
-  min-width: 0;
-  margin: 0;
-  padding: 2px 0;
+.calendar-wrap :global(.fc-timegrid .fc-daygrid-event) {
+  padding: 5px;
+  margin-block: 2px;
 }
 @media (max-width: 1000px) {
   .calendar-wrap {

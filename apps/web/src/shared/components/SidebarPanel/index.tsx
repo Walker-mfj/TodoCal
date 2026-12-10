@@ -19,7 +19,7 @@ export function SidebarPanel({
   children,
 }: {
   label: string;
-  eyebrow: string;
+  eyebrow?: string;
   title?: string;
   closeLabel?: string;
   className?: string;
@@ -67,7 +67,7 @@ export function SidebarPanel({
     >
       <div className={cx("panel-heading")}>
         <div>
-          <p className={cx("eyebrow")}>{eyebrow}</p>
+          {eyebrow && <p className={cx("eyebrow")}>{eyebrow}</p>}
           {title && <h2>{title}</h2>}
         </div>
         <Button

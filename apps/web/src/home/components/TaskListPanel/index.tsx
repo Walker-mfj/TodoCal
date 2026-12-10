@@ -13,11 +13,16 @@ import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { ListTodo } from "lucide-react";
-import { TaskRow } from "../../../features/tasks";
+import { OrderedTasks } from "./orderedTasks";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type { Task, Group } from "../../../shared/api/domainTypes";
 export function TaskListPanel({
+  owner,
   tasks,
+  filteredEmpty,
+  checkingEmpty,
+  onClearFilters,
+  status,
   zone,
   allGroups,
   disabled,
@@ -29,6 +34,11 @@ export function TaskListPanel({
   cursor,
   setCursor,
 }: {
+  owner: string;
+  filteredEmpty: boolean;
+  checkingEmpty: boolean;
+  onClearFilters: () => void;
+  status: string;
   tasks: {
     data?: { items: Task[]; nextCursor: string | null } | undefined;
     isPending: boolean;
@@ -68,7 +78,7 @@ export function TaskListPanel({
           ))}
         </Select>
       </div>
-      {tasks.isPending ? (
+      {tasks.isPending || checkingEmpty ? (
         <div>
           <LoadingRegion label="Loading tasks…" layout="block">
             <SkeletonStack gap="md">
@@ -88,23 +98,38 @@ export function TaskListPanel({
       ) : tasks.error ? (
         <Alert tone="error">{errorMessage(tasks.error)}</Alert>
       ) : tasks.data?.items.length ? (
-        tasks.data.items.map((t) => (
-          <TaskRow
-            key={t.id}
-            task={t}
-            zone={zone}
-            groups={allGroups}
-            disabled={disabled}
-            onComplete={complete}
-            onOpen={() => onOpen(t)}
-          />
-        ))
+        <OrderedTasks
+          key={owner}
+          owner={owner}
+          items={tasks.data.items}
+          zone={zone}
+          groups={allGroups}
+          disabled={disabled}
+          complete={complete}
+          onOpen={onOpen}
+        />
       ) : (
         <div className={cx("empty-state")}>
           <ListTodo size={30} />
-          <h3>A little space to begin.</h3>
-          <p>No tasks match this view.</p>
-          <Button onClick={() => onCreate()}>Add your first task</Button>
+          {filteredEmpty ? (
+            <>
+              <h3>No tasks match this view.</h3>
+              <p>
+                {status === "complete" &&
+                (view === "previously-unfinished" || view === "overdue")
+                  ? "This view only includes unfinished tasks. Choose Active or clear your filters."
+                  : "Try a different search or clear your filters to see all tasks."}
+              </p>
+              <Button onClick={onClearFilters}>Clear filters</Button>
+            </>
+          ) : cursor ? (
+            <h3>No more tasks on this page.</h3>
+          ) : (
+            <>
+              <h3>No tasks yet</h3>
+              <Button onClick={onCreate}>Add your first task</Button>
+            </>
+          )}
         </div>
       )}
       <div className={cx("pagination")}>

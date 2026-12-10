@@ -163,13 +163,17 @@ func ListTasksCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, 
 		return nil, e
 	}
 	today := now.In(loc).Format("2006-01-02")
-	items, e := repository.ListTasks(ctx, tx, p.ID, cursor, q.Get("search"), priority, status, group, view, today, now, limit+1)
+	grouped := q.Get("groupSeries") == "true"
+	items, e := repository.ListTasks(ctx, tx, p.ID, cursor, q.Get("search"), priority, status, group, view, today, now, limit+1, grouped)
 	if e != nil {
 		return nil, e
 	}
 	var next *string
 	if len(items) > limit {
 		v := items[limit-1].ID
+		if grouped && items[limit-1].SeriesID != nil {
+			v = *items[limit-1].SeriesID
+		}
 		next = &v
 		items = items[:limit]
 	}

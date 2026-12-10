@@ -865,6 +865,8 @@ export interface components {
       /** @description Sum of completed and ended focus session fractions, independent of current task duration. */
       focusProgress?: number;
       actualFocusSeconds?: number;
+      /** @description Number of overdue unfinished occurrences matching the grouped list filters. */
+      overdueOccurrences?: number;
       recurrenceCadence?: string | null;
       recurrenceIntervalDays?: number | null;
       /** Format: uuid */
@@ -1422,6 +1424,8 @@ export interface operations {
         priority?: "low" | "medium" | "high";
         status?: "incomplete" | "complete";
         groupId?: string;
+        /** @description Return one matching occurrence per series, prioritizing the earliest unfinished occurrence. */
+        groupSeries?: boolean;
         view?:
           | "all"
           | "today"

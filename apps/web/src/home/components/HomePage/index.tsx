@@ -139,7 +139,9 @@ function AccountWorkspace() {
     setCursor,
     params,
     filter,
-  } = useTaskFilters();
+    clearTaskFilters,
+    hasTaskFilters,
+  } = useTaskFilters(page === "tasks");
   const editingTaskId = panel?.type === "edit" ? panel.task.id : undefined;
   const onDraftChange = useCallback(
     (draft: Draft) => {
@@ -192,6 +194,16 @@ function AccountWorkspace() {
     "tasks",
     `/tasks?${params}`,
     page === "tasks",
+  );
+  const checkForTasks =
+    page === "tasks" &&
+    hasTaskFilters &&
+    tasks.data?.items.length === 0 &&
+    !tasks.error;
+  const anyTask = useOwnedQuery<{ items: Task[] }>(
+    "tasks",
+    "/tasks?limit=1",
+    checkForTasks,
   );
   const unscheduled = useOwnedQuery<{
     items: Task[];
@@ -276,7 +288,18 @@ function AccountWorkspace() {
     )
       return;
     return completion
-      .mutateAsync(write, { onSuccess: () => setPanel(null) })
+      .mutateAsync(write, {
+        onSuccess: (result) => {
+          setPanel(null);
+          const task = result as Task;
+          if (page === "tasks" && task?.status === "complete")
+            setRecovery({
+              kind: "completion",
+              id: task.id,
+              revision: task.revision,
+            });
+        },
+      })
       .catch(() => {
         // WorkspaceCommandNotice renders the mutation error and explicit retry.
       });
@@ -620,6 +643,11 @@ function AccountWorkspace() {
         )}
         {page === "tasks" && (
           <TaskListPanel
+            owner={account.user.id}
+            filteredEmpty={hasTaskFilters && anyTask.data?.items.length !== 0}
+            checkingEmpty={checkForTasks && anyTask.isPending}
+            onClearFilters={clearTaskFilters}
+            status={status}
             tasks={tasks}
             zone={account.settings.timezone}
             allGroups={allGroups}

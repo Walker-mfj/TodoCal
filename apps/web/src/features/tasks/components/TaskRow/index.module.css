@@ -69,3 +69,36 @@
 .task-row > :global(.priority-badge) {
   align-self: center;
 }
+
+.task-group {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-group i {
+  display: inline-block;
+  vertical-align: middle;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--color-muted);
+}
+
+.list-row {
+  padding: 12px clamp(8px, 1.5vw, 20px);
+}
+.list-row .task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 12px;
+  max-width: 100%;
+}
+.list-row strong {
+  font-size: 14px;
+}
+.list-row .task-meta {
+  font-size: 12px;
+}

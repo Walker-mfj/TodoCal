@@ -69,7 +69,9 @@ test("acceptance: keyboard-only task workflow, custom errors, long names and emp
     page,
     page.getByRole("button", { name: "Tasks", exact: true }),
   );
-  await expect(page.getByText("No tasks match this view.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "No tasks yet" }),
+  ).toBeVisible();
   await activate(
     page,
     page.getByRole("button", { name: "New task", exact: true }).first(),
@@ -102,6 +104,26 @@ test("acceptance: keyboard-only task workflow, custom errors, long names and emp
     page,
     page.getByRole("button", { name: `Complete ${title}`, exact: true }),
   );
+  await expect(page.locator(".task-open")).toHaveCount(0);
+  await activate(page, page.getByRole("button", { name: "Undo", exact: true }));
+  await activate(
+    page,
+    page.getByRole("button", { name: `Complete ${title}`, exact: true }),
+  );
+  await page.getByLabel("Filter status").selectOption("complete");
+  await expect(
+    page.getByRole("button", { name: `Reopen ${title}`, exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Task view").selectOption("previously-unfinished");
+  await expect(
+    page.getByText(/This view only includes unfinished tasks/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Add your first task" }),
+  ).toHaveCount(0);
+  await activate(page, page.getByRole("button", { name: "Clear filters" }));
+  await expect(page.getByLabel("Filter status")).toHaveValue("");
+  await expect(page.getByLabel("Task view")).toHaveValue("all");
   await expect(
     page.getByRole("button", { name: `Reopen ${title}`, exact: true }),
   ).toBeVisible();

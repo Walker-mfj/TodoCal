@@ -20,6 +20,7 @@ type TaskInput struct {
 }
 type Task struct {
 	TaskInput
+	OverdueOccurrences     int        `json:"overdueOccurrences,omitempty"`
 	ScheduledStartAt       *time.Time `json:"scheduledStartAt"`
 	ScheduledEndAt         *time.Time `json:"scheduledEndAt"`
 	CompletedAt            *time.Time `json:"completedAt"`

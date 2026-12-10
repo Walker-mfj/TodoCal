@@ -68,8 +68,8 @@ export function TaskFilters({
         onChange={(e) => setStatus(e.target.value)}
       >
         <option value="">All statuses</option>
-        <option value="incomplete">To do</option>
-        <option value="complete">Complete</option>
+        <option value="incomplete">Active</option>
+        <option value="complete">Completed</option>
       </Select>
     </div>
   );

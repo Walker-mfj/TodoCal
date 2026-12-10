@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactElement,
   type PointerEvent,
 } from "react";
 import { TaskRow } from "../../../features/tasks";
@@ -12,22 +13,16 @@ import { Button } from "../../../shared/components/Button";
 import type { Group, Task } from "../../../shared/api/domainTypes";
 import styles from "./index.module.css";
 
-const taskKey = (task: Task) => task.seriesId ?? task.id;
-
-function loadOrder(key: string): string[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(saved)
-      ? [...new Set(saved.filter((id): id is string => typeof id === "string"))]
-      : [];
-  } catch {
-    return [];
-  }
-}
+import {
+  combinedOrder,
+  saveOrder,
+  useTaskOrder,
+} from "../../hooks/useTaskOrder";
 
 export function OrderedTasks({
   calendar = false,
   owner,
+  insertion,
   items,
   zone,
   groups,
@@ -37,6 +32,7 @@ export function OrderedTasks({
 }: {
   calendar?: boolean;
   owner: string;
+  insertion?: { before: string | null; row: ReactElement } | undefined;
   items: Task[];
   zone: string;
   groups: Group[];
@@ -44,8 +40,7 @@ export function OrderedTasks({
   complete: (task: Task) => void | Promise<unknown>;
   onOpen: (task: Task) => void;
 }) {
-  const storageKey = `focus:${owner}:task-order`;
-  const [order, setOrder] = useState(() => loadOrder(storageKey));
+  const order = useTaskOrder(owner);
   const [drag, setDrag] = useState<{
     source: string;
     grabY: number;
@@ -73,12 +68,13 @@ export function OrderedTasks({
     );
     return () => animation.cancel();
   }, [order, drag]);
-  const visible = new Map(items.map((task) => [taskKey(task), task]));
-  const known = new Set(order);
-  const combined = [
-    ...order,
-    ...items.map(taskKey).filter((id) => !known.has(id)),
-  ];
+  const visible = new Map(
+    items.map((task) => [
+      calendar ? task.id : (task.seriesId ?? task.id),
+      task,
+    ]),
+  );
+  const combined = combinedOrder(order, items, calendar);
   const ids = combined.filter((id) => visible.has(id));
 
   function move(source: string, target: string | undefined) {
@@ -97,12 +93,7 @@ export function OrderedTasks({
     const next = combined.map((id) =>
       visible.has(id) ? slots.next().value! : id,
     );
-    setOrder(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      /* Keep the order for this session. */
-    }
+    saveOrder(owner, next);
   }
 
   function targetAt(event: PointerEvent<HTMLButtonElement>) {
@@ -117,7 +108,7 @@ export function OrderedTasks({
 
   const sourceIndex = drag ? ids.indexOf(drag.source) : -1;
   const targetIndex = drag?.target ? ids.indexOf(drag.target) : sourceIndex;
-  return ids.map((id, index) => {
+  const rows: ReactElement[] = ids.map((id, index) => {
     const task = visible.get(id)!;
     let offset = 0;
     if (drag) {
@@ -133,6 +124,7 @@ export function OrderedTasks({
         data-dragging={drag ? "true" : undefined}
         data-lifted={drag?.source === id ? "true" : undefined}
         style={{ "--row-offset": `${offset}px` } as CSSProperties}
+        data-unschedule-target={(calendar && !disabled) || undefined}
         data-task-order-id={id}
         className={
           drag?.target === id && drag.source !== id
@@ -222,4 +214,10 @@ export function OrderedTasks({
       </div>
     );
   });
+  if (insertion) {
+    const index =
+      insertion.before === null ? -1 : ids.indexOf(insertion.before);
+    rows.splice(index < 0 ? rows.length : index, 0, insertion.row);
+  }
+  return rows;
 }

@@ -2,6 +2,8 @@ import type { EventDropArg, DateSelectArg } from "@fullcalendar/core";
 import type {
   EventResizeDoneArg,
   EventReceiveArg,
+  EventDragStartArg,
+  EventDragStopArg,
   DateClickArg,
 } from "@fullcalendar/interaction";
 import type { Task } from "../../../shared/api/domainTypes";
@@ -15,7 +17,8 @@ type Options = {
   draftDisabled: boolean;
   zone?: string;
   onCreate: (slot: CalendarSlot) => void;
-  onSchedule: (task: Task, schedule: Schedule) => void;
+  onDragTaskChange?: ((task: Task | null) => void) | undefined;
+  onSchedule: (task: Task, schedule: Schedule, before?: string | null) => void;
   onScheduleError: (error: unknown) => void;
 };
 export function calendarInteractions({
@@ -24,6 +27,7 @@ export function calendarInteractions({
   draftDisabled,
   zone = "UTC",
   onCreate,
+  onDragTaskChange,
   onSchedule,
   onScheduleError,
 }: Options) {
@@ -57,6 +61,44 @@ export function calendarInteractions({
     });
   };
   return {
+    eventDragStart: ({ event }: EventDragStartArg) => {
+      const { task, draft } = event.extendedProps;
+      if (!disabled && !draft && task && task.status !== "complete")
+        onDragTaskChange?.(task);
+    },
+    eventDragStop: ({ event, jsEvent }: EventDragStopArg) => {
+      const { task, draft } = event.extendedProps;
+      // FullCalendar also forwards native touchend events on touch devices.
+      const release = jsEvent as MouseEvent | TouchEvent;
+      const point =
+        "changedTouches" in release ? release.changedTouches[0] : release;
+      const target =
+        point && document.elementFromPoint(point.clientX, point.clientY);
+      const overPreview = target
+        ?.closest("[data-unschedule-target]")
+        ?.closest("[data-backlog-list]")
+        ?.querySelector<HTMLElement>("[data-drop-preview]");
+      onDragTaskChange?.(null);
+      if (
+        overPreview &&
+        release.type !== "touchcancel" &&
+        !disabled &&
+        !draft &&
+        task &&
+        task.status !== "complete"
+      ) {
+        onSchedule(
+          task,
+          {
+            scheduledDate: null,
+            scheduledEndDate: null,
+            startTime: null,
+            endTime: null,
+          },
+          overPreview.dataset["beforeTask"] || null,
+        );
+      }
+    },
     eventDrop: (arg: EventDropArg) => {
       try {
         if (arg.oldEvent.extendedProps["draft"]) {

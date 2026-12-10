@@ -49,6 +49,7 @@ export default function Calendar({
   onTask,
   onCreate,
   disabled,
+  onDragTaskChange,
   onSchedule,
   onScheduleError,
   onDay,
@@ -71,7 +72,8 @@ export default function Calendar({
   onTask: (task: Task, historical: boolean) => void;
   onCreate: (seed: CalendarSlot) => void;
   disabled: boolean;
-  onSchedule: (task: Task, schedule: Schedule) => void;
+  onDragTaskChange?: ((task: Task | null) => void) | undefined;
+  onSchedule: (task: Task, schedule: Schedule, before?: string | null) => void;
   onScheduleError: (error: unknown) => void;
   onDay?: (date: string) => void;
 }) {
@@ -205,6 +207,7 @@ export default function Calendar({
         cancelAnimationFrame(scrollFrame.current);
     };
   }, [scrollToCurrentTime]);
+  useEffect(() => () => onDragTaskChange?.(null), [onDragTaskChange]);
   const preview = draftEvent(draftPreview, timezone);
   if (preview) preview.editable = !disabled && !draftDisabled;
   const events = useMemo(
@@ -333,6 +336,8 @@ export default function Calendar({
         selectMinDistance={5}
         editable={!disabled}
         droppable={!disabled}
+        // Backlog drops finish in eventDragStop, including when CSS transitions are disabled.
+        dragRevertDuration={0}
         eventResizableFromStart
         snapDuration="00:15:00"
         {...calendarInteractions({
@@ -341,6 +346,7 @@ export default function Calendar({
           draftDisabled,
           zone: timezone,
           onCreate,
+          onDragTaskChange,
           onSchedule,
           onScheduleError,
         })}
@@ -431,16 +437,6 @@ export default function Calendar({
             "aria-label",
             `${arg.event.title}, ${priorityLabels[arg.event.extendedProps["task"].priority as Task["priority"]]} priority, ${arg.event.extendedProps["task"].status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`,
           );
-          arg.el.onkeydown = (e) => {
-            if (e.target !== arg.el) return;
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onTask(
-                arg.event.extendedProps["task"],
-                arg.event.extendedProps["historical"],
-              );
-            }
-          };
         }}
       />
     </div>

@@ -56,7 +56,7 @@ function validCalendarCommand(
 
 type Toast = { label: string; id: string; deadline: number };
 type Reply = components["schemas"]["ScheduledTask"] | Task;
-export function useSchedule() {
+export function useSchedule(onConfirmed?: (key: string) => void) {
   const { session, execute, read, connected } = useSession();
   const owner = session!.user.id;
   const client = useQueryClient();
@@ -68,37 +68,45 @@ export function useSchedule() {
   useEffect(() => () => lookup.current?.abort(), [owner]);
   const [error, setError] = useState("");
   const [toast, setToast] = useState<Toast | null>(null);
-  const command = useDurableMutation({
-    owner,
-    operation: "schedule",
-    validate: validCalendarCommand,
-    backgroundInvalidation: false,
-    execute: async (path, options) => {
-      const timing = {
-        receivedAt: performance.now(),
-        responseTime: Date.now(),
-      };
-      const result = await execute<Reply>(path, {
-        ...options,
-        onResponse: (response) => {
-          timing.receivedAt = performance.now();
-          const date = Date.parse(response.headers.get("Date") ?? "");
-          // HTTP Date has one-second precision. Use its latest possible time.
-          timing.responseTime = Number.isFinite(date)
-            ? date + 1000
-            : Date.now();
-        },
-      });
-      if (!("undo" in result)) return null;
-      const deadline =
-        timing.receivedAt +
-        Math.min(
-          10_000,
-          Date.parse(result.undo.expiresAt) - timing.responseTime,
-        );
-      return { id: result.undo.id, deadline };
+  const onAdmitted = useRef<((key: string) => void) | undefined>(undefined);
+  const command = useDurableMutation<ScheduleBody, Omit<Toast, "label"> | null>(
+    {
+      owner,
+      operation: "schedule",
+      validate: validCalendarCommand,
+      backgroundInvalidation: false,
+      admitted: (command) => {
+        onAdmitted.current?.(command.key);
+        onAdmitted.current = undefined;
+      },
+      publish: (_, command) => onConfirmed?.(command.key),
+      execute: async (path, options) => {
+        const timing = {
+          receivedAt: performance.now(),
+          responseTime: Date.now(),
+        };
+        const result = await execute<Reply>(path, {
+          ...options,
+          onResponse: (response) => {
+            timing.receivedAt = performance.now();
+            const date = Date.parse(response.headers.get("Date") ?? "");
+            // HTTP Date has one-second precision. Use its latest possible time.
+            timing.responseTime = Number.isFinite(date)
+              ? date + 1000
+              : Date.now();
+          },
+        });
+        if (!("undo" in result)) return null;
+        const deadline =
+          timing.receivedAt +
+          Math.min(
+            10_000,
+            Date.parse(result.undo.expiresAt) - timing.responseTime,
+          );
+        return { id: result.undo.id, deadline };
+      },
     },
-  });
+  );
   const feedback = (label: string) => (undo: Omit<Toast, "label"> | null) =>
     setToast(
       undo && undo.deadline > performance.now() ? { ...undo, label } : null,
@@ -114,8 +122,13 @@ export function useSchedule() {
       task.title,
     );
   }
-  function schedule(task: Task, value: Schedule) {
+  function schedule(
+    task: Task,
+    value: Schedule,
+    prepare?: (key: string) => void,
+  ) {
     if (locked || lookup.current || !connected || choice) return;
+    onAdmitted.current = prepare;
     setToast(null);
     setError("");
     if (task.seriesId) {
@@ -170,6 +183,7 @@ export function useSchedule() {
   function undo() {
     if (!toast || performance.now() >= toast.deadline || locked || !connected)
       return;
+    onAdmitted.current = undefined;
     command
       .run(`/undo/${toast.id}`, "POST", {}, feedback(toast.label), toast.label)
       .catch((e) => setError(errorMessage(e)));
@@ -185,6 +199,7 @@ export function useSchedule() {
     chooseScope,
     cancelChoice: () => {
       if (!choosing) {
+        onAdmitted.current = undefined;
         setChoice(null);
         setError("");
       }

@@ -6,7 +6,7 @@ import { ToastProvider, ToastNotice } from "../../../shared/components/Toast";
 import type { CalendarDraft } from "../../../features/calendar";
 import { useConfirm } from "../../../shared/components/AppDialog";
 import { sessionStore } from "../../../shared/utils/sessionStorage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import { useDayReport, type PeriodReport } from "../../../features/analytics";
 import { useFocus } from "../../../features/focus";
@@ -48,10 +48,15 @@ import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
 import { WorkspaceLayout, WorkspaceMain } from "../WorkspaceLayout";
 import { WorkspaceHeading } from "../WorkspaceHeading";
 import { TaskFilters } from "../TaskFilters";
+import {
+  confirmBacklogPlacement,
+  prepareBacklogPlacement,
+} from "../../hooks/useTaskOrder";
 import { TaskListPanel } from "../TaskListPanel";
 import { ProgressPanel } from "../ProgressPanel";
 import { DayDetailPanel } from "../DayDetailPanel";
 import { CalendarWorkspace } from "../CalendarWorkspace";
+import { useBacklog } from "../../hooks/useBacklog";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { useTaskFilters } from "../../hooks/useTaskFilters";
 import { TimezoneGate } from "./timezoneGate";
@@ -185,6 +190,13 @@ function AccountWorkspace() {
     "calendar",
     `/calendar?from=${page === "progress" ? reportFrom : range.from}&to=${page === "progress" ? reportTo : range.to}`,
   );
+  const calendarDays = useMemo(
+    () => [
+      ...(calendar.data?.days ?? []),
+      ...(calendar.data?.overlappingHistory ?? []),
+    ],
+    [calendar.data?.days, calendar.data?.overlappingHistory],
+  );
   const groups = useOwnedQuery<{ items: Group[] }>("groups", "/groups");
   const todayReport = useDayReport(
     page === "tasks" || page === "calendar" ? date : null,
@@ -205,11 +217,9 @@ function AccountWorkspace() {
     "/tasks?limit=1",
     checkForTasks,
   );
+  const [calendarDragTask, setCalendarDragTask] = useState<Task | null>(null);
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
-  const unscheduled = useOwnedQuery<{
-    items: Task[];
-    nextCursor: string | null;
-  }>("unscheduled", "/tasks?view=unscheduled&status=incomplete&limit=20");
+  const unscheduled = useBacklog(unscheduledOpen);
   const client = useQueryClient();
   const completionOptions = taskMutationOptions(
     account.user.id,
@@ -221,7 +231,9 @@ function AccountWorkspace() {
     useIsMutating({ mutationKey: completionOptions.mutationKey }) > 0;
   const unconfirmed =
     completion.isError && !isDefinitiveRejection(completion.error);
-  const scheduling = useSchedule();
+  const scheduling = useSchedule((key) =>
+    confirmBacklogPlacement(account.user.id, key),
+  );
   const setRangeStable = useCallback(
     (from: string, to: string) =>
       setRange((r) => (r.from === from && r.to === to ? r : { from, to })),
@@ -569,6 +581,7 @@ function AccountWorkspace() {
             zone={account.settings.timezone}
             calendar={calendar}
             unscheduled={unscheduled}
+            dragTask={calendarDragTask}
             unscheduledOpen={unscheduledOpen}
             setUnscheduledOpen={setUnscheduledOpen}
             allGroups={allGroups}
@@ -611,10 +624,7 @@ function AccountWorkspace() {
                   ? draftPreview
                   : null
               }
-              days={[
-                ...(calendar.data?.days || []),
-                ...(calendar.data?.overlappingHistory || []),
-              ]}
+              days={calendarDays}
               tasks={calendar.data?.tasks}
               groups={allGroups}
               today={date}
@@ -640,7 +650,23 @@ function AccountWorkspace() {
                 calendar.isPending ||
                 scheduling.blocked
               }
-              onSchedule={scheduling.schedule}
+              onDragTaskChange={setCalendarDragTask}
+              onSchedule={(task, value, before) =>
+                scheduling.schedule(
+                  task,
+                  value,
+                  before === undefined
+                    ? undefined
+                    : (key) =>
+                        prepareBacklogPlacement(
+                          account.user.id,
+                          key,
+                          unscheduled.data?.items ?? [],
+                          task,
+                          before,
+                        ),
+                )
+              }
               onScheduleError={scheduling.reportError}
             />
           </CalendarWorkspace>

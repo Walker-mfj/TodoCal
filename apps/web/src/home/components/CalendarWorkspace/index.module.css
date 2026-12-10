@@ -21,7 +21,7 @@
 }
 .empty-add {
   width: 100%;
-  margin-bottom: 12px;
+  margin-block: 12px;
 }
 
 .footer :global(.progress-legend) {
@@ -134,7 +134,35 @@
   anchor-name: --calendar-backlog;
   box-shadow: 0 -4px 20px var(--color-shadow-soft);
 }
+.unscheduled-section[open] summary::before {
+  content: "";
+  display: inline-block;
+  inline-size: 8px;
+}
 
 .unscheduled-content :global(.task-open) {
   cursor: grab;
+}
+.unscheduled-section:has([data-schedule-drag]) {
+  opacity: 0;
+  pointer-events: none;
+}
+.unscheduled-section [data-drop-preview] {
+  min-height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding-inline: 12px;
+  overflow: hidden;
+  border: 1px dashed var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-panel);
+  color: var(--color-accent);
+}
+.unscheduled-content:has([data-drop-preview]) [data-task-order-id] > * {
+  pointer-events: none;
+}
+:global(body):has(.unscheduled-section [data-drop-preview])
+  :global(.fc-event-dragging) {
+  visibility: hidden;
 }

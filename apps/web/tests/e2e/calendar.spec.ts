@@ -626,7 +626,7 @@ test("calendar footer opens the floating backlog and today’s summary opens day
   }
 });
 
-test("schedule from Without a date using the title and reorder tasks using the grip", async ({
+test("drag tasks both ways between Without a date and the calendar, and reorder with the grip", async ({
   page,
   auth,
 }) => {
@@ -666,15 +666,217 @@ test("schedule from Without a date using the title and reorder tasks using the g
   await list.locator("summary").click();
   await expect(titles).toHaveText([...before].reverse());
 
-  await list
-    .getByRole("button", { name: /^Plan outline/ })
-    .dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
+  const title = list.getByRole("button", { name: /^Plan outline/ });
+  const origin = (await title.boundingBox())!;
+  const startX = origin.x + origin.width / 2;
+  const startY = origin.y + origin.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 24, startY - 24, { steps: 4 });
+  await expect(list).toHaveCSS("opacity", "0");
+  const slot = (await page
+    .locator(".fc-timegrid .fc-daygrid-day.fc-day-today")
+    .boundingBox())!;
+  await page.mouse.move(slot.x + slot.width / 2, slot.y + slot.height / 2, {
+    steps: 8,
+  });
+  await page.mouse.up();
+  await expect(list).toHaveCSS("opacity", "1");
   await expect
     .poll(async () => (await endpoint(first.id)).scheduledDate)
     .toBe(auth.today);
   expect((await endpoint(first.id)).startTime).toBeNull();
+  const event = page.locator(".fc-event").filter({ hasText: "Plan outline" });
+  await list.locator("summary").click();
+  const center = async (locator: typeof list) => {
+    const box = (await locator.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const moveTo = async (locator: typeof list) => {
+    const { x, y } = await center(locator);
+    await page.mouse.move(x, y, { steps: 12 });
+  };
+  await moveTo(event);
+  await page.mouse.down();
+  await moveTo(list.locator("summary"));
+  await expect(list).toHaveAttribute("open", "");
+  const row = list.getByRole("button", { name: /^Write outline/ });
+  await moveTo(row);
+  const preview = list.locator("[data-drop-preview]");
+  await expect(preview).toHaveAttribute("data-drop-preview", "Plan outline");
+  expect((await endpoint(first.id)).scheduledDate).toBe(auth.today);
+  await moveTo(list.locator(".list-toolbar p"));
+  await expect(preview).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator(".fc-event-dragging")).toHaveCount(0);
+  await expect(event).toBeVisible();
+  expect((await endpoint(first.id)).scheduledDate).toBe(auth.today);
+  await moveTo(event);
+  await page.mouse.down();
+  await moveTo(row);
+  await expect(preview).toBeVisible();
+  await page.mouse.up();
+  await expect(titles).toContainText(["Plan outline"]);
+  await expect(event).toHaveCount(0);
+  await expect(preview).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(event).toBeVisible();
+  await row.dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
+  const emptyFrame = list.getByRole("button", { name: /Capture a task/ });
+  await expect(emptyFrame).toBeVisible();
+  await moveTo(event);
+  await page.mouse.down();
+  await moveTo(emptyFrame);
+  await expect(preview).toHaveAttribute("data-drop-preview", "Plan outline");
+  await page.mouse.up();
+  await expect(titles).toHaveText(["Plan outline"]);
   await list.getByRole("button", { name: "View all" }).click();
   await expect(
     page.locator(".task-open").filter({ hasText: "Finished outline" }),
+  ).toBeVisible();
+});
+
+test("insert a calendar task between backlog rows at the preview position", async ({
+  page,
+  auth,
+}) => {
+  const tasks = [];
+  for (let i = 0; i < 22; i++) {
+    tasks.push(await auth.send("/tasks", { title: `Draft ${i + 1}` }));
+  }
+  // The last UUID falls outside the backlog's first API page when returned.
+  const source = tasks.sort((a, b) => a.id.localeCompare(b.id)).pop()!;
+  await auth.send(`/tasks/${source.id}/schedule`, {
+    scheduledDate: auth.today,
+    startTime: null,
+    endTime: null,
+    expectedRevision: source.revision,
+  });
+  await page.reload();
+  const list = page.locator(".unscheduled-section");
+  await list.locator("summary").click();
+  const rows = list.locator("[data-task-order-id]");
+  const titles = rows.locator(".task-open strong");
+  await expect(titles).toHaveCount(20);
+  const original = await titles.allTextContents();
+  const event = page.locator(".fc-event").filter({ hasText: source.title });
+  const start = (await event.boundingBox())!;
+  const first = (await rows.first().boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    first.x + first.width / 2,
+    first.y + first.height * 0.75,
+    { steps: 1 },
+  );
+  // The drag first crosses FullCalendar's movement threshold.
+  await page.mouse.move(
+    first.x + first.width / 2 + 1,
+    first.y + first.height * 0.75,
+  );
+  const preview = list.locator("[data-drop-preview]");
+  await expect(preview).toHaveText(source.title);
+  await rows.evaluateAll((elements) =>
+    Promise.all(
+      elements.flatMap((el) =>
+        el
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished),
+      ),
+    ).then(() => undefined),
+  );
+  const third = (await rows.nth(2).boundingBox())!;
+  const rowAnimations = page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("[data-task-order-id] > *")).some(
+      (element) =>
+        element
+          .getAnimations()
+          .some((animation) => animation.playState === "running"),
+    ),
+  );
+  await page.mouse.move(
+    third.x + third.width / 2,
+    third.y + third.height * 0.75,
+  );
+  await expect(preview).toHaveAttribute(
+    "data-before-task",
+    (await rows.nth(3).getAttribute("data-task-order-id"))!,
+  );
+  await rowAnimations;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.mouse.move(
+    first.x + first.width / 2,
+    first.y + first.height * 0.75,
+  );
+  await expect(preview).toHaveAttribute(
+    "data-before-task",
+    (await rows.nth(1).getAttribute("data-task-order-id"))!,
+  );
+  expect(
+    await rows.evaluateAll(
+      (elements) =>
+        elements.flatMap((el) => el.getAnimations({ subtree: true })).length,
+    ),
+  ).toBe(0);
+  const expected = [original[0]!, source.title, ...original.slice(1)];
+  const displayed = list.locator(".task-open strong, [data-drop-preview]");
+  await expect(displayed).toHaveText(expected);
+  const gap = (await preview.boundingBox())!;
+  const above = (await rows.first().boundingBox())!;
+  const below = (await rows.nth(1).boundingBox())!;
+  expect(above.y + above.height).toBeLessThanOrEqual(gap.y + 1);
+  expect(gap.y + gap.height).toBeLessThanOrEqual(below.y + 1);
+  await page.mouse.move(gap.x + gap.width / 2, gap.y + gap.height / 2);
+  await page.mouse.up();
+  await expect(titles).toHaveText(expected);
+  await page.reload();
+  await list.locator("summary").click();
+  await expect(titles).toHaveText(expected);
+});
+
+test("open a task from the backlog and calendar with a single activation", async ({
+  page,
+  auth,
+}) => {
+  const backlog = await auth.send("/tasks", { title: "Backlog details" });
+  const scheduled = await auth.send("/tasks", {
+    title: "Calendar details",
+    scheduledDate: auth.today,
+  });
+  await page.reload();
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/focus"))
+      requests.push(new URL(request.url()).pathname);
+  });
+  const list = page.locator(".unscheduled-section");
+  await list.locator("summary").click();
+  await list.getByRole("button", { name: /^Backlog details/ }).click();
+  const panel = page.getByRole("complementary", { name: "Task details" });
+  await expect(
+    panel.getByRole("heading", { name: "Backlog details" }),
+  ).toBeVisible();
+  await panel.getByRole("button", { name: "Close details" }).click();
+  const event = page
+    .locator(".fc-event")
+    .filter({ hasText: "Calendar details" });
+  await event.click();
+  await expect(
+    panel.getByRole("heading", { name: "Calendar details" }),
+  ).toBeVisible();
+  expect(
+    requests.filter((path) => path.endsWith(`/${backlog.id}/focus`)),
+  ).toHaveLength(1);
+  await expect
+    .poll(
+      () =>
+        requests.filter((path) => path.endsWith(`/${scheduled.id}/focus`))
+          .length,
+    )
+    .toBe(1);
+  await panel.getByRole("button", { name: "Close details" }).click();
+  await event.press("Enter");
+  await expect(
+    panel.getByRole("heading", { name: "Calendar details" }),
   ).toBeVisible();
 });

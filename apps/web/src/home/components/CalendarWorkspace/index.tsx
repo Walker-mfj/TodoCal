@@ -2,7 +2,13 @@
 import { Collapsible } from "../../../shared/components/Collapsible";
 import { Alert } from "../../../shared/components/Alert";
 import { Button } from "../../../shared/components/Button";
-import type { ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
 import { OrderedTasks } from "../TaskListPanel/orderedTasks";
@@ -23,6 +29,7 @@ export function CalendarWorkspace({
   children,
   calendar,
   unscheduled,
+  dragTask,
   unscheduledOpen,
   setUnscheduledOpen,
   allGroups,
@@ -44,6 +51,7 @@ export function CalendarWorkspace({
     error: unknown;
     data?: { items: Task[]; nextCursor?: string | null } | undefined;
   };
+  dragTask: Task | null;
   unscheduledOpen: boolean;
   setUnscheduledOpen: (open: boolean) => void;
   allGroups: Group[];
@@ -53,6 +61,100 @@ export function CalendarWorkspace({
   onCreate: () => void;
   onViewAll: () => void;
 }) {
+  const section = useRef<HTMLDetailsElement>(null);
+  const [slot, setSlot] = useState<{ before: string | null } | null>(null);
+  const previousTops = useRef(new Map<HTMLElement, number>());
+  useLayoutEffect(() => {
+    // Animate the content; the outer rows stay at their final drop coordinates.
+    const animations: Animation[] = [];
+    for (const [content, previousTop] of previousTops.current) {
+      if (!content.isConnected) continue;
+      const distance = previousTop - content.getBoundingClientRect().top;
+      if (distance)
+        animations.push(
+          content.animate(
+            [
+              { transform: `translateY(${distance}px)` },
+              { transform: "translateY(0)" },
+            ],
+            { duration: 150, easing: "ease-out" },
+          ),
+        );
+    }
+    previousTops.current.clear();
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [slot]);
+  useEffect(() => {
+    if (!dragTask || taskActionsDisabled) return;
+    const changeSlot = (before: string | null | undefined) => {
+      const panel = section.current;
+      const preview = panel?.querySelector<HTMLElement>("[data-drop-preview]");
+      const next = before === null ? "" : before;
+      if (!panel || preview?.dataset["beforeTask"] === next) return;
+      previousTops.current.clear();
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        for (const content of panel.querySelectorAll<HTMLElement>(
+          "[data-task-order-id] > *",
+        )) {
+          previousTops.current.set(
+            content,
+            content.getBoundingClientRect().top,
+          );
+        }
+      }
+      setSlot(before === undefined ? null : { before });
+    };
+    const track = (event: MouseEvent | TouchEvent) => {
+      if ("buttons" in event && !event.buttons) return;
+      const point = "touches" in event ? event.touches[0] : event;
+      if (!point) return;
+      const hit = document.elementFromPoint(point.clientX, point.clientY);
+      const panel = section.current;
+      const inside = panel && hit && panel.contains(hit);
+      if (inside && !panel.open && hit.closest("summary"))
+        setUnscheduledOpen(true);
+      const target = inside
+        ? hit.closest<HTMLElement>("[data-unschedule-target]")
+        : null;
+      if (!target) {
+        changeSlot(undefined);
+        return;
+      }
+      if (target.hasAttribute("data-drop-preview")) return;
+      const bounds = target.getBoundingClientRect();
+      let row: Element | null = target;
+      if (point.clientY >= bounds.top + bounds.height / 2) {
+        row = target.nextElementSibling;
+        if (row?.hasAttribute("data-drop-preview"))
+          row = row.nextElementSibling;
+      }
+      const before = row?.getAttribute("data-task-order-id") ?? null;
+      changeSlot(before);
+    };
+    document.addEventListener("mousemove", track, true);
+    document.addEventListener("touchmove", track, true);
+    return () => {
+      document.removeEventListener("mousemove", track, true);
+      document.removeEventListener("touchmove", track, true);
+      setSlot(null);
+    };
+  }, [dragTask, taskActionsDisabled, setUnscheduledOpen]);
+  const insertion =
+    dragTask && slot && !taskActionsDisabled
+      ? {
+          before: slot.before,
+          row: (
+            <div
+              key="backlog-drop-preview"
+              data-drop-preview={dragTask.title}
+              data-before-task={slot.before ?? ""}
+              data-unschedule-target
+            >
+              {dragTask.title}
+            </div>
+          ),
+        }
+      : undefined;
   return (
     <>
       <div className={cx("calendar-card")}>
@@ -72,6 +174,7 @@ export function CalendarWorkspace({
       )}
       <footer className={cx("footer")}>
         <Collapsible
+          ref={section}
           className={cx("unscheduled-section")}
           open={unscheduledOpen}
           onOpenChange={setUnscheduledOpen}
@@ -92,7 +195,7 @@ export function CalendarWorkspace({
               View all <ArrowUpRight size={14} aria-hidden="true" />
             </Button>
           </div>
-          <div className={cx("unscheduled-content")}>
+          <div className={cx("unscheduled-content")} data-backlog-list>
             {unscheduled.error ? (
               <Alert tone="error">{errorMessage(unscheduled.error)}</Alert>
             ) : unscheduled.data?.items.length ? (
@@ -101,14 +204,21 @@ export function CalendarWorkspace({
                 owner={owner}
                 zone={zone}
                 calendar
+                insertion={insertion}
                 items={unscheduled.data.items}
                 groups={allGroups}
                 disabled={taskActionsDisabled}
                 complete={complete}
                 onOpen={onTask}
               />
+            ) : insertion ? (
+              insertion.row
             ) : (
-              <Button className={cx("empty-add")} onClick={onCreate}>
+              <Button
+                data-unschedule-target={!taskActionsDisabled || undefined}
+                className={cx("empty-add")}
+                onClick={onCreate}
+              >
                 + Capture a task, no date needed
               </Button>
             )}

@@ -42,9 +42,11 @@ export function TaskRow({
   const canDrag = draggable && !disabled && compatibleZone !== null;
   const actions = usePendingAction();
   const element = useRef<HTMLDivElement>(null);
+  const wasScheduleDrag = useRef(false);
   useEffect(() => {
     if (!canDrag || !element.current) return;
-    const drag = new Draggable(element.current, {
+    const row = element.current;
+    const drag = new Draggable(row, {
       itemSelector: ".task-open",
       longPressDelay: 200,
       minDistance: 5,
@@ -54,7 +56,19 @@ export function TaskRow({
         extendedProps: { task },
       }),
     });
-    return () => drag.destroy();
+    const finishDrag = () => row.removeAttribute("data-schedule-drag");
+    drag.dragging.emitter.on("pointerdown", () => {
+      wasScheduleDrag.current = false;
+    });
+    drag.dragging.emitter.on("dragstart", () => {
+      wasScheduleDrag.current = true;
+      row.setAttribute("data-schedule-drag", "");
+    });
+    drag.dragging.emitter.on("dragend", finishDrag);
+    return () => {
+      finishDrag();
+      drag.destroy();
+    };
   }, [task, canDrag]);
   const schedule = taskSchedule(task, compatibleZone ?? undefined);
   const group = groups.find((g) => g.id === task.groupId);
@@ -88,7 +102,10 @@ export function TaskRow({
             ? "Drag to schedule; or open task to edit its date"
             : undefined
         }
-        onClick={onOpen}
+        onClick={(event) => {
+          if (!canDrag || event.detail === 0 || !wasScheduleDrag.current)
+            return onOpen();
+        }}
       >
         <strong>{task.title}</strong>
         {(showSchedule || group || summarizeSeries) && (

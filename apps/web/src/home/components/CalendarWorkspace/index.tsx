@@ -5,7 +5,7 @@ import { Button } from "../../../shared/components/Button";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
-import { TaskRow } from "../../../features/tasks";
+import { OrderedTasks } from "../TaskListPanel/orderedTasks";
 import { ToastNotice } from "../../../shared/components/Toast";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type {
@@ -18,6 +18,8 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 export function CalendarWorkspace({
+  owner,
+  zone,
   children,
   calendar,
   unscheduled,
@@ -30,6 +32,8 @@ export function CalendarWorkspace({
   onCreate,
   onViewAll,
 }: {
+  owner: string;
+  zone: string;
   children: ReactNode;
   calendar: {
     error: unknown;
@@ -92,17 +96,17 @@ export function CalendarWorkspace({
             {unscheduled.error ? (
               <Alert tone="error">{errorMessage(unscheduled.error)}</Alert>
             ) : unscheduled.data?.items.length ? (
-              unscheduled.data.items.map((t) => (
-                <TaskRow
-                  draggable
-                  key={t.id}
-                  task={t}
-                  groups={allGroups}
-                  disabled={taskActionsDisabled}
-                  onComplete={complete}
-                  onOpen={() => onTask(t)}
-                />
-              ))
+              <OrderedTasks
+                key={owner}
+                owner={owner}
+                zone={zone}
+                calendar
+                items={unscheduled.data.items}
+                groups={allGroups}
+                disabled={taskActionsDisabled}
+                complete={complete}
+                onOpen={onTask}
+              />
             ) : (
               <Button className={cx("empty-add")} onClick={onCreate}>
                 + Capture a task, no date needed

@@ -8,7 +8,7 @@ import { Button } from "../../../../shared/components/Button";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Draggable } from "@fullcalendar/interaction";
-import { Check, Repeat2, GripVertical } from "lucide-react";
+import { Check, Repeat2 } from "lucide-react";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
 import { taskSchedule } from "../../../../shared/utils/taskSchedule";
@@ -45,7 +45,9 @@ export function TaskRow({
   useEffect(() => {
     if (!canDrag || !element.current) return;
     const drag = new Draggable(element.current, {
-      itemSelector: ".drag-handle, .task-open",
+      itemSelector: ".task-open",
+      longPressDelay: 200,
+      minDistance: 5,
       eventData: () => ({
         title: task.title,
         duration: "00:30:00",
@@ -64,15 +66,6 @@ export function TaskRow({
       )}
     >
       {reorderHandle}
-      {canDrag && (
-        <span
-          className={cx("drag-handle")}
-          title="Drag to schedule; or open task to edit its date"
-          aria-hidden="true"
-        >
-          <GripVertical size={16} />
-        </span>
-      )}
       {onComplete && !historical ? (
         <Button
           className={cx("complete-button")}
@@ -88,7 +81,15 @@ export function TaskRow({
           {task.status === "complete" ? "✓" : "○"}
         </span>
       )}
-      <Button className={cx("task-open")} onClick={onOpen}>
+      <Button
+        className={cx("task-open")}
+        title={
+          canDrag
+            ? "Drag to schedule; or open task to edit its date"
+            : undefined
+        }
+        onClick={onOpen}
+      >
         <strong>{task.title}</strong>
         {(showSchedule || group || summarizeSeries) && (
           <span className={cx("task-meta")}>

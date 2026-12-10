@@ -570,6 +570,8 @@ function AccountWorkspace() {
         )}
         {page === "calendar" && (
           <CalendarWorkspace
+            owner={account.user.id}
+            zone={account.settings.timezone}
             calendar={calendar}
             unscheduled={unscheduled}
             unscheduledOpen={unscheduledOpen}

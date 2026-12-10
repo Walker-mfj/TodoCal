@@ -75,7 +75,7 @@
 .unscheduled-content :global(.task-row.completed) {
   background: transparent;
 }
-.unscheduled-content :global(.task-row):last-child {
+.unscheduled-content > :last-child :global(.task-row) {
   border-bottom: 0;
 }
 .unscheduled-content :global(.task-row):focus-within {
@@ -134,12 +134,6 @@
   box-shadow: 0 -4px 20px var(--color-shadow-soft);
 }
 
-.unscheduled-content :global(.task-row:has(.drag-handle) .task-open) {
+.unscheduled-content :global(.task-open) {
   cursor: grab;
-}
-/* Keep the source mounted while FullCalendar hit-tests the grid beneath it. */
-:global(body:has(> .fc-event-dragging:is(.drag-handle, .task-open)))
-  .unscheduled-section[open] {
-  opacity: 0;
-  pointer-events: none;
 }

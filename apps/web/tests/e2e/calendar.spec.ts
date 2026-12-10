@@ -121,7 +121,6 @@ test("calendar sidebar editor assigns a time, clear-time drop and uncertain retr
   await page.reload();
   await page.locator(".unscheduled-section summary").click();
   const panel = page.locator(".unscheduled-section[open]");
-  await expect(panel.locator(".drag-handle")).toBeVisible();
   await panel.getByRole("button", { name: /^From unscheduled/ }).click();
   await page.getByRole("button", { name: "Edit task", exact: true }).click();
   await page.getByLabel("Scheduled date").fill(date);
@@ -627,7 +626,7 @@ test("calendar footer opens the floating backlog and today’s summary opens day
   }
 });
 
-test("schedule from Without a date using the title or grip, including covered time slots", async ({
+test("schedule from Without a date using the title and reorder tasks using the grip", async ({
   page,
   auth,
 }) => {
@@ -646,6 +645,27 @@ test("schedule from Without a date using the title or grip, including covered ti
   await expect(list.locator(".task-row")).toHaveCount(2);
   await expect(list.locator("summary")).toContainText("2");
 
+  const titles = list.locator(".task-open strong");
+  const before = await titles.allTextContents();
+  const grip = list.getByRole("button", {
+    name: `Reorder ${before[0]}`,
+    exact: true,
+  });
+  const from = (await grip.boundingBox())!;
+  const to = (await titles.nth(1).boundingBox())!;
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, to.y + to.height / 2, { steps: 8 });
+  await expect(list).toHaveCSS("opacity", "1");
+  await page.mouse.up();
+  await expect(titles).toHaveText([...before].reverse());
+  await expect(list).toHaveCSS("opacity", "1");
+  expect((await endpoint(second.id)).scheduledDate).toBeNull();
+  await page.reload();
+  await list.locator("summary").click();
+  await expect(titles).toHaveText([...before].reverse());
+
   await list
     .getByRole("button", { name: /^Plan outline/ })
     .dragTo(page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today"));
@@ -653,28 +673,6 @@ test("schedule from Without a date using the title or grip, including covered ti
     .poll(async () => (await endpoint(first.id)).scheduledDate)
     .toBe(auth.today);
   expect((await endpoint(first.id)).startTime).toBeNull();
-  const grip = list.locator(".drag-handle").first();
-  const box = await grip.boundingBox();
-  const panel = await list.boundingBox();
-  const column = await page
-    .locator(".fc-timegrid-col.fc-day-today")
-    .boundingBox();
-  const x = column!.x + column!.width / 2;
-  const y = panel!.y + 12;
-  expect(
-    await page.evaluate(
-      ({ x, y }) =>
-        !!document.elementFromPoint(x, y)?.closest(".unscheduled-section"),
-      { x, y },
-    ),
-  ).toBe(true);
-  await page.mouse.move(box!.x + 5, box!.y + 5);
-  await page.mouse.down();
-  await page.mouse.move(x, y, { steps: 20 });
-  await page.mouse.up();
-  await expect
-    .poll(async () => (await endpoint(second.id)).startTime)
-    .toMatch(/^\d\d:\d\d$/);
   await list.getByRole("button", { name: "View all" }).click();
   await expect(
     page.locator(".task-open").filter({ hasText: "Finished outline" }),

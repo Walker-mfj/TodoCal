@@ -61,8 +61,12 @@ test("focus position, field errors, compact drafts, colors and navigation", asyn
   await expect(
     page.getByRole("button", { name: "Purple", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Custom color", exact: true }).click();
-  await expect(page.getByLabel("Custom color", { exact: true })).toBeVisible();
+  const customColor = page.getByLabel("Custom color", { exact: true });
+  await customColor.fill("#123456");
+  await page.getByRole("button", { name: "Save group", exact: true }).click();
+  await expect(page.getByLabel("Group name")).toHaveValue("");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(customColor).toHaveValue("#123456");
 });
 
 test("repeating edits ask for scope and update generated occurrences", async ({

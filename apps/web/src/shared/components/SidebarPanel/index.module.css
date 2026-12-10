@@ -15,8 +15,8 @@
   gap: 10px;
   margin-bottom: 24px;
 }
-.detail-panel form small {
-  margin: -4px 0 16px;
+.detail-panel small {
+  margin-bottom: 16px;
 }
 .detail-panel label {
   font-size: 11px;
@@ -34,7 +34,8 @@
   font-size: 12px;
 }
 .detail-panel :global(.form-row) {
-  gap: 8px;
+  column-gap: 8px;
+  row-gap: 0;
 }
 .detail-panel :global(.primary) {
   margin-top: 16px;
@@ -51,6 +52,8 @@
 }
 .detail-panel dd {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .detail-panel :global(.task-title) {
   margin: 20px 0 14px;

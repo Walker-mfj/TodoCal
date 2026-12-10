@@ -89,7 +89,7 @@
 .list-row {
   padding: 12px clamp(8px, 1.5vw, 20px);
 }
-.list-row .task-meta {
+.task-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

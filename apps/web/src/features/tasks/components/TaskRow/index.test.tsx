@@ -41,24 +41,36 @@ it("preserves its completion name and compact control while exposing pending sta
   expect(button).toBeEnabled();
 });
 
-it("shows the assigned group's name and color in the task list", () => {
-  render(
-    <TaskRow
-      summarizeSeries
-      task={
-        {
-          id: "1",
-          title: "Read",
-          groupId: "books",
-          status: "incomplete",
-          priority: "low",
-        } as any
-      }
-      groups={[{ id: "books", name: "Reading", color: "#6091ab", revision: 1 }]}
-      onOpen={vi.fn()}
-    />,
-  );
-  const label = screen.getByText("Reading");
-  expect(label).toBeVisible();
-  expect(label.querySelector("i")).toHaveStyle({ backgroundColor: "#6091ab" });
-});
+it.each([
+  ["task list", true, false],
+  ["live day details", false, false],
+  ["historical day details", false, true],
+] as const)(
+  "shows the assigned group's name and color in %s",
+  (_, summarizeSeries, historical) => {
+    render(
+      <TaskRow
+        summarizeSeries={summarizeSeries}
+        historical={historical}
+        task={
+          {
+            id: "1",
+            title: "Read",
+            groupId: "books",
+            status: "incomplete",
+            priority: "low",
+          } as any
+        }
+        groups={[
+          { id: "books", name: "Reading", color: "#6091ab", revision: 1 },
+        ]}
+        onOpen={vi.fn()}
+      />,
+    );
+    const label = screen.getByText("Reading");
+    expect(label).toBeVisible();
+    expect(label.querySelector("i")).toHaveStyle({
+      backgroundColor: "#6091ab",
+    });
+  },
+);

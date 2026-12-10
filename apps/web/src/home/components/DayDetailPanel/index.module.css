@@ -31,7 +31,7 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.day-detail :global(.task-meta) {
+.day-detail :global(.task-meta) > span {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;

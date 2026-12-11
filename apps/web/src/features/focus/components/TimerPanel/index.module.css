@@ -91,7 +91,7 @@ body:has(.focus-scene) {
   max-width: 100%;
 }
 .clock-space {
-  flex: 0 1 320px;
+  flex: 1 1 0;
   width: 100%;
   min-height: 80px;
   container-type: size;
@@ -222,9 +222,6 @@ body:has(.focus-scene) {
   .focus-scene-body {
     gap: clamp(10px, 1.6dvh, 22px);
     padding-block: clamp(16px, 3dvh, 44px);
-  }
-  .clock-space {
-    flex-basis: clamp(320px, 40dvh, 480px);
   }
   .focus-scene h2 {
     font-size: clamp(24px, 1.7vw, 32px);

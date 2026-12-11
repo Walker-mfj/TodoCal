@@ -5,6 +5,13 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { DateTime } from "luxon";
+import {
+  ChartNoAxesCombined,
+  ListChecks,
+  Clock3,
+  CalendarCheck,
+  Timer,
+} from "lucide-react";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import type { components } from "../../../../shared/api/apiTypes.generated";
 import {
@@ -26,133 +33,184 @@ export function AnalyticsSummarySkeleton() {
       <span className={cx("analytics-metrics")} aria-hidden="true">
         {Array.from({ length: 5 }, (_, index) => (
           <span
-            className={cx(index === 0 ? "metric plan-metric" : "metric")}
+            className={cx(
+              index === 0 ? "metric plan-metric" : "metric metric-placeholder",
+            )}
             key={index}
           >
+            {index !== 0 && <Skeleton width={18} height={18} />}
             <Skeleton width="70%" height={14} />
             {index === 0 ? (
-              <Skeleton width={70} height={70} variant="circle" />
+              <Skeleton width={96} height={96} variant="circle" />
             ) : (
-              <Skeleton width="60%" height={25} />
+              <Skeleton width={38} height={28} />
             )}
             <Skeleton width="90%" height={12} />
           </span>
         ))}
       </span>
       <span className={cx("period-comparison skeleton-section")}>
-        <Skeleton width="75%" height={14} />
-        <Skeleton width="95%" height={12} />
-        <Skeleton width="60%" height={12} />
+        <Skeleton width="45%" height={16} />
+        <Skeleton width="70%" height={12} />
       </span>
-      {[0, 1].map((index) => (
-        <span className={cx("daily-chart skeleton-section")} key={index}>
-          <Skeleton width="180px" height={16} />
-          <Skeleton height={160} />
-        </span>
-      ))}
+      <span className={cx("daily-chart skeleton-section")}>
+        <Skeleton width="180px" height={16} />
+        <Skeleton height={160} />
+      </span>
     </>
   );
 }
 export function AnalyticsSummary({
   report,
+  selectedDate,
   onDay,
 }: {
   report: PeriodReport;
+  selectedDate?: string | undefined;
   onDay: (date: string) => void;
 }) {
   const zone = supportedBrowserTimezone(report.timezone);
-  const timestamp = (value: string) =>
-    zone
-      ? DateTime.fromISO(value).setZone(zone).toFormat("MMM d, yyyy HH:mm")
-      : "Time unavailable — update your browser";
   const m = report.metrics,
     c = report.comparison;
+  const planRatio = completionRatio(m);
+  const roundedFocusSeconds = Math.round(m.focusSeconds);
+  const unavailable = "Time unavailable — update your browser";
+  const start = DateTime.fromISO(c.from, { zone: zone || "UTC" });
+  const end = DateTime.fromISO(c.through, { zone: zone || "UTC" });
+  const range = zone
+    ? `${start.toFormat(start.year === end.year ? "MMM d" : "MMM d, yyyy")}–${end.toFormat(start.hasSame(end, "month") ? "d, yyyy" : "MMM d, yyyy")} · ${end.toFormat("HH:mm")}`
+    : unavailable;
+  const cutoff = zone
+    ? DateTime.fromISO(report.through, { zone }).toFormat("MMM d, yyyy · HH:mm")
+    : unavailable;
   return (
     <>
       <div className={cx("analytics-metrics")}>
-        <article className={cx("metric plan-metric")}>
+        <article
+          className={cx(`metric plan-metric ${progressLevel(planRatio)}`)}
+        >
           <span>Plan completion</span>
-          <Ring value={m.percentage} ratio={completionRatio(m)} />
+          <Ring value={m.percentage} ratio={planRatio} />
           <small>
-            By scheduled date · {m.completed}/{m.planned} planned occurrences
+            {m.completed}/{m.planned} planned occurrences
+            <br />
+            By scheduled date
           </small>
         </article>
-        <article className={cx("metric")}>
+        <article className={cx("metric stat-metric tasks-metric")}>
+          <ListChecks size={18} aria-hidden="true" />
           <span>Completed tasks</span>
           <strong>{m.completedTasks}</strong>
           <small>By completion date · includes unscheduled</small>
         </article>
-        <article className={cx("metric")}>
+        <article className={cx("metric stat-metric focus-metric")}>
+          <Clock3 size={18} aria-hidden="true" />
           <span>Focus time</span>
-          <strong>{duration(m.focusSeconds)}</strong>
+          <strong>
+            {roundedFocusSeconds < 60
+              ? `${roundedFocusSeconds}s`
+              : roundedFocusSeconds < 3600
+                ? `${Math.floor(roundedFocusSeconds / 60)}m`
+                : duration(roundedFocusSeconds)}
+          </strong>
           <small>
             {m.focusSeconds === 0
               ? "No focus sessions yet"
               : "Actual running time"}
           </small>
         </article>
-        <article className={cx("metric")}>
-          <span>Pomodoros</span>
-          <strong>{m.pomodoros}</strong>
-          <small>Full focus sessions</small>
-        </article>
-        <article className={cx("metric")}>
+        <article className={cx("metric stat-metric plans-metric")}>
+          <CalendarCheck size={18} aria-hidden="true" />
           <span>Completed plans</span>
           <strong>
             {m.completeDays}/{m.plannedDays}
           </strong>
           <small>Days with planned tasks</small>
         </article>
+        <article className={cx("metric stat-metric pomodoros-metric")}>
+          <Timer size={18} aria-hidden="true" />
+          <span>Pomodoros</span>
+          <strong>{m.pomodoros}</strong>
+          <small>Full focus sessions</small>
+        </article>
       </div>
       <div className={cx("period-comparison")}>
-        <strong>
-          Compared with {dateLabel(c.from)} – {timestamp(c.through)} (
-          {report.timezone})
-        </strong>
-        <p>
-          {c.percentagePointChange === null
-            ? "Not enough data to compare completion."
-            : `${c.percentagePointChange >= 0 ? "+" : ""}${c.percentagePointChange.toFixed(1)} percentage points in plan completion.`}{" "}
-          {c.focusSecondsChange === null
-            ? "Not enough data to compare focus time."
-            : `${c.focusSecondsChange >= 0 ? "+" : "−"}${duration(c.focusSecondsChange)} focus time.`}
-        </p>
-        <small>
-          Current data through {timestamp(report.through)}. Future dates are
-          excluded.
-        </small>
+        <ChartNoAxesCombined
+          className={cx("comparison-icon")}
+          size={18}
+          aria-hidden="true"
+        />
+        <div>
+          {c.percentagePointChange === null && c.focusSecondsChange === null ? (
+            <span>Not enough data to compare periods.</span>
+          ) : (
+            <div className={cx("comparison-changes")}>
+              <span>
+                {c.percentagePointChange === null ? (
+                  "Not enough data to compare completion."
+                ) : (
+                  <>
+                    <b>
+                      {c.percentagePointChange >= 0 ? "+" : ""}
+                      {c.percentagePointChange.toFixed(1)}
+                    </b>{" "}
+                    percentage points in plan completion
+                  </>
+                )}
+              </span>
+              <span>
+                {c.focusSecondsChange === null ? (
+                  "Not enough data to compare focus time."
+                ) : (
+                  <>
+                    <b>
+                      {c.focusSecondsChange >= 0 ? "+" : "−"}
+                      {duration(c.focusSecondsChange)}
+                    </b>{" "}
+                    focus time
+                  </>
+                )}
+              </span>
+            </div>
+          )}
+          <small>
+            <span>Comparison period: {range}</span>
+            <span>
+              Data through {cutoff} ({report.timezone.replaceAll("_", " ")})
+            </span>
+          </small>
+        </div>
       </div>
-      <DailyChart days={report.days} type="completion" onDay={onDay} />
-      <DailyChart days={report.days} type="focus" onDay={onDay} />
+      <DailyFocusChart
+        selectedDate={selectedDate}
+        days={report.days}
+        onDay={onDay}
+      />
     </>
   );
 }
-function DailyChart({
+function DailyFocusChart({
   days,
-  type,
+  selectedDate,
   onDay,
 }: {
   days: AnalyticsDay[];
-  type: "completion" | "focus";
+  selectedDate?: string | undefined;
   onDay: (date: string) => void;
 }) {
-  const ceiling =
-    type === "completion"
-      ? 100
-      : Math.max(1, ...days.map((d) => d.focusSeconds / 60));
+  const activeDays = days.filter((day) => day.focusSeconds > 0);
+  const peak = Math.max(0, ...activeDays.map((day) => day.focusSeconds));
+  const unit = peak < 60 ? "s" : "m";
+  const secondsPerUnit = unit === "s" ? 1 : 60;
+  const halfPeak = peak / secondsPerUnit / 2;
+  const step =
+    [1, 2, 5, 10, 15, 30, 60].find((tick) => tick >= halfPeak) ??
+    Math.ceil(halfPeak / 60) * 60;
+  const ceilingSeconds = 2 * step * secondsPerUnit;
   return (
-    <section
-      className={cx("daily-chart")}
-      aria-label={
-        type === "completion" ? "Daily completion chart" : "Daily focus chart"
-      }
-    >
-      <h3>
-        {type === "completion"
-          ? "Daily plan completion"
-          : "Daily focus minutes"}
-      </h3>
-      {type === "focus" && days.every((d) => d.focusSeconds === 0) ? (
+    <section className={cx("daily-chart")} aria-label="Daily focus chart">
+      <h3>Daily focus time</h3>
+      {activeDays.length === 0 ? (
         <p className={cx("muted")}>
           No focus sessions yet. Task progress counts in full without a timer.
         </p>
@@ -160,39 +218,52 @@ function DailyChart({
         <div className={cx("chart-layout")}>
           <div className={cx("chart-axis")}>
             <span>
-              {Math.ceil(ceiling)}
-              {type === "completion" ? "%" : ""}
+              {step * 2}
+              {unit}
             </span>
             <span>
-              {Math.round(ceiling / 2)}
-              {type === "completion" ? "%" : ""}
+              {step}
+              {unit}
             </span>
-            <span>0</span>
+            <span>0{unit}</span>
           </div>
           <div className={cx("chart-columns")}>
             {days.map((d) => {
-              const value =
-                type === "completion"
-                  ? completionRatio(d)
-                  : d.focusSeconds / 60;
+              const seconds = Math.round(d.focusSeconds);
+              const minutes = Math.floor(seconds / 60);
+              const remainder = seconds % 60;
+              const label =
+                minutes === 0
+                  ? `${seconds}s`
+                  : remainder
+                    ? `${minutes}m ${remainder}s`
+                    : `${minutes}m`;
+              const showLabel =
+                d.focusSeconds > 0 &&
+                (activeDays.length === 1 || d.date === selectedDate);
               return (
                 <Button
                   key={d.date}
-                  className={cx(
-                    `chart-column ${type === "completion" ? progressLevel(completionRatio(d)) : "focus"}`,
-                  )}
+                  className={cx("chart-column focus")}
                   onClick={() => onDay(d.date)}
-                  aria-label={`${dateLabel(d.date)}: ${value === null ? "No completion percentage" : type === "completion" ? `${d.percentage}% complete` : `${Math.floor(d.focusSeconds / 60)} focus minutes`}`}
                 >
                   <span className={cx("chart-track")}>
                     <i
                       style={{
-                        height: `${value === null ? 0 : (value / ceiling) * 100}%`,
+                        height: `${(d.focusSeconds / ceilingSeconds) * 100}%`,
                       }}
-                    />
-                    {value === null && <em>—</em>}
-                  </span>
+                    >
+                      {showLabel && (
+                        <span className={cx("bar-label")}>{label}</span>
+                      )}
+                    </i>
+                  </span>{" "}
                   <small>{dateLabel(d.date, "d")}</small>
+                  <span className={cx("sr-only")}>
+                    {" "}
+                    {dateLabel(d.date, "MMMM yyyy")}
+                    {showLabel ? ", focus time" : `, ${label} focus time`}
+                  </span>
                 </Button>
               );
             })}

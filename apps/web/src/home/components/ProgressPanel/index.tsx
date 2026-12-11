@@ -108,7 +108,11 @@ export function ProgressPanel({
         </div>
       </div>
       {report.data && (
-        <AnalyticsSummary report={report.data} onDay={(date) => onDay(date)} />
+        <AnalyticsSummary
+          selectedDate={selectedReportDate}
+          report={report.data}
+          onDay={(date) => onDay(date)}
+        />
       )}
       {report.error ? (
         <Alert tone="error">{errorMessage(report.error)}</Alert>
@@ -133,6 +137,7 @@ export function ProgressPanel({
       ) : (
         <div className={cx(`report-days ${period}`)}>
           <DayStrip
+            today={date}
             selectedDate={selectedReportDate}
             month={period === "month"}
             days={report.data?.days || []}

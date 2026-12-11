@@ -60,6 +60,15 @@
 .day-progress > span:first-child {
   color: var(--color-muted);
 }
+.today-label {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: 10px;
+  font-weight: 600;
+}
 .day-progress small {
   font-size: 9px;
 }
@@ -109,7 +118,8 @@
   font-size: 11px;
   padding: 8px;
 }
-.day-progress[aria-pressed="true"] {
+.day-progress[aria-pressed="true"],
+.day-progress:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }

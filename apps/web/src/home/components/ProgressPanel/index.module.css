@@ -9,7 +9,11 @@
   font-size: 17px;
 }
 .report-card {
-  background: var(--color-panel);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-accent) 8%, var(--color-panel)),
+    var(--color-panel) 120px
+  );
   border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 24px;
@@ -37,6 +41,16 @@
 .report-days :global(.day-progress) {
   border: 1px solid var(--color-border);
   padding: 18px 5px;
+}
+.report-days
+  :global(.day-progress):where(
+    :global(.starting),
+    :global(.building),
+    :global(.strong),
+    :global(.complete)
+  ):not([aria-pressed="true"]):not(:hover) {
+  background: color-mix(in srgb, var(--level) 11%, var(--color-panel));
+  border-color: color-mix(in srgb, var(--level) 35%, var(--color-border));
 }
 :global(.report-days:global(.month)) :global(.day-strip) {
   gap: 10px;

@@ -41,6 +41,13 @@
     var(--color-ink)
   );
 }
+.stat-metric {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--metric-tone) 13%, var(--color-panel)),
+    var(--color-panel)
+  );
+}
 .stat-metric,
 .metric-placeholder {
   display: grid;
@@ -83,6 +90,12 @@
   align-items: center;
   text-align: center;
   gap: 12px;
+  --plan-bg: color-mix(
+    in srgb,
+    var(--level, var(--color-level-zero)) 12%,
+    var(--color-panel)
+  );
+  background: linear-gradient(110deg, var(--plan-bg), var(--color-panel));
 }
 .plan-metric :global(.progress-ring) {
   width: 96px;
@@ -91,7 +104,7 @@
 .plan-metric :global(.progress-ring) > span {
   width: 82px;
   height: 82px;
-  background: var(--color-panel);
+  background: var(--plan-bg);
   font-size: 24px;
   letter-spacing: -0.04em;
 }
@@ -217,7 +230,11 @@
 .chart-track i {
   position: relative;
   width: 70%;
-  background: var(--color-accent);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--color-accent) 60%, var(--color-panel)),
+    var(--color-accent)
+  );
   border-radius: 3px 3px 0 0;
   min-height: 0;
 }

@@ -1,3 +1,4 @@
+import { Timer } from "lucide-react";
 import { Skeleton } from "../../../../shared/components/Skeleton";
 import { FormField } from "../../../../shared/components/FormField";
 import { Input } from "../../../../shared/components/Input";
@@ -249,8 +250,7 @@ export function TaskFocusFields({
   defaultFocusMinutes: number;
 }) {
   return (
-    <>
-      {" "}
+    <div className={cx("focus-plan")}>
       <FormField
         label="Plan focus"
         layout="checkbox"
@@ -289,18 +289,23 @@ export function TaskFocusFields({
               />
             </FormField>
           </div>
-          <p>
-            Planned Focus Time:{" "}
-            {Number(draft.estimatedPomodoros) *
-              Number(draft.focusMinutes ?? defaultFocusMinutes)}{" "}
-            min
-          </p>
-          <small>
-            Focus time is separate from your calendar schedule. Completing focus
-            does not complete the task.
-          </small>
+          <div className={cx("focus-details")}>
+            <div className={cx("focus-summary")}>
+              <Timer size={15} aria-hidden="true" />
+              <span>Total focus time</span>
+              <output aria-label="Total focus time">
+                {Number(draft.estimatedPomodoros) *
+                  Number(draft.focusMinutes ?? defaultFocusMinutes)}{" "}
+                min
+              </output>
+            </div>
+            <small className={cx("focus-note")}>
+              Focus time is separate from your calendar schedule. Completing
+              focus does not complete the task.
+            </small>
+          </div>
         </>
       )}
-    </>
+    </div>
   );
 }

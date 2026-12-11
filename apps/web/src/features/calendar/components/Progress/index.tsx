@@ -157,10 +157,12 @@ export function DayStrip({
   onOpen,
   month = false,
   selectedDate,
+  today,
 }: {
   days: Day[];
   month?: boolean;
   selectedDate?: string | undefined;
+  today?: string;
   onOpen: (date: string) => void;
 }) {
   return (
@@ -175,11 +177,17 @@ export function DayStrip({
           <Button
             key={d.date}
             className={cx(`day-progress ${progressLevel(completionRatio(d))}`)}
+            aria-current={today === d.date ? "date" : undefined}
             aria-pressed={selectedDate === d.date}
             onClick={() => onOpen(d.date)}
             title={dateLabel(d.date)}
           >
-            <span>{dateLabel(d.date, "EEE d")}</span>
+            <span>
+              {dateLabel(d.date, "EEE d")}{" "}
+              {today === d.date && (
+                <span className={cx("today-label")}>Today</span>
+              )}
+            </span>
             <Ring value={d.percentage} ratio={completionRatio(d)} small />
             <small>
               {currentDate && d.date > currentDate

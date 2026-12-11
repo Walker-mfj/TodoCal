@@ -13,7 +13,7 @@ it.each(["Asia/Tokyo", "Missing/Zone"])(
               completed: 1,
               percentage: 50,
               completedTasks: 1,
-              focusSeconds: 0,
+              focusSeconds: 20.755194,
               pomodoros: 0,
               completeDays: 0,
               plannedDays: 1,
@@ -34,6 +34,7 @@ it.each(["Asia/Tokyo", "Missing/Zone"])(
     );
     if (zone === "Missing/Zone")
       expect(screen.getAllByText(/Time unavailable/)).toHaveLength(2);
+    expect(screen.getByText("21s")).toBeInTheDocument();
     expect(screen.getByText(/By scheduled date/)).toBeInTheDocument();
     expect(screen.getByText(/By completion date/)).toBeInTheDocument();
   },

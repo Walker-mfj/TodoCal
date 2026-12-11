@@ -60,6 +60,15 @@
 .day-progress > span:first-child {
   color: var(--color-muted);
 }
+.today-label {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: 10px;
+  font-weight: 600;
+}
 .day-progress small {
   font-size: 9px;
 }

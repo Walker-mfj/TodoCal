@@ -56,6 +56,7 @@
   --color-success-border: oklch(43% 0.055 155);
 }
 :root {
+  --color-report-violet: oklch(46% 0.14 300);
   --color-level-zero: oklch(51% 0.015 255);
   --color-level-start: oklch(49% 0.105 70);
   --color-level-steady: oklch(48% 0.14 255);
@@ -66,6 +67,7 @@
   --color-level-near-bg: oklch(97% 0.02 195);
 }
 [data-mode="dark"] {
+  --color-report-violet: oklch(80% 0.12 300);
   --color-level-zero: oklch(73% 0.015 255);
   --color-level-start: oklch(82% 0.12 80);
   --color-level-steady: oklch(77% 0.11 255);

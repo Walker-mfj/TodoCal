@@ -17,7 +17,7 @@ export function WorkspaceHeading({
       {dateLabel(date, "EEEE, MMMM d").toUpperCase()} · {zone}
     </p>
   );
-  if (page === "calendar")
+  if (page === "calendar" || page === "progress")
     return <header className={cx("calendar-date")}>{dateLine}</header>;
   return (
     <header className={cx("workspace-heading")}>
@@ -26,17 +26,11 @@ export function WorkspaceHeading({
         <h1>
           {page === "tasks"
             ? "One thing at a time."
-            : page === "progress"
-              ? "See how far you’ve come."
-              : page === "groups"
-                ? "A place for every plan."
-                : "Make yourself at home."}
+            : page === "groups"
+              ? "A place for every plan."
+              : "Make yourself at home."}
         </h1>
-        <p className={cx("muted")}>
-          {page === "progress"
-            ? "Small steps add up. Explore each day of your week or month."
-            : "Your plans, at your own pace."}
-        </p>
+        <p className={cx("muted")}>Your plans, at your own pace.</p>
       </div>
       <span className={cx("workspace-label")}>TODOCAL</span>
     </header>

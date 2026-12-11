@@ -29,6 +29,7 @@
   scroll-padding: 8px;
   overflow-anchor: none;
 }
-.task-editor > form > :global(.primary) {
+.task-editor > form > .save-button {
+  margin-block-start: var(--space-md);
   min-height: 42px;
 }

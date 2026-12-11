@@ -312,7 +312,9 @@ it("plans focus with a custom session length without changing the scheduled inte
   fireEvent.change(screen.getByLabelText("Session length (minutes)"), {
     target: { value: "40" },
   });
-  expect(screen.getByText("Planned Focus Time: 120 min")).toBeVisible();
+  expect(
+    screen.getByRole("status", { name: "Total focus time" }),
+  ).toHaveTextContent("120 min");
   fireEvent.click(screen.getByRole("button", { name: "Create task" }));
   await waitFor(() => expect(save).toHaveBeenCalled());
   expect(requiredAt(save.mock.calls, 0)[1].body).toMatchObject({

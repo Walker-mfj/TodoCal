@@ -4,3 +4,45 @@
   background: var(--color-accent-soft);
   border-radius: 6px;
 }
+
+.focus-plan {
+  display: grid;
+  gap: 12px;
+}
+
+.focus-plan label,
+.focus-plan .focus-note {
+  margin-bottom: 0;
+}
+
+.focus-plan > :global(.form-row) {
+  gap: 10px 12px;
+}
+
+.focus-details {
+  display: grid;
+  gap: 4px;
+}
+
+.focus-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.focus-summary output {
+  color: var(--color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.focus-note {
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}

@@ -58,12 +58,15 @@
   display: none;
 }
 .calendar-workspace {
-  background: color-mix(in srgb, var(--color-bg) 94%, var(--color-accent));
+  background: var(--color-panel);
   height: 100dvh;
   display: flex;
   flex-direction: column;
   padding: 20px 24px 16px;
   overflow: auto;
+}
+[data-mode="dark"] .calendar-workspace {
+  background: color-mix(in srgb, var(--color-bg) 94%, var(--color-accent));
 }
 .calendar-workspace > * {
   flex-shrink: 0;

@@ -4,13 +4,9 @@
 }
 :where(.calendar-wrap) :global(.fc) {
   --fc-border-color: var(--color-border);
-  --fc-page-bg-color: var(--color-panel);
-  --fc-neutral-bg-color: var(--color-side);
-  --fc-today-bg-color: color-mix(
-    in srgb,
-    var(--color-accent-soft) 25%,
-    var(--color-panel)
-  );
+  --fc-page-bg-color: var(--color-bg);
+  --fc-neutral-bg-color: var(--color-bg);
+  --fc-today-bg-color: var(--color-bg);
   --fc-event-bg-color: var(--color-work);
   --fc-event-text-color: var(--color-ink);
   --fc-button-bg-color: var(--color-panel);
@@ -26,7 +22,7 @@
   --fc-today-bg-color: color-mix(
     in srgb,
     var(--color-accent-soft) 40%,
-    var(--color-panel)
+    var(--color-bg)
   );
 }
 :where(.calendar-wrap) :global(.fc) :global(.fc-toolbar-title) {
@@ -60,7 +56,7 @@
   :global(.fc-dayGridMonth-view)
   :global(.fc-daygrid-day.fc-day-today)
   :global(.fc-daygrid-day-top) {
-  background: var(--color-accent-soft);
+  background: var(--fc-today-bg-color);
   color: var(--color-accent);
   box-shadow: inset 0 3px var(--color-accent);
 }

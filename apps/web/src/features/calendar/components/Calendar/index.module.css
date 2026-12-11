@@ -25,7 +25,7 @@
 [data-mode="dark"] .calendar-wrap :global(.fc) {
   --fc-today-bg-color: color-mix(
     in srgb,
-    var(--color-accent-soft) 45%,
+    var(--color-accent-soft) 40%,
     var(--color-panel)
   );
 }

@@ -246,7 +246,6 @@ function DailyFocusChart({
                   key={d.date}
                   className={cx("chart-column focus")}
                   onClick={() => onDay(d.date)}
-                  aria-label={`${dateLabel(d.date)}: ${label} focus time`}
                 >
                   <span className={cx("chart-track")}>
                     <i
@@ -258,8 +257,13 @@ function DailyFocusChart({
                         <span className={cx("bar-label")}>{label}</span>
                       )}
                     </i>
-                  </span>
+                  </span>{" "}
                   <small>{dateLabel(d.date, "d")}</small>
+                  <span className={cx("sr-only")}>
+                    {" "}
+                    {dateLabel(d.date, "MMMM yyyy")}
+                    {showLabel ? ", focus time" : `, ${label} focus time`}
+                  </span>
                 </Button>
               );
             })}

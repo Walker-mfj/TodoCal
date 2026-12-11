@@ -82,7 +82,7 @@ export function TimerPanel({
   const ratio = active ? seconds / active.targetSeconds : 1;
   return (
     <section
-      className={cx("focus-panel focus-scene")}
+      className={cx("focus-scene")}
       role="dialog"
       aria-modal="true"
       aria-label="Focus timer"
@@ -108,7 +108,6 @@ export function TimerPanel({
     >
       <header className={cx("focus-scene-header")}>
         <strong>TodoCal</strong>
-        <span>A little space for one thing.</span>
         <Button
           ref={close}
           onClick={onClose}
@@ -118,11 +117,6 @@ export function TimerPanel({
         </Button>
       </header>
       <div className={cx("focus-scene-body")}>
-        <p className={cx("eyebrow")}>
-          {active?.taskTitle || selectedTask
-            ? "CURRENT TASK"
-            : "YOUR SPACE TO FOCUS"}
-        </p>
         <h2>
           {active
             ? active.taskTitle || kindLabel[active.kind]
@@ -184,13 +178,15 @@ export function TimerPanel({
             Enter a whole number from 1 to 180 minutes.
           </Alert>
         )}
-        <TimerClock
-          seconds={seconds}
-          ratio={ratio}
-          active={active}
-          connected={focus.connected}
-          settlementPending={focus.query.isFetching}
-        />
+        <div className={cx("clock-space")}>
+          <TimerClock
+            seconds={seconds}
+            ratio={ratio}
+            active={active}
+            connected={focus.connected}
+            settlementPending={focus.query.isFetching}
+          />
+        </div>
         <div className={cx("focus-actions")}>
           <Button
             className={cx("focus-start")}
@@ -250,14 +246,11 @@ export function TimerPanel({
               : "Break saved. Break time does not count as focus."}
           </p>
         )}
-        <p className={cx("focus-hint")}>
-          One task. No rush. Your progress is saved one step at a time.
-        </p>
-        <p className={cx("focus-hint")}>
-          Completion notifications here work while this tab is open and browser
-          permission is granted. Web Push reminders are configured separately in
-          Settings → Notifications. Timer sound is a separate setting.
-        </p>
+        {focus.permission === "granted" && (
+          <p className={cx("focus-hint")}>
+            Keep this tab open to get notified when the timer ends.
+          </p>
+        )}
         {focus.permission === "default" && (
           <Button
             className={cx("focus-free")}

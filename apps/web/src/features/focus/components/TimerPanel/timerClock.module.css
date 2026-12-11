@@ -1,11 +1,11 @@
 .focus-clock {
   position: relative;
-  width: min(360px, 80vw);
+  width: min(100cqw, 100cqh);
   aspect-ratio: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  margin: 28px 0 20px;
+  container-type: inline-size;
 }
 .focus-clock > svg {
   position: absolute;
@@ -25,17 +25,13 @@
   stroke-dasharray: 1068;
 }
 .focus-clock > span {
-  font-size: clamp(64px, 12vw, 88px);
-  letter-spacing: -5px;
+  font-size: 24cqw;
+  letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
   color: var(--color-focus-digits);
 }
 .focus-clock small {
   color: var(--color-focus-muted);
-  margin-top: 12px;
-}
-@media (max-width: 600px) {
-  .focus-clock {
-    margin: 20px 0;
-  }
+  margin-top: 2px;
+  font-size: clamp(10px, 5cqw, 13px);
 }

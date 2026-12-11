@@ -28,7 +28,7 @@ export function TimerTaskPicker({
 }) {
   return (
     <FormLabel className={cx("focus-task-picker")}>
-      Task
+      Today’s tasks · {focusDate}
       <Select
         aria-label="Task"
         value={selectedTask?.id || ""}
@@ -49,10 +49,6 @@ export function TimerTaskPicker({
           </option>
         ))}
       </Select>
-      <small>
-        Today’s tasks · {focusDate}. Open another day’s task from Calendar to
-        focus on it.
-      </small>
       {choices.isPending && (
         <small>
           <LoadingRegion label="Loading tasks…" layout="block">
@@ -67,9 +63,6 @@ export function TimerTaskPicker({
         <Button type="button" onClick={() => choices.refetch()}>
           Retry loading tasks
         </Button>
-      )}
-      {choices.data?.length === 0 && (
-        <small>Focus is optional. Choose a task or start free focus.</small>
       )}
     </FormLabel>
   );

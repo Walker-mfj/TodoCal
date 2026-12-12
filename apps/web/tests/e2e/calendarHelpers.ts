@@ -13,3 +13,14 @@ export async function selectCalendarSlot(page: Page, time: string) {
   const box = (await row.boundingBox())!;
   await page.mouse.click(column.x + column.width / 2, box.y + 4);
 }
+
+export async function settleCalendarLayout(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+      ),
+  );
+}

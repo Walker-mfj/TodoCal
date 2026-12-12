@@ -1,3 +1,4 @@
+import { settleCalendarLayout } from "./calendarHelpers";
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 
@@ -288,11 +289,13 @@ test("task creation journey: select, validate, preview, save and preserve calend
   });
   await test.step("Off-week creation preserves date and scroll", async () => {
     const heading = await page.locator(".fc-toolbar-title").textContent();
-    const scroll = () =>
-      page
-        .locator(".fc-scroller")
-        .evaluateAll((nodes) => Math.max(...nodes.map((n) => n.scrollTop)));
-    const before = await scroll();
+    const slots = page.locator(".fc-timegrid-slots");
+    await settleCalendarLayout(page);
+    const before = await slots.evaluate((element) => {
+      const scroller = element.closest(".fc-scroller")!;
+      scroller.scrollTop = scroller.scrollTop > 260 ? 140 : 420;
+      return scroller.scrollTop;
+    });
     const next = new Date(date + "T12:00:00Z");
     next.setUTCDate(next.getUTCDate() + 14);
     await expect(page.getByPlaceholder("Search tasks…")).toHaveCount(0);
@@ -309,7 +312,11 @@ test("task creation journey: select, validate, preview, save and preserve calend
       .click();
     await expect(page.getByLabel("Task title")).toBeHidden();
     await expect(page.locator(".fc-toolbar-title")).toHaveText(heading!);
-    expect(Math.abs((await scroll()) - before)).toBeLessThan(2);
+    await settleCalendarLayout(page);
+    const after = await slots.evaluate(
+      (element) => element.closest(".fc-scroller")!.scrollTop,
+    );
+    expect(Math.abs(after - before)).toBeLessThan(2);
     await expect(
       page.locator(".fc-event").filter({ hasText: "Visible after save" }),
     ).toHaveCount(0);

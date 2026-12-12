@@ -15,6 +15,7 @@ test("calendar slot changes retain content; only edited drafts need a close deci
   page,
 }) => {
   const native = await setup(page);
+  await page.getByRole("button", { name: "Day", exact: true }).click();
   await selectCalendarSlot(page, "09:00");
   await page.getByRole("button", { name: "Close editor", exact: true }).click();
   await expect(page.getByLabel("Task title")).toBeHidden();

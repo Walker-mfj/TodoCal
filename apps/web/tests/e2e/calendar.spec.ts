@@ -399,6 +399,7 @@ test("draft drag and resize update the editor without creating a task", async ({
   auth,
 }) => {
   const { today: date } = auth;
+  await page.getByRole("button", { name: "Day", exact: true }).click();
   await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByLabel("Task title").fill("Movable draft");
   await page.getByLabel("Scheduled date").fill(date);

@@ -1,8 +1,18 @@
-import { settleCalendarLayout } from "./calendarHelpers";
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 test.use({ viewport: { width: 1440, height: 1600 } });
+
+async function settleCalendarLayout(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+      ),
+  );
+}
 
 async function dragMinutes(page: Page, title: string, minutes: number) {
   const event = page.locator(".fc-timegrid-event").filter({ hasText: title });

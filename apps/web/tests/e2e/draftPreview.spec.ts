@@ -11,6 +11,7 @@ test("editing a draft preserves saved data, discards changes and retargets the s
     endTime: "11:00",
   });
   await page.reload();
+  await page.getByRole("button", { name: "Day", exact: true }).click();
   const preview = page.locator(".fc-event-draft");
   await test.step("Edit preview without persisting changes", async () => {
     await page

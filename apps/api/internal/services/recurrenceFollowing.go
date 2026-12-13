@@ -341,9 +341,8 @@ func DeleteFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		return nil, err
 	}
 	raw, _ := json.Marshal(undo)
-	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff)
-	if err == nil {
-		_, err = repository.SaveSeriesStopUndo(ctx, tx, user, sr.ID, raw, now)
-	}
+	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,revision=revision+1,stop_undo=$4,
+ stop_undo_expires_at=(SELECT greatest(started_at,$5::timestamptz)+interval '720 hours' FROM restore_policy)
+ WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff, raw, now)
 	return map[string]any{"ok": true, "revision": selected.Revision + 1, "seriesId": sr.ID, "seriesRevision": sr.Revision + 1}, err
 }

@@ -72,8 +72,8 @@ func ClearShiftedInvalidTimeExceptions(ctx context.Context, db DBTX, userID stri
 	return db.Exec(ctx, `DELETE FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND reason='invalid_local_time' AND original_occurrence_date+$3::integer >= $4::date`, userID, seriesID, scheduleOffset, today)
 }
 
-func ReadSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID string, resultRaw *[]byte, expires **time.Time) error {
-	return db.QueryRow(ctx, `SELECT stop_undo,stop_undo_expires_at FROM recurrence_series WHERE user_id=$1 AND id=$2`, userID, seriesID).Scan(resultRaw, expires)
+func ReadSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID string, resultRaw *[]byte, expires, start **time.Time) error {
+	return db.QueryRow(ctx, `SELECT stop_undo,stop_undo_expires_at,(SELECT started_at FROM restore_policy) FROM recurrence_series WHERE user_id=$1 AND id=$2`, userID, seriesID).Scan(resultRaw, expires, start)
 }
 
 func ClearSeriesStop(ctx context.Context, db DBTX, userID string, seriesID string) (pgconn.CommandTag, error) {

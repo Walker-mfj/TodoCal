@@ -79,12 +79,8 @@ func RestoreStop(ctx context.Context, tx pgx.Tx, user, zone, id string, now time
 		return sr, Conflict()
 	}
 	var raw []byte
-	var expires *time.Time
-	start, err := RestorePolicyStart(ctx, tx)
-	if err != nil {
-		return sr, err
-	}
-	err = repository.ReadSeriesStopUndo(ctx, tx, user, sr.ID, &raw, &expires)
+	var expires, start *time.Time
+	err = repository.ReadSeriesStopUndo(ctx, tx, user, sr.ID, &raw, &expires, &start)
 	if err != nil {
 		return sr, err
 	}

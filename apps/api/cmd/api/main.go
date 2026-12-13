@@ -64,7 +64,8 @@ func run() error {
 		slog.Info("migrations applied")
 		return nil
 	}
-	if _, err := workers.LoadRetention(os.Getenv); err != nil {
+	retention, err := workers.LoadRetention(os.Getenv)
+	if err != nil {
 		return err
 	}
 	app := controllers.New(pool, cfg.Origin, cfg.Secure)
@@ -73,7 +74,7 @@ func run() error {
 		return errors.New("invalid Web Push configuration")
 	}
 	notifications := services.NotificationWorker{Pool: pool, Now: time.Now, Sender: sender, EnforceLateness: true}
-	scheduler := workers.NewScheduler(&workers.NotificationSchedule{Pool: pool, Now: time.Now, Notifications: notifications})
+	scheduler := workers.NewScheduler(&workers.NotificationSchedule{Pool: pool, Now: time.Now, Notifications: notifications, Retention: retention, Handlers: workers.LifecycleHandlers()})
 	app.ConfigureScheduleWake(scheduler.Wake)
 	lockPath := os.Getenv("SCHEDULER_LOCK_PATH")
 	var leaderFile *os.File

@@ -15,6 +15,7 @@ const (
 	Dispatch
 	Horizon
 	Cleanup
+	Lifecycle
 	jobCount
 )
 
@@ -91,6 +92,9 @@ func (s *Scheduler) Run(ctx context.Context) {
 			go func(job Job) {
 				defer wg.Done()
 				budget := 2 * time.Second
+				if job == Lifecycle {
+					budget = 6 * time.Second // Five seconds plus failure bookkeeping.
+				}
 				if job == Dispatch {
 					budget = 20 * time.Second
 				}

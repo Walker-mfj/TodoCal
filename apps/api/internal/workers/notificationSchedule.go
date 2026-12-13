@@ -18,6 +18,8 @@ type NotificationSchedule struct {
 	Pool          *pgxpool.Pool
 	Now           func() time.Time
 	Notifications services.NotificationWorker
+	Retention     RetentionConfig
+	Handlers      map[string]LifecycleHandler
 	focusTurn     accountTurn
 	horizonTurn   accountTurn
 }
@@ -40,6 +42,9 @@ func (s *NotificationSchedule) Next(ctx context.Context) (Deadlines, error) {
 		}
 	}
 	out[Dispatch], err = s.Notifications.NextDue(ctx)
+	if err == nil {
+		out[Lifecycle] = s.nextLifecycle(ctx)
+	}
 	return out, err
 }
 
@@ -52,6 +57,8 @@ func (s *NotificationSchedule) Run(ctx context.Context, job Job) error {
 		return err
 	case Horizon:
 		return s.extendHorizon(ctx)
+	case Lifecycle:
+		return s.RunLifecycle(ctx)
 	case Cleanup:
 		return s.cleanup(ctx)
 	default:

@@ -331,7 +331,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** @description Restore the server-stored previous schedule. Foreign IDs return 404; expired/consumed tokens and intervening task edits return 409. Send an empty JSON object. */
+    /** @description Restore the server-stored previous schedule within 10 seconds. Send an empty JSON object. Cleanup may remove tokens starting 24 hours after expiry. For a new command, missing, removed or foreign IDs return 404. Retained expired or consumed tokens and intervening task edits return 409. */
     post: operations["undoSchedule"];
     delete?: never;
     options?: never;

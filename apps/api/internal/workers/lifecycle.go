@@ -20,7 +20,7 @@ type BatchPolicy = repository.BatchPolicy
 type LifecycleHandler func(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolicy, cursor string) (BatchResult, error)
 
 func LifecycleHandlers() map[string]LifecycleHandler {
-	return map[string]LifecycleHandler{}
+	return map[string]LifecycleHandler{"undo": repository.CleanupUndos}
 }
 
 func (s *NotificationSchedule) lifecycleModes() map[string]string {

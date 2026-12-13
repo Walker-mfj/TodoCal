@@ -353,7 +353,7 @@ func TestLifecycleTaskStopCanary(t *testing.T) {
 	exec("TRUNCATE restore_policy")
 	defer exec("TRUNCATE restore_policy")
 	exec("INSERT INTO restore_policy(started_at) VALUES($1)", old)
-	for range 4 {
+	for range 5 {
 		exec(progressSeriesSQL, user, uuid.NewString(), old)
 	}
 	exec("UPDATE recurrence_series SET stop_undo='{}',stop_undo_expires_at=$1", now)
@@ -374,11 +374,21 @@ func TestLifecycleTaskStopCanary(t *testing.T) {
 		}
 		now = now.Add(time.Second)
 	}
-	check(2, 2, 0)
-	check(3, 1, 0)
+	// Keep the first group locked across every page, including the task page.
+	ctx := t.Context()
+	lock, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lock.Rollback(ctx) }()
+	if _, err := lock.Exec(ctx, "SELECT id FROM recurrence_series ORDER BY id LIMIT 1 FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+	check(1, 4, 0)
+	check(3, 2, 0)
 	now = now.Add(48 * time.Hour)
-	check(3, 1, 0)
+	check(3, 2, 0)
 	exec("UPDATE lifecycle_jobs SET canary_limit=5 WHERE job='tasks'")
-	check(4, 0, 0)
-	check(5, 0, 1)
+	check(4, 1, 0)
+	check(5, 1, 1)
 }

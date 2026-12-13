@@ -68,7 +68,7 @@ func RetireStopUndo(ctx context.Context, tx pgx.Tx, user, seriesID string, now t
 	err := tx.QueryRow(ctx, `SELECT stop_undo FROM recurrence_series
  WHERE user_id=$1 AND id=$2 AND stop_undo_expires_at <= $3
  AND EXISTS (SELECT 1 FROM restore_policy WHERE started_at + interval '720 hours' <= $3)
- FOR UPDATE`, user, seriesID, now).Scan(&raw)
+ FOR UPDATE SKIP LOCKED`, user, seriesID, now).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

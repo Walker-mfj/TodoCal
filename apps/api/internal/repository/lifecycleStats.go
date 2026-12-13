@@ -143,8 +143,8 @@ func LifecycleHealthRows(ctx context.Context, db DBTX, now time.Time) ([]Lifecyc
  SELECT job,mode,task_scope,last_success_at,enabled_at,consecutive_failures,mode='apply' AND canary_used>=canary_limit AS paused FROM lifecycle_jobs
  UNION ALL SELECT 'outbox','apply','',last_success_at,enabled_at,consecutive_failures,false FROM notification_maintenance WHERE name='cleanup'
  ), samples AS (
- SELECT *,lag(backlog) OVER w AS previous FROM lifecycle_daily
- WHERE complete AND measured_at IS NOT NULL AND backlog IS NOT NULL
+ SELECT d.*,lag(backlog) OVER w AS previous FROM lifecycle_daily d JOIN jobs j USING(job,mode)
+ WHERE complete AND measured_at>=j.enabled_at AND backlog IS NOT NULL
  WINDOW w AS (PARTITION BY job,mode ORDER BY day))
  SELECT s.response_bytes,s.oldest_age_seconds,j.paused,j.job,j.mode,j.task_scope,j.last_success_at,j.enabled_at,j.consecutive_failures,coalesce(d.deleted,0),
  s.measured_at,s.backlog,s.measured_blocked,
@@ -152,7 +152,7 @@ func LifecycleHealthRows(ctx context.Context, db DBTX, now time.Time) ([]Lifecyc
  least(3,coalesce(s.day-max(x.day) FILTER(WHERE x.backlog<=x.previous),3)) END
  FROM samples x WHERE x.job=j.job AND x.mode=j.mode AND x.day BETWEEN s.day-3 AND s.day)
  FROM jobs j LEFT JOIN lifecycle_daily d ON d.job=j.job AND d.mode=j.mode AND d.day=($1::timestamptz AT TIME ZONE 'UTC')::date
- LEFT JOIN LATERAL (SELECT * FROM samples WHERE job=j.job AND mode=j.mode AND measured_at>=j.enabled_at ORDER BY day DESC LIMIT 1) s ON true`, now)
+ LEFT JOIN LATERAL (SELECT * FROM samples WHERE job=j.job AND mode=j.mode ORDER BY day DESC LIMIT 1) s ON true`, now)
 	if err != nil {
 		return nil, err
 	}

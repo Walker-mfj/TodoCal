@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"focuscalendar/internal/diagnostics"
+	"focuscalendar/internal/repository"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -25,6 +26,8 @@ func TestLifecycleTelemetry(t *testing.T) {
 	s := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{Jobs: map[string]RetentionPolicy{"undo": {Mode: "dry_run", BatchSize: 5}}}, Handlers: map[string]LifecycleHandler{"undo": func(_ context.Context, _ pgx.Tx, _ time.Time, _ BatchPolicy, cursor string) (BatchResult, error) {
 		return BatchResult{Scanned: 2, Eligible: 1, Blocked: 1, More: cursor == "", NextCursor: "private"}, nil
 	}}}
+	exec("UPDATE lifecycle_jobs SET mode='dry_run' WHERE job='undo'")
+	exec("UPDATE lifecycle_jobs SET enabled_at=$1 WHERE job='undo'", now.Add(-96*time.Hour))
 	exec(`INSERT INTO lifecycle_daily(day,job,mode,backlog,measured_at,complete)
  SELECT ($1::date-i),'undo','dry_run',4-i,$1::date-i,true FROM generate_series(1,3)i`, now)
 	if err := s.RunLifecycle(ctx); err != nil || buf.Len() != 0 {
@@ -106,6 +109,22 @@ func TestLifecycleTelemetry(t *testing.T) {
 	if bytes.Contains(buf.Bytes(), []byte("completed")) || !bytes.Contains(buf.Bytes(), []byte("failed")) {
 		t.Fatal(buf.String())
 	}
+	// Reactivation puts the oldest sample outside the current run.
+	exec("UPDATE lifecycle_jobs SET mode='off' WHERE job='undo'")
+	exec("UPDATE lifecycle_jobs SET mode='dry_run' WHERE job='undo'")
+	rows, err := repository.LifecycleHealthRows(ctx, pool, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.Job == "undo" {
+			if row.Backlog == nil || *row.Backlog != 4 || row.Growth != nil {
+				t.Fatal("expected current backlog without growth across activations", row)
+			}
+			return
+		}
+	}
+	t.Fatal("missing undo health")
 }
 
 func TestLifecyclePausedMeasurementAndRollover(t *testing.T) {

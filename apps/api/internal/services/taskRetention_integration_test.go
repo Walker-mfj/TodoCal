@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"focuscalendar/internal/repository"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -80,6 +81,7 @@ func TestTaskRetentionSeries(t *testing.T) {
 		{`UPDATE recurrence_exceptions SET reason='moved' WHERE user_id=$1`, "occurrence"},
 		{`UPDATE recurrence_exceptions SET reason='invalid_local_time' WHERE user_id=$1`, "occurrence"},
 		{`UPDATE recurrence_exceptions SET reason='rule_excluded' WHERE user_id=$1`, "occurrence"},
+		{`UPDATE task_events SET after_state=after_state || '{"scheduleddate":"2030-03-30"}' WHERE user_id=$1`, "invalid_event"},
 		{`UPDATE task_events SET after_state=after_state-'scheduledDate'-'scheduledStartAt' WHERE user_id=$1`, "invalid_event"},
 		{`UPDATE task_events SET after_state='{}' WHERE user_id=$1`, "invalid_event"},
 		{`INSERT INTO focus_sessions(user_id,id,task_id,kind,status,target_seconds,started_at) SELECT user_id,gen_random_uuid(),id,'focus','paused',60,created_at FROM tasks WHERE user_id=$1`, "focus"},
@@ -106,14 +108,8 @@ func TestTaskRetentionSeries(t *testing.T) {
 		}
 		defer func() { _ = sub.Rollback(ctx) }()
 		if purge {
-			for _, sql := range []string{
-				"UPDATE recurrence_exceptions SET task_id=NULL WHERE user_id=$1 AND task_id=$2",
-				"DELETE FROM task_events WHERE user_id=$1 AND task_id=$2",
-				"DELETE FROM tasks WHERE user_id=$1 AND id=$2",
-			} {
-				if _, e = sub.Exec(ctx, sql, user, task.ID); e != nil {
-					t.Fatal(e)
-				}
+			if e = repository.PurgeTask(ctx, sub, user, task.ID, at.Add(time.Hour)); e != nil {
+				t.Fatal(e)
 			}
 		}
 		if _, e = sub.Exec(ctx, "UPDATE recurrence_series SET stopped_after=NULL,stop_undo=NULL,stop_undo_expires_at=NULL WHERE user_id=$1", user); e != nil {

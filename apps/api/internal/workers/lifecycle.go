@@ -24,6 +24,7 @@ func LifecycleHandlers() map[string]LifecycleHandler {
 		"undo":     repository.CleanupUndos,
 		"receipts": repository.MeasureReceipts,
 		"sessions": repository.CleanupSessions,
+		"tasks":    cleanupTasks,
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"focuscalendar/internal/repository"
@@ -103,7 +104,7 @@ func retentionEventReason(ctx context.Context, tx pgx.Tx, user string, t reposit
 		}
 		seen = true
 		var state deletionState
-		if json.Unmarshal(raw, &state) != nil || state.ID != t.ID || state.Revision < 1 || state.Revision > t.Revision || at.After(*t.DeletedAt) {
+		if !validDeletionState(raw, &state) || state.ID != t.ID || state.Revision < 1 || state.Revision > t.Revision || at.After(*t.DeletedAt) {
 			return "invalid_event", nil
 		}
 		if state.Revision == t.Revision {
@@ -151,4 +152,21 @@ func retentionEventReason(ctx context.Context, tx pgx.Tx, user string, t reposit
 		return "unsettled", nil
 	}
 	return "", nil
+}
+
+// JSONB preserves distinct case variants while encoding/json matches struct
+// fields case-insensitively. Reject aliases of every field used in the proof.
+func validDeletionState(raw []byte, state *deletionState) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	for key := range fields {
+		for _, exact := range []string{"id", "revision", "scheduledDate", "scheduledStartAt", "deletedAt"} {
+			if key != exact && strings.EqualFold(key, exact) {
+				return false
+			}
+		}
+	}
+	return json.Unmarshal(raw, state) == nil
 }

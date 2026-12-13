@@ -1,0 +1,85 @@
+{
+  "backfill": "new_data",
+  "label": "lc_series",
+  "series": { "job": "{job}/{mode}", "table": "{table_name}", "database": "database" },
+  "constant": { "lifecycle_health.signal": 1 },
+  "missing": null,
+  "aggregation": "max",
+  "events": {
+    "lifecycle_health": {
+      "signal": "lc_health_signal",
+      "paused": "lc_paused",
+      "last_success_unix": "lc_last_success_unix",
+      "success_age_seconds": "lc_success_age_seconds",
+      "consecutive_failures": "lc_consecutive_failures",
+      "backlog": "lc_backlog",
+      "eligible": "lc_eligible",
+      "deleted_today": "lc_deleted_today",
+      "blocked": "lc_blocked",
+      "growth_days": "lc_growth_days",
+      "measurement_age_seconds": "lc_measurement_age_seconds"
+    },
+    "lifecycle_run": {
+      "scanned": "lc_scanned",
+      "deleted": "lc_deleted",
+      "batch_count": "lc_batch_count",
+      "failures": "lc_failures",
+      "duration_ms": "lc_duration_ms"
+    },
+    "lifecycle_daily": {
+      "day_start_unix": "lc_day_start_unix",
+      "deleted_today": "lc_final_deleted"
+    },
+    "lifecycle_postgres": {
+      "database_bytes": "lc_database_bytes",
+      "database_budget_ratio": "lc_database_budget_ratio",
+      "table_bytes": "lc_table_bytes",
+      "live_tuples": "lc_live_tuples",
+      "autovacuum_count": "lc_autovacuum_count",
+      "dead_tuples": "lc_dead_tuples",
+      "last_autovacuum_unix": "lc_last_autovacuum_unix"
+    }
+  },
+  "timezone": "UTC",
+  "height": 6,
+  "sections": [
+    { "title": "Health", "rows": [
+      [
+        { "title": "Latest status by job and mode", "width": 8, "type": "table_chart", "metrics": ["lc_last_success_unix", "lc_paused", "lc_consecutive_failures", "lc_backlog", "lc_blocked", "lc_measurement_age_seconds"] },
+        { "title": "Health signal", "width": 4, "type": "line_chart", "metrics": ["lc_health_signal"] }
+      ],
+      [
+        { "title": "Success age (s)", "width": 4, "type": "line_chart", "metrics": ["lc_success_age_seconds"] },
+        { "title": "Consecutive failures", "width": 4, "type": "line_chart", "metrics": ["lc_consecutive_failures"] },
+        { "title": "Backlog growth (days)", "width": 4, "type": "line_chart", "metrics": ["lc_growth_days"] }
+      ]
+    ] },
+    { "title": "Activity", "rows": [
+      [
+        { "title": "Apply deletes by UTC day", "width": 4, "type": "table_chart", "metrics": ["lc_day_start_unix", "lc_final_deleted"] },
+        { "title": "Completed runs (ms)", "width": 4, "type": "line_chart", "metrics": ["lc_duration_ms"] },
+        { "title": "Last sampled backlog by UTC day", "width": 4, "type": "table_chart", "metrics": ["lc_backlog", "lc_measurement_age_seconds"] }
+      ]
+    ] },
+    { "title": "PostgreSQL", "rows": [
+      [
+        { "title": "Database (bytes)", "width": 4, "type": "line_chart", "metrics": ["lc_database_bytes"] },
+        { "title": "Database budget used", "width": 4, "type": "line_chart", "metrics": ["lc_database_budget_ratio"] },
+        { "title": "Table size (bytes)", "width": 4, "type": "line_chart", "metrics": ["lc_table_bytes"] }
+      ],
+      [
+        { "title": "Estimated dead tuples", "width": 4, "type": "line_chart", "metrics": ["lc_dead_tuples"] },
+        { "title": "Last autovacuum (Unix s)", "width": 4, "type": "line_chart", "metrics": ["lc_last_autovacuum_unix"] },
+        { "title": "Latest table statistics", "width": 4, "type": "table_chart", "metrics": ["lc_table_bytes", "lc_dead_tuples", "lc_last_autovacuum_unix"] }
+      ]
+    ] }
+  ],
+  "alerts": {
+    "signal": { "scope": "source", "field": "health_age_seconds", "operator": "higher_than_or_equal", "value": 2700 },
+    "late": { "scope": "job", "field": "success_age_seconds", "operator": "higher_than", "value": 172800 },
+    "errors": { "scope": "job", "field": "consecutive_failures", "operator": "higher_than_or_equal", "value": 3 },
+    "growth": { "scope": "job", "field": "growth_days", "operator": "higher_than_or_equal", "value": 3 },
+    "warning": { "scope": "database", "field": "database_budget_ratio", "operator": "higher_than", "value": 0.8 },
+    "critical": { "scope": "database", "field": "database_budget_ratio", "operator": "higher_than", "value": 0.9 }
+  }
+}

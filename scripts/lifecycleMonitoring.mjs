@@ -1,0 +1,85 @@
+// Offline checks against TestLifecycleTelemetry stdout. No provider credentials.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const manifest = JSON.parse(readFileSync(new URL("../deploy/lifecycle-monitoring.json", import.meta.url)));
+const [flag, path] = process.argv.slice(2);
+assert(flag === "--check" && path, "usage: node scripts/lifecycleMonitoring.mjs --check FILE");
+const log = readFileSync(path, "utf8");
+assert.match(log, /--- PASS: TestLifecycleTelemetry /);
+const events = log.split("\n").filter(line => line.includes('"msg":"lifecycle"'))
+  .map(line => JSON.parse(line.slice(line.indexOf("{"))));
+const gauges = new Set();
+for (const event of events) {
+  assert.equal(event.environment, "staging");
+  assert.equal(event.service, "api");
+  const fields = manifest.events[event.event];
+  assert(fields, "unexpected lifecycle event");
+  for (const [field, metric] of Object.entries(fields)) {
+    if (field === "signal") {
+      assert.equal(event.event, "lifecycle_health");
+    } else {
+      if (!(field in event)) continue;
+      assert(Number.isFinite(event[field]) && event[field] >= 0, field);
+    }
+    gauges.add(metric);
+  }
+}
+for (const fields of Object.values(manifest.events)) {
+  for (const metric of Object.values(fields)) assert(gauges.has(metric), metric);
+}
+for (const section of manifest.sections) {
+  for (const row of section.rows) {
+    let width = 0;
+    for (const chart of row) {
+      for (const metric of chart.metrics) assert(gauges.has(metric), metric);
+      width += chart.width;
+    }
+    assert.equal(width, 12);
+  }
+}
+
+const health = events.filter(e => e.event === "lifecycle_health");
+assert.equal(new Set(health.map(e => e.job)).size, 5);
+const undo = health.find(e => e.job === "undo");
+assert.equal(undo.mode, "dry_run");
+assert.equal(undo.backlog, undo.eligible + undo.blocked);
+assert.equal(undo.blocked, 2);
+assert.equal(undo.growth_days, 3);
+assert.equal(undo.deleted_today, 0);
+const daily = events.find(e => e.event === "lifecycle_daily" && e.job === "undo");
+assert.equal(daily.day_start_unix % 86400, 0);
+assert.equal(daily.day_start_unix + 86401, undo.last_success_unix);
+const db = events.find(e => e.database_bytes);
+assert.equal(db.database_bytes, db.database_budget_ratio * 2 ** 30);
+assert.equal(new Set(events.filter(e => e.table_name).map(e => e.table_name)).size, 11);
+
+// Replay boundary values and recovery against the proposed thresholds only.
+function fires(id, sample) {
+  const rule = manifest.alerts[id];
+  if (rule.scope === "job" && (!["dry_run", "apply"].includes(sample.mode) || sample.paused !== 0)) return false;
+  const value = sample[rule.field];
+  if (!Number.isFinite(value)) return false;
+  switch (rule.operator) {
+    case "higher_than": return value > rule.value;
+    case "higher_than_or_equal": return value >= rule.value;
+    default: assert.fail(rule.operator);
+  }
+}
+for (const [id, field, below, breach] of [
+  ["signal", "health_age_seconds", 2699, 2700],
+  ["late", "success_age_seconds", 172800, 172801],
+  ["errors", "consecutive_failures", 2, 3],
+  ["growth", "growth_days", 2, 3],
+  ["warning", "database_budget_ratio", 0.8, 0.81],
+  ["critical", "database_budget_ratio", 0.9, 0.91],
+]) {
+  const bad = { ...undo, [field]: breach };
+  assert.deepEqual([below, breach, 0].map(v => fires(id, { ...undo, [field]: v })), [false, true, false], id);
+  if (["late", "errors", "growth"].includes(id)) {
+    assert(fires(id, { ...bad, mode: "apply" }));
+    assert(!fires(id, { ...bad, mode: "off" }));
+    assert(!fires(id, { ...bad, paused: 1 }));
+  }
+}
+console.log("Local event, layout and threshold checks passed. Provider delivery and incidents untested.");

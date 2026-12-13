@@ -64,6 +64,9 @@ func run() error {
 		slog.Info("migrations applied")
 		return nil
 	}
+	if _, err := workers.LoadRetention(os.Getenv); err != nil {
+		return err
+	}
 	app := controllers.New(pool, cfg.Origin, cfg.Secure)
 	sender, err := services.NewWebPushSender(os.Getenv("VAPID_PUBLIC_KEY"), os.Getenv("VAPID_PRIVATE_KEY"), os.Getenv("VAPID_SUBJECT"))
 	if err != nil {

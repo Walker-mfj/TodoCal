@@ -63,8 +63,11 @@ the existing terminal outbox cleanup running independently.
    alone or submitting the installed digest can leave old settings active.
    Check SQL after leadership changes. Require at least **72 hours and
    three full scans** per job and proposed scope before apply. Capture
-   each distinct last_success_at and completed run. Four daily samples
-   are needed to demonstrate three growth days. Require the live signal,
+   three distinct last_success_at values since the same enabled_at and
+   match each to a completed lifecycle_run for that mode. Daily complete
+   flags only describe independent backlog measurements. Use four daily
+   measurements within one activation to demonstrate three growth days.
+   Require the live signal,
    privacy, free quota and isolated alarm tests below, plus acceptable
    HTTP latency, scheduler delay and database load. Defer receipt sizing
    until late-page cost is known. Receipt apply is rejected until a new
@@ -79,7 +82,8 @@ the existing terminal outbox cleanup running independently.
    SET LOCAL statement_timeout = '5s';
    WITH samples AS (
      SELECT DISTINCT ON (job) job, measured_at AS at, backlog, measured_blocked
-     FROM lifecycle_daily WHERE mode='dry_run' AND complete AND measured_at IS NOT NULL
+     FROM lifecycle_daily d JOIN lifecycle_jobs j USING (job, mode)
+     WHERE mode='dry_run' AND d.complete AND d.measured_at >= j.enabled_at
      ORDER BY job, day DESC
    )
    SELECT job, at, backlog, measured_blocked, CASE job
@@ -137,13 +141,34 @@ Use the guarded initial budget above for tasks with limit **5** and
 `task_scope='unscheduled'`. Each expired stop group retired also costs
 one unit. Linked child changes do not consume additional units.
 
-Allow at least one stable 24-hour cycle per scope. With apply paused,
-switch tasks to dry_run and verify mode before changing task_scope
-under a guard on the previous value. Progress from unscheduled to
-settled then recurring. These scopes are cumulative. Verify a fresh
-full scan in the new scope before granting further budget. Mode changes
-clear the traversal and current success state while preserving usage and
-last_apply_at. Keep evidence before each change.
+Allow at least one stable 24-hour apply cycle per scope. Expand from
+unscheduled to settled, then recurring. These scopes are cumulative.
+Repeat the following sequence for each expansion.
+
+1. Save the audit and freeze the task budget with
+   `UPDATE lifecycle_jobs SET canary_limit=canary_used WHERE job='tasks' RETURNING canary_used, canary_limit;`
+   Set `RETENTION_TASKS_MODE=off` on every slot, complete the handoff and
+   verify SQL shows off, no cursor and no current last_success_at. Mode
+   changes clear traversal and success state while preserving usage and
+   last_apply_at. Changing scope alone leaves an old cursor in place.
+2. While off, update the scope and require exactly one returned row.
+   For the second expansion use settled as the previous scope and
+   recurring as the new one.
+
+   ```sql
+   UPDATE lifecycle_jobs SET task_scope='settled'
+   WHERE job='tasks' AND mode='off' AND task_scope='unscheduled'
+     AND canary_limit=canary_used
+   RETURNING job, mode, task_scope;
+   ```
+
+3. Only then enable `RETENTION_TASKS_MODE=dry_run` on all slots.
+   Record mode, scope and enabled_at from lifecycle_jobs. The first page
+   can run immediately. Require a fresh **72 hours and three full scans**
+   under this activation as in step 3 of the release gates. Daily activity
+   totals may include an earlier scope on the transition day. Exclude
+   mixed totals from scope comparisons. After all gates pass, return to
+   apply, verify the job is paused and review the next cumulative limit.
 
 ### Handoff evidence
 

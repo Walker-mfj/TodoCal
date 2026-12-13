@@ -67,11 +67,18 @@ func MeasureOutbox(ctx context.Context, db DBTX, now time.Time) (int64, error) {
 	return total, nil
 }
 
-func SaveMeasurement(ctx context.Context, db DBTX, now time.Time, j LifecycleHealth, eligible, blocked int64) error {
-	_, err := db.Exec(ctx, `INSERT INTO lifecycle_daily(day,job,mode,measured_at,complete,backlog,measured_blocked)
- VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,$2,$3,$1,true,$4,$5)
- ON CONFLICT(day,job,mode) DO UPDATE SET measured_at=$1,complete=true,backlog=$4,measured_blocked=$5
- WHERE lifecycle_daily.measured_at IS NULL OR lifecycle_daily.measured_at < $1`, now, j.Job, j.Mode, eligible+blocked, blocked)
+func SaveMeasurement(ctx context.Context, db DBTX, now time.Time, j LifecycleHealth, sample BatchResult) error {
+	var size, age *int64
+	if j.Job == "receipts" {
+		size = &sample.ResponseBytes
+		if sample.Blocked > 0 {
+			age = &sample.OldestAgeSeconds
+		}
+	}
+	_, err := db.Exec(ctx, `INSERT INTO lifecycle_daily(day,job,mode,measured_at,complete,backlog,measured_blocked,response_bytes,oldest_age_seconds)
+ VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,$2,$3,$1,true,$4,$5,$6,$7)
+ ON CONFLICT(day,job,mode) DO UPDATE SET measured_at=$1,complete=true,backlog=$4,measured_blocked=$5,response_bytes=$6,oldest_age_seconds=$7
+ WHERE lifecycle_daily.measured_at IS NULL OR lifecycle_daily.measured_at < $1`, now, j.Job, j.Mode, sample.Eligible+sample.Blocked, sample.Blocked, size, age)
 	return err
 }
 
@@ -89,12 +96,13 @@ func FinalizedTotals(ctx context.Context, db DBTX, day time.Time) ([]DailyTotal,
 }
 
 type LifecycleHealth struct {
-	Paused                   bool
-	Job, Mode, TaskScope     string
-	Success, Enabled         *time.Time
-	Failures, Today          int64
-	Measured                 *time.Time
-	Backlog, Blocked, Growth *int64
+	ResponseBytes, OldestAgeSeconds *int64
+	Paused                          bool
+	Job, Mode, TaskScope            string
+	Success, Enabled                *time.Time
+	Failures, Today                 int64
+	Measured                        *time.Time
+	Backlog, Blocked, Growth        *int64
 }
 
 func LifecycleHealthRows(ctx context.Context, db DBTX, now time.Time) ([]LifecycleHealth, error) {
@@ -105,7 +113,7 @@ func LifecycleHealthRows(ctx context.Context, db DBTX, now time.Time) ([]Lifecyc
  SELECT *,lag(backlog) OVER w AS previous FROM lifecycle_daily
  WHERE complete AND measured_at IS NOT NULL AND backlog IS NOT NULL
  WINDOW w AS (PARTITION BY job,mode ORDER BY day))
- SELECT j.paused,j.job,j.mode,j.task_scope,j.last_success_at,j.enabled_at,j.consecutive_failures,coalesce(d.deleted,0),
+ SELECT s.response_bytes,s.oldest_age_seconds,j.paused,j.job,j.mode,j.task_scope,j.last_success_at,j.enabled_at,j.consecutive_failures,coalesce(d.deleted,0),
  s.measured_at,s.backlog,s.measured_blocked,
  (SELECT CASE WHEN count(*)=4 THEN
  least(3,coalesce(s.day-max(x.day) FILTER(WHERE x.backlog<=x.previous),3)) END

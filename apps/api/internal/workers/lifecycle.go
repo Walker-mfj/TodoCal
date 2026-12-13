@@ -22,6 +22,7 @@ type LifecycleHandler func(ctx context.Context, tx pgx.Tx, now time.Time, p Batc
 func LifecycleHandlers() map[string]LifecycleHandler {
 	return map[string]LifecycleHandler{
 		"undo":     repository.CleanupUndos,
+		"receipts": repository.MeasureReceipts,
 		"sessions": repository.CleanupSessions,
 	}
 }

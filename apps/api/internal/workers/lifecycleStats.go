@@ -103,6 +103,12 @@ func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bo
 				m["blocked"] = float64(*j.Blocked)
 				m["eligible"] = float64(*j.Backlog - *j.Blocked)
 			}
+			if j.ResponseBytes != nil {
+				m["response_bytes"] = float64(*j.ResponseBytes)
+			}
+			if j.OldestAgeSeconds != nil {
+				m["oldest_age_seconds"] = float64(*j.OldestAgeSeconds)
+			}
 			if j.Growth != nil {
 				m["growth_days"] = float64(*j.Growth)
 			}
@@ -150,12 +156,12 @@ func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bo
 func (s *NotificationSchedule) measureLifecycle(parent context.Context, now time.Time, j repository.LifecycleHealth) error {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
-	var eligible, blocked int64
+	var sample BatchResult
 	opts := pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}
 	err := pgx.BeginTxFunc(ctx, s.Pool, opts, func(tx pgx.Tx) error {
 		if j.Job == "outbox" {
 			var err error
-			eligible, err = repository.MeasureOutbox(ctx, tx, now)
+			sample.Eligible, err = repository.MeasureOutbox(ctx, tx, now)
 			return err
 		}
 		policy := s.Retention.Jobs[j.Job]
@@ -170,8 +176,10 @@ func (s *NotificationSchedule) measureLifecycle(parent context.Context, now time
 				(page.More && (page.NextCursor == "" || page.NextCursor == cursor)) {
 				return errors.New("invalid measurement page")
 			}
-			eligible += page.Eligible
-			blocked += page.Blocked
+			sample.Eligible += page.Eligible
+			sample.Blocked += page.Blocked
+			sample.ResponseBytes += page.ResponseBytes
+			sample.OldestAgeSeconds = max(sample.OldestAgeSeconds, page.OldestAgeSeconds)
 			if !page.More {
 				return nil
 			}
@@ -182,5 +190,5 @@ func (s *NotificationSchedule) measureLifecycle(parent context.Context, now time
 	if err != nil {
 		return err
 	}
-	return repository.SaveMeasurement(ctx, s.Pool, now, j, eligible, blocked)
+	return repository.SaveMeasurement(ctx, s.Pool, now, j, sample)
 }

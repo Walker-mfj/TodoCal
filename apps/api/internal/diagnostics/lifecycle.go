@@ -15,7 +15,7 @@ type LifecycleSummary struct {
 var lifecycleMetrics = map[string][]string{
 	"lifecycle_daily":    {"day_start_unix", "deleted_today"},
 	"lifecycle_run":      {"scanned", "eligible", "deleted", "blocked", "duration_ms", "batch_count", "failures"},
-	"lifecycle_health":   {"paused", "last_success_unix", "success_age_seconds", "deleted_today", "consecutive_failures", "backlog", "blocked", "eligible", "growth_days", "measurement_age_seconds"},
+	"lifecycle_health":   {"paused", "last_success_unix", "success_age_seconds", "deleted_today", "consecutive_failures", "backlog", "blocked", "eligible", "growth_days", "measurement_age_seconds", "response_bytes", "oldest_age_seconds"},
 	"lifecycle_postgres": {"database_bytes", "database_budget_ratio", "table_bytes", "dead_tuples", "live_tuples", "last_autovacuum_unix", "autovacuum_count"},
 }
 

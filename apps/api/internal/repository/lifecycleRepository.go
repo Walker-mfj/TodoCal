@@ -17,6 +17,7 @@ type BatchPolicy struct {
 
 // Deleted counts root records only. Auxiliary operations are tracked separately.
 type BatchResult struct {
+	ResponseBytes, OldestAgeSeconds     int64
 	Scanned, Eligible, Deleted, Blocked int64
 	NextCursor                          string
 	More                                bool

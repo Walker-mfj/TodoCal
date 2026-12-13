@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "revision": "f0f3bd39df4ec35a5172b727dc77765b41325df2",
-  "reason": "Initial scheduled comparison reference: main after the performance runbook consolidation. Timing results remain advisory; baseline updates require review."
+  "revision": "00b3dbb1c88237834dda4bae79d60762857a764e",
+  "reason": "Reset after task visibility and rescheduling migrations 000023–000026 made the previous schema incompatible. This revision passed SQL regression and both k6 profiles in run 49089693247."
 }

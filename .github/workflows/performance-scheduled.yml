@@ -41,6 +41,8 @@ jobs:
       candidate: ${{ steps.plan.outputs.candidate }}
       baseline: ${{ steps.plan.outputs.baseline }}
       tag: ${{ steps.plan.outputs.tag }}
+      previousBaseline: ${{ steps.plan.outputs.previousBaseline }}
+      schemaReset: ${{ steps.plan.outputs.schemaReset }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -109,7 +111,7 @@ jobs:
         run: |
           tests/performance/run.sh load read ci-read 2>&1 | tee .local/performance/read-run.txt
           tests/performance/run.sh load mixed ci-mixed 2>&1 | tee .local/performance/mixed-run.txt
-      - name: Compare reviewed baseline and candidate
+      - name: Compare compatible baseline and candidate
         if: matrix.experiment == 'controlled'
         run: |
           tests/performance/run.sh regression
@@ -161,11 +163,18 @@ jobs:
         env:
           CANDIDATE: ${{ needs.plan.outputs.candidate }}
           BASELINE: ${{ needs.plan.outputs.baseline }}
+          SCHEMA_RESET: ${{ needs.plan.outputs.schemaReset }}
         run: node tests/performance/promotion.mjs
 
   promote:
     needs: [plan, evaluate]
-    if: github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch && needs.evaluate.outputs.eligible == 'true' && vars.PERF_AUTO_PROMOTE == 'true'
+    if: >-
+      github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch &&
+      needs.evaluate.outputs.eligible == 'true' &&
+      ((needs.plan.outputs.schemaReset == 'true' && vars.PERF_AUTO_SCHEMA_RESET != 'false') ||
+       (needs.plan.outputs.schemaReset == 'false' && vars.PERF_AUTO_PROMOTE == 'true'))
+    outputs:
+      updated: ${{ steps.advance.outputs.updated }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -174,8 +183,31 @@ jobs:
         with:
           fetch-depth: 0
       - name: Advance measured baseline
+        id: advance
         env:
+          SCHEMA_RESET: ${{ needs.plan.outputs.schemaReset }}
+          PREVIOUS_BASELINE: ${{ needs.plan.outputs.previousBaseline }}
           BASELINE: ${{ needs.plan.outputs.baseline }}
           EXPECTED_TAG: ${{ needs.plan.outputs.tag }}
           CANDIDATE: ${{ needs.plan.outputs.candidate }}
         run: bash tests/performance/promote-tag.sh
+
+  notify-reset:
+    needs: [plan, promote]
+    if: needs.plan.outputs.schemaReset == 'true' && needs.promote.outputs.updated == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Notify Slack of schema reset
+        env:
+          PREVIOUS_BASELINE: ${{ needs.plan.outputs.previousBaseline }}
+          BASELINE: ${{ needs.plan.outputs.baseline }}
+          SLACK_PERFORMANCE_WEBHOOK_URL: ${{ secrets.SLACK_PERFORMANCE_WEBHOOK_URL }}
+        run: node tests/performance/notify.mjs reset

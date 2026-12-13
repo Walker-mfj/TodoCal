@@ -45,24 +45,34 @@ test('promotion requires a family improvement and complete passing HTTP evidence
       .map(key => [key, { med: 10, 'p(95)': 20, 'p(99)': 30 }]));
     writeFileSync(join(dir, 'summary.json'), JSON.stringify({ metrics }));
   }
-  const decide = () => {
+  const decide = (reset = false) => {
     const output = join(root, 'output');
     writeFileSync(output, '');
     execFileSync(process.execPath, [fileURLToPath(new URL('./promotion.mjs', import.meta.url))], {
-      cwd: root, env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(root, 'summary') },
+      stdio: 'pipe',
+      cwd: root, env: { ...process.env, SCHEMA_RESET: String(reset), GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(root, 'summary') },
     });
     return readFileSync(output, 'utf8').trim();
   };
   writeSamples('baseline', 100);
   writeSamples('candidate', 100);
   assert.equal(decide(), 'eligible=false');
+  assert.equal(decide(true), 'eligible=true');
+  const mixed = join(root, 'k6/ci-mixed/summary.json');
+  const slow = JSON.parse(readFileSync(mixed));
+  slow.metrics['http_req_duration{phase:workload}']['p(95)'] = 3000;
+  writeFileSync(mixed, JSON.stringify(slow));
+  assert.throws(() => decide(true), /k6 latency gates/);
+  slow.metrics['http_req_duration{phase:workload}']['p(95)'] = 20;
+  writeFileSync(mixed, JSON.stringify(slow));
   writeSamples('candidate', 94);
   assert.equal(decide(), 'eligible=true');
-  const path = join(root, 'k6/ci-mixed/summary.json');
+  const path = mixed;
   const summary = JSON.parse(readFileSync(path));
   delete summary.metrics['http_req_duration{name:create_task}'];
   writeFileSync(path, JSON.stringify(summary));
   assert.equal(decide(), 'eligible=false');
+  assert.throws(() => decide(true), /k6/);
 });
 function fixture(t) {
   const root = temporary(t);
@@ -77,6 +87,8 @@ function fixture(t) {
     git('add', '.'); git('commit', '-qm', 'fixture');
     return git('rev-parse', 'HEAD');
   };
+  commit('apps/api/internal/database/migrate.go', 'runner');
+  commit('apps/api/internal/database/migrations/001.sql', 'initial');
   const base = commit('apps/api/service.go', 'original');
   const start = commit('tests/performance/controlled-baseline.json', JSON.stringify({ version: 1, revision: base }));
   const history = (suite = 'nightly', overrides = {}) => ({ id: 1, event: 'schedule', conclusion: 'success', head_sha: start,
@@ -96,6 +108,33 @@ test('a reviewed reset supersedes the old tag until a post-reset promotion', t =
   assert.equal(f.makePlan({ schedule: WEEKLY }, reset).baseline, reset);
 });
 
+test('weekly resets to the latest schema commit and resumes ordinary comparisons after tagging', t => {
+  const f = fixture(t);
+  f.git('tag', 'perf-baseline', f.start);
+  f.commit('apps/api/internal/database/migrations/002.sql', 'second');
+  const schema = f.commit('apps/api/internal/database/migrations/003.sql', 'third');
+  const head = f.commit('apps/api/service.go', 'later change');
+  const weekly = () => f.makePlan({ schedule: WEEKLY }, head, [f.history('weekly', { head_sha: head })]);
+  const p = weekly();
+  assert.equal(p.baseline, schema);
+  assert.equal(p.previousBaseline, f.start);
+  assert.equal(p.schemaReset, true);
+  assert.equal(p.run, true);
+  assert.equal(f.makePlan({ schedule: NIGHTLY }, head).baseline, f.start);
+  assert.equal(f.makePlan({ inputs: { suite: 'weekly', calibrate: 'true' } }, head).schemaReset, false);
+  f.git('tag', '-f', 'perf-baseline', schema);
+  assert.equal(weekly().schemaReset, false);
+  assert.equal(weekly().run, false);
+});
+test('runner-only change uses the new runner revision even with no existing tag', t => {
+  const f = fixture(t);
+  const head = f.commit('apps/api/internal/database/migrate.go', 'new runner');
+  const p = f.makePlan({ schedule: WEEKLY }, head);
+  assert.equal(p.baseline, head);
+  assert.equal(p.previousBaseline, f.base);
+  assert.equal(p.schemaReset, true);
+});
+
 test('tag writes permit forward promotion and reject rollback and stale leases', t => {
   const f = fixture(t);
   const remote = temporary(t);
@@ -113,6 +152,26 @@ test('tag writes permit forward promotion and reject rollback and stale leases',
   const latest = f.commit('apps/api/service.go', 'faster again');
   assert.notEqual(promote(latest, f.start), 0);
   assert.equal(f.git('--git-dir', remote, 'rev-parse', 'refs/tags/perf-baseline'), next);
+});
+
+test('schema reset pushes the measured schema commit, never the later candidate', t => {
+  const f = fixture(t);
+  const remote = temporary(t);
+  f.git('init', '--bare', remote);
+  f.git('remote', 'add', 'origin', remote);
+  const schema = f.commit('apps/api/internal/database/migrations/002.sql', 'second');
+  const head = f.commit('apps/api/service.go', 'later change');
+  const output = join(f.root, 'output');
+  const advance = () => spawnSync('bash', [fileURLToPath(new URL('./promote-tag.sh', import.meta.url))], {
+    cwd: f.root, env: { ...process.env, SCHEMA_RESET: 'true', PREVIOUS_BASELINE: f.base, BASELINE: schema,
+      EXPECTED_TAG: '', CANDIDATE: head, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(f.root, 'summary') },
+  }).status;
+  assert.equal(advance(), 0);
+  assert.equal(f.git('--git-dir', remote, 'rev-parse', 'refs/tags/perf-baseline'), schema);
+  assert.equal(readFileSync(output, 'utf8'), 'updated=true\n');
+  f.git('--git-dir', remote, 'update-ref', 'refs/tags/perf-baseline', f.start);
+  assert.notEqual(advance(), 0);
+  assert.equal(readFileSync(output, 'utf8'), 'updated=true\n');
 });
 
 function loadFixture(root, profile = 'read', p95 = 4000) {

@@ -55,7 +55,22 @@ export function plan(event, candidate, runs, currentId, cwd = process.cwd()) {
   const tag = readTag();
   const activeTag = tag && readTag('--contains', reset);
   const reference = manual && event.inputs?.calibrate === 'true' ? candidate : activeTag || baseline.revision;
-  return { suite, candidate, baseline: reference, tag, previous, run: execute, reason, changed,
+  let measured = reference;
+  if (suite === 'weekly' && reference !== candidate) {
+    const paths = ['apps/api/internal/database/migrations', 'apps/api/internal/database/migrate.go'];
+    const schema = sha => paths.map(path => git(cwd, 'rev-parse', '--verify', sha + ':' + path)).join(':');
+    const current = schema(candidate);
+    if (schema(reference) !== current) {
+      // Follow mainline merges, never a side branch whose tree may differ.
+      measured = git(cwd, 'log', '-1', '--first-parent', '--format=%H', candidate, '--', ...paths);
+      if (!isSHA(measured) || schema(measured) !== current) throw Error('Cannot resolve compatible schema baseline');
+      git(cwd, 'merge-base', '--is-ancestor', reference, measured);
+      execute = true;
+      reason = 'schema changed; compare from the latest compatible migration or runner change';
+    }
+  }
+  return { suite, candidate, baseline: measured, previousBaseline: reference, schemaReset: measured !== reference,
+    tag, previous, run: execute, reason, changed,
     experiments: suite === 'nightly' ? ['benchmark', 'k6'] : ['controlled', 'k6'] };
 }
 
@@ -145,7 +160,7 @@ export function report(experiment, status, root, candidate, baseline) {
   const lines = [`## Performance: ${experiment}`, '', `Candidate: \`${candidate}\``,
     `Workflow job status: **${status}**`, '',
     'Shared-runner timings are advisory, not production SLOs or capacity measurements.', ''];
-  if (experiment === 'controlled') lines.push(`Reviewed baseline: \`${baseline}\``, '');
+  if (experiment === 'controlled') lines.push(`Comparison baseline: \`${baseline}\``, '');
   if (status !== 'success') return [...lines, '**Incomplete/failed run — no valid performance conclusion.**',
     'Inspect retained logs for infrastructure, schema/harness incompatibility, semantic mismatch or correctness/cleanup failure.', ''].join('\n');
   if (experiment === 'benchmark') {
@@ -207,9 +222,10 @@ export function main(args = process.argv.slice(2)) {
     const history = readJSON(values.history).workflow_runs;
     const result = plan(event, process.env.GITHUB_SHA, history, process.env.GITHUB_RUN_ID);
     writeJSON(join(root, 'schedule-plan.json'), result);
-    appendFileSync(process.env.GITHUB_OUTPUT, ['suite', 'candidate', 'baseline', 'tag'].map(key => `${key}=${result[key]}\n`).join('')
+    appendFileSync(process.env.GITHUB_OUTPUT, ['suite', 'candidate', 'baseline', 'tag', 'previousBaseline', 'schemaReset'].map(key => `${key}=${result[key]}\n`).join('')
       + `run=${result.run}\nmatrix=${JSON.stringify({ experiment: result.experiments })}\n`);
     summary = `## Performance schedule: ${result.suite}\n\n${result.reason}.\n\nCandidate: \`${result.candidate}\`\n\nBaseline: \`${result.baseline}\`\n`;
+    if (result.schemaReset) summary += '\nPrevious baseline: ' + result.previousBaseline + '. No cross-schema timing comparison.\n';
   } else {
     if (!['benchmark', 'k6', 'k6-smoke', 'k6-read', 'k6-mixed', 'controlled'].includes(values.experiment)) throw new Error('invalid report experiment');
     summary = report(values.experiment, values.status, root, values.candidate, values.baseline ?? '');

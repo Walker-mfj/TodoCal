@@ -85,13 +85,28 @@ export async function notify(event, env, request = fetch) {
       }
     } catch { /* Send the run link even if job enrichment fails. */ }
   }
+  await deliver(webhook, payload(run, env.GITHUB_REPOSITORY, jobs), request);
+  return 'Slack failure alert delivered.';
+}
+
+export async function notifyReset(env, request = fetch) {
+  const { PREVIOUS_BASELINE: from, BASELINE: to, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: id } = env;
+  if (![from, to].every(value => /^[a-f0-9]{40}$/.test(value)) || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[1-9]\d*$/.test(id)) {
+    throw Error('Invalid schema reset metadata');
+  }
+  const text = `TodoCal performance baseline reset — database schema changed (migrations or runner).\nPrevious: ${from}\nNew: ${to}\nNo cross-schema timing comparison.\nhttps://github.com/${repo}/actions/runs/${id}`;
+  await deliver(webhookURL(env.SLACK_PERFORMANCE_WEBHOOK_URL), { text, mrkdwn: false, unfurl_links: false }, request);
+  return 'Slack schema reset alert delivered.';
+}
+
+async function deliver(webhook, body, request) {
   let response;
   try {
     response = await request(webhook, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload(run, env.GITHUB_REPOSITORY, jobs)),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       redirect: 'error', signal: AbortSignal.timeout(10000),
     });
-    if (response.status === 200 && (await response.text()).trim() === 'ok') return 'Slack failure alert delivered.';
+    if (response.status === 200 && (await response.text()).trim() === 'ok') return;
   } catch { throw new Error('Slack delivery failed or timed out; no automatic retry (delivery may be uncertain)'); }
   throw new Error(`Slack rejected the alert (HTTP ${response.status}); inspect webhook configuration`);
 }
@@ -102,7 +117,7 @@ const summary = message => {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-    const result = await notify(event, process.env);
+    const result = process.argv[2] === 'reset' ? await notifyReset(process.env) : await notify(event, process.env);
     summary(result);
     console.log(result);
   } catch (error) {

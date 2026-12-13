@@ -24,7 +24,7 @@ scheduled workflow runs. It inspects changes under `apps/api`, `tests/performanc
 `scripts`, shared GitHub actions, the performance/CI workflows and `Makefile`.
 Markdown-only and frontend-only changes do not trigger measurements. Deleted or
 renamed backend paths count. Dependencies, migrations and harness changes count.
-No relevant change skips all measurement jobs and records the reason in Summary.
+With no relevant change, measurements are skipped unless a weekly schema reset is pending.
 Missing history or an unavailable old revision conservatively runs the suite.
 An API/history error fails planning instead of silently declaring no work.
 
@@ -76,18 +76,30 @@ Routine benchmark validation requires 52 cases: 12 report, 16 Calendar and 24 tr
 ## Controlled baseline
 
 [`controlled-baseline.json`](controlled-baseline.json) pins a full reviewed commit
-SHA, independently of the latest successful schedule. The initial revision is
-main after the performance documentation consolidation. It is a comparison
-reference, not a production SLO or a claim that timing has already passed.
+SHA independently of the latest successful schedule. The SQL-count regression
+baseline is separate.
 
-The candidate and harness are pinned to the triggering commit. The runner still
-requires identical migration definitions/runner and an identical harness across
-both revisions. Schema/API/harness incompatibility or changed business results
-fails the comparison with retained diagnostics; it is not evidence of a latency
-regression. Do not silently substitute a different baseline or weaken equivalence
-checks. For an intentional incompatible change, review the new behavior and
-measurement evidence, then update the baseline SHA and reason in a PR. This does
-not update the independent SQL-count regression baseline.
+### Automatic schema reset
+
+If the migrations tree or `migrate.go` differs, weekly selects the most recent
+first-parent commit changing either path and verifies that both Git objects
+match the candidate. It records both references and runs even if the previous
+weekly succeeded without advancing the tag. Controlled still checks harness
+compatibility and equivalent business results. No timing comparison across
+schemas is possible. Review the migration itself for performance impact.
+
+Only a scheduled default-branch run may advance `perf-baseline` to that schema
+commit. SQL regression, the complete controlled measurement and both k6
+profiles must succeed, including the k6 p95 limits below. A failed gate keeps
+the tag and triggers the normal failure alert. Ratios against the new reference
+are informational for this reset because later candidate changes are excluded
+from the tag. After a successful push, Slack receives the old and new SHAs,
+reason and run link. Failure to deliver the notification does not roll back the tag.
+
+Set `PERF_AUTO_SCHEMA_RESET=false` to disable reset writes. This is independent
+of `PERF_AUTO_PROMOTE`, which governs same-schema improvements only. Manual
+weekly runs preview the selection without writing. A reviewed change to the
+JSON revision and reason can still override a tag for intentional behavior changes.
 
 ### Acceptance criteria for automatic promotion
 
@@ -98,7 +110,7 @@ Promotion requires the candidate to descend from both the measured baseline
 and the previously observed tag. A lease also guards concurrent tag changes.
 Dispatch the weekly suite with `calibrate=true` for repeated same-SHA dry runs.
 After calibration, set the repository Actions variable `PERF_AUTO_PROMOTE=true`
-to enable scheduled tag updates. Manual dispatches only report the decision.
+to enable same-schema promotions. Manual dispatches only report the decision.
 
 - Evaluate only a completed weekly scheduled run on the default branch. Require
   successful controlled and k6 read/mixed results, equivalence checks, fixture
@@ -131,7 +143,7 @@ Manual Controlled requires explicit full baseline/candidate SHAs. In the
 scheduled workflow's manual weekly suite, the candidate is the dispatched SHA.
 With `calibrate=false` (default), the baseline is the active `perf-baseline`
 tag, falling back to the reviewed JSON revision when the tag is absent or
-predates the latest reviewed reset. With `calibrate=true`, both sides use the
+predates the latest reviewed reset. A schema mismatch then selects the compatible reference described above. With `calibrate=true`, both sides use the
 candidate SHA. The plan summary shows the resolved SHAs.
 
 Use Job Summary for candidate/baseline, status, medians, endpoint p50/p95/p99 and

@@ -276,7 +276,12 @@ the live acceptance status, isolated fixture checks and query templates.
 Use the [read-only SQL audit](lifecycle-audit.sql) to reconcile reported
 activity with committed counts.
 
-Apply migrations through 000028 before deploying this scheduler. The leader
+Apply migrations through 000036 before deploying this scheduler.
+Check [index readiness and staging load](lifecycle-performance.md) and
+[release gates](data-lifecycle.md#release-gates). SQL records the latest
+page cutoff, blocked reasons and side-table changes separately for each
+UTC day, job and mode. These details stay in PostgreSQL.
+ The leader
 emits health every 15 minutes and PostgreSQL statistics hourly when
 `OBSERVABILITY_ENABLED=true`. Enable the existing log exporter separately.
 Lifecycle records bypass HTTP sampling and share the 10,000 daily process

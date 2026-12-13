@@ -86,16 +86,19 @@ func CleanupSessions(ctx context.Context, tx pgx.Tx, _ time.Time, p BatchPolicy,
 		if err := locked.Err(); err != nil {
 			return r, err
 		}
-		tag, err := tx.Exec(ctx, `DELETE FROM auth_sessions a USING unnest($2::uuid[],$3::uuid[]) k(user_id,id)
- WHERE a.user_id=k.user_id AND a.id=k.id AND `+SessionExpiry+` <= $1 AND NOT `+hasSessionPush, p.Cutoff, users, ids)
+		// The outer SELECT uses the same snapshot as DELETE, before FK cascades.
+		var tokens int64
+		err = tx.QueryRow(ctx, `WITH removed AS (DELETE FROM auth_sessions a USING unnest($2::uuid[],$3::uuid[]) k(user_id,id)
+ WHERE a.user_id=k.user_id AND a.id=k.id AND `+SessionExpiry+` <= $1 AND NOT `+hasSessionPush+` RETURNING a.id)
+ SELECT count(*), (SELECT count(*) FROM auth_refresh_tokens t JOIN removed r ON r.id=t.session_id) FROM removed`, p.Cutoff, users, ids).Scan(&r.Deleted, &tokens)
 		if err != nil {
 			return r, err
 		}
-		r.Deleted = tag.RowsAffected()
+		r.ByTable = map[string]int64{"auth_refresh_tokens": tokens}
 		r.Eligible = r.Deleted
 		dependencies += int64(len(ids)) - r.Deleted
 	}
 	r.Blocked = r.Scanned - r.Eligible
-	r.Reasons = map[string]int64{"push_dependency": dependencies}
+	r.Reasons = map[string]int64{"push_dependency": dependencies, "busy_or_changed": r.Blocked - dependencies}
 	return r, nil
 }

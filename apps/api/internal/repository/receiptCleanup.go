@@ -36,6 +36,7 @@ func MeasureReceipts(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolic
 		return result, err
 	}
 	defer rows.Close()
+	result.Reasons = map[string]int64{}
 	for rows.Next() {
 		if result.Scanned == int64(p.BatchSize) {
 			result.More = true
@@ -49,6 +50,7 @@ func MeasureReceipts(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolic
 		}
 		result.Scanned++
 		result.Blocked++
+		result.Reasons["retry_contract"]++
 		result.ResponseBytes += size
 		result.OldestAgeSeconds = max(result.OldestAgeSeconds, int64(now.Sub(*last.Created)/time.Second))
 	}

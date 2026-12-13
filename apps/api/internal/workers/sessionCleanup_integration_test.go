@@ -69,7 +69,7 @@ func TestLifecycleSessionCleanup(t *testing.T) {
 	if !first.More || first.Blocked != 2 || first.Reasons["push_dependency"] != 2 || first.Deleted != 0 {
 		t.Fatal(first)
 	}
-	if r := sessionPage(t, pool, now, "apply", first.NextCursor, 10); r.Deleted != 2 || r.Scanned != 2 || r.More {
+	if r := sessionPage(t, pool, now, "apply", first.NextCursor, 10); r.Deleted != 2 || r.ByTable["auth_refresh_tokens"] != 1 || r.Scanned != 2 || r.More {
 		t.Fatal(r)
 	}
 	var intact bool

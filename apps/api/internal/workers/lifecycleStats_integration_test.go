@@ -169,3 +169,46 @@ func TestLifecyclePausedMeasurementAndRollover(t *testing.T) {
 		t.Fatal(err, ok)
 	}
 }
+
+func TestLifecycleAudit(t *testing.T) {
+	pool, exec, _ := progressDB(t)
+	exec("TRUNCATE lifecycle_daily; UPDATE lifecycle_jobs SET mode='off', canary_limit=10, canary_used=0")
+	defer exec("TRUNCATE lifecycle_daily; UPDATE lifecycle_jobs SET mode='off', canary_limit=0, canary_used=0")
+	now := time.Now().UTC().Truncate(24 * time.Hour).Add(36 * time.Hour)
+	cutoff := now.Add(-720 * time.Hour)
+	ctx := t.Context()
+	s := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now },
+		Retention: RetentionConfig{ApplyEnabled: true, RestoreEnabled: true, Jobs: map[string]RetentionPolicy{"tasks": {Mode: "apply", BatchSize: 5, TTL: 720 * time.Hour}}},
+		Handlers: map[string]LifecycleHandler{"tasks": func(_ context.Context, _ pgx.Tx, _ time.Time, _ BatchPolicy, cursor string) (BatchResult, error) {
+			return BatchResult{Scanned: 2, Eligible: 1, Deleted: 1, Blocked: 1, More: cursor == "", NextCursor: "private",
+				ByTable: map[string]int64{"task_events": 3}, Reasons: map[string]int64{"focus": 1}}, nil
+		}},
+	}
+	for range 2 {
+		if err := s.RunLifecycle(ctx); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(time.Second)
+	}
+	check := func() {
+		t.Helper()
+		var ok bool
+		if err := pool.QueryRow(ctx, `SELECT deleted=2 AND blocked=2 AND last_cutoff=$1
+ AND blocked_reasons='{"focus":2}' AND side_counts='{"task_events":6}' FROM lifecycle_daily WHERE job='tasks'`, cutoff).Scan(&ok); err != nil || !ok {
+			t.Fatal(err, ok)
+		}
+	}
+	check()
+	now = now.Add(25 * time.Hour)
+	s.Handlers["tasks"] = func(context.Context, pgx.Tx, time.Time, BatchPolicy, string) (BatchResult, error) {
+		return BatchResult{Scanned: 1, Blocked: 1, Reasons: map[string]int64{"private": 1}}, nil
+	}
+	if err := s.RunLifecycle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	var ok bool
+	if err := pool.QueryRow(ctx, `SELECT consecutive_failures=1 AND canary_used=2 AND (SELECT count(*) FROM lifecycle_daily)=1 FROM lifecycle_jobs WHERE job='tasks'`).Scan(&ok); err != nil || !ok {
+		t.Fatal(err, ok)
+	}
+}

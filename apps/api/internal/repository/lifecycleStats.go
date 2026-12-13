@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"github.com/jackc/pgx/v5"
 	"time"
 )
@@ -10,17 +11,49 @@ type LifecycleRun struct {
 	Scanned, Eligible, Deleted, Blocked, Duration, Batches int64
 }
 
-func saveDaily(ctx context.Context, tx pgx.Tx, job, mode string, at time.Time, page BatchResult, elapsed time.Duration) error {
+func saveDaily(ctx context.Context, tx pgx.Tx, job, mode string, at time.Time, cutoff *time.Time, page BatchResult, elapsed time.Duration) error {
+	// Reject unexpected labels before sending anything to PostgreSQL.
+	for key, n := range page.Reasons {
+		switch key {
+		case "push_dependency", "busy_or_changed", "retry_contract", "busy", "changed", "oversized",
+			"missing", "live", "restore", "plan", "schedule_undo", "focus", "occurrence",
+			"invalid_stop_undo", "stop_undo", "invalid_event", "future", "comparison", "unsettled":
+		default:
+			return errors.New("invalid lifecycle reason")
+		}
+		if n < 0 || n > page.Blocked {
+			return errors.New("invalid lifecycle reason count")
+		}
+	}
+	for key, n := range page.ByTable {
+		switch key {
+		case "auth_refresh_tokens", "task_events", "focus_sessions", "recurrence_exceptions", "recurrence_series":
+		default:
+			return errors.New("invalid lifecycle table")
+		}
+		if n < 0 {
+			return errors.New("invalid lifecycle side count")
+		}
+	}
+	if page.Reasons == nil {
+		page.Reasons = map[string]int64{}
+	}
+	if page.ByTable == nil {
+		page.ByTable = map[string]int64{}
+	}
 	// Only activity belongs to the cleanup transaction. Its fixed cutoff may
 	// predate today, and a paused canary may never reach the end of its scan.
 	_, err := tx.Exec(ctx, `INSERT INTO lifecycle_daily AS d
- (day,job,mode,scanned,eligible,deleted,blocked,duration_ms,batch_count)
- VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,$2,$3,$4,$5,$6,$7,$8,1)
+ (day,job,mode,scanned,eligible,deleted,blocked,duration_ms,batch_count,last_cutoff,blocked_reasons,side_counts)
+ VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,$2,$3,$4,$5,$6,$7,$8,1,$9,$10,$11)
  ON CONFLICT(day,job,mode) DO UPDATE SET
+ last_cutoff=excluded.last_cutoff,
+ blocked_reasons=lifecycle_add_counts(d.blocked_reasons,excluded.blocked_reasons),
+ side_counts=lifecycle_add_counts(d.side_counts,excluded.side_counts),
  scanned=d.scanned+excluded.scanned,eligible=d.eligible+excluded.eligible,
  deleted=d.deleted+excluded.deleted,blocked=d.blocked+excluded.blocked,
  duration_ms=d.duration_ms+excluded.duration_ms,batch_count=d.batch_count+1`,
-		at, job, mode, page.Scanned, page.Eligible, page.Deleted, page.Blocked, elapsed.Milliseconds())
+		at, job, mode, page.Scanned, page.Eligible, page.Deleted, page.Blocked, elapsed.Milliseconds(), cutoff, page.Reasons, page.ByTable)
 	return err
 }
 
@@ -39,7 +72,7 @@ func SaveOutbox(ctx context.Context, tx pgx.Tx, at, next time.Time, n int64, ela
 			return r, err
 		}
 	}
-	return r, saveDaily(ctx, tx, "outbox", "apply", at, BatchResult{Scanned: n, Eligible: n, Deleted: n}, elapsed)
+	return r, saveDaily(ctx, tx, "outbox", "apply", at, nil, BatchResult{Scanned: n, Eligible: n, Deleted: n}, elapsed)
 }
 
 // Count in bounded pages with a fixed cutoff. SKIP LOCKED on the delete

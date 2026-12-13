@@ -63,6 +63,7 @@ func CleanupUndos(ctx context.Context, tx pgx.Tx, _ time.Time, p BatchPolicy, cu
 	r.Deleted, err = DeleteExpiredUndos(ctx, tx, p.Cutoff, keys)
 	r.Eligible = r.Deleted
 	r.Blocked = r.Scanned - r.Deleted
+	r.Reasons = map[string]int64{"busy_or_changed": r.Blocked}
 	return r, err
 }
 

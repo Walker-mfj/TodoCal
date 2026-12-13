@@ -101,5 +101,5 @@ func SaveLifecycle(ctx context.Context, tx pgx.Tx, job, mode string, now, comple
 	if err != nil {
 		return totals, err
 	}
-	return totals, saveDaily(ctx, tx, job, mode, completed, r, elapsed)
+	return totals, saveDaily(ctx, tx, job, mode, completed, &cutoff, r, elapsed)
 }

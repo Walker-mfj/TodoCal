@@ -4,14 +4,18 @@ SET LOCAL statement_timeout = '5s';
 
 SELECT job, mode, next_run_at, last_success_at, consecutive_failures,
        mode = 'apply' AND canary_used >= canary_limit AS paused,
-       cursor <> '' AS has_cursor
+       cursor <> '' AS has_cursor, run_cutoff, canary_used, canary_limit,
+       CASE WHEN job='tasks' THEN task_scope END AS scope, last_apply_at
 FROM lifecycle_jobs
 UNION ALL
-SELECT 'outbox', 'apply', next_run_at, last_success_at, consecutive_failures, false, false
+SELECT 'outbox', 'apply', next_run_at, last_success_at, consecutive_failures, false, false, NULL, NULL, NULL, NULL, NULL
 FROM notification_maintenance WHERE name = 'cleanup'
 ORDER BY job;
 
-SELECT day, job, mode, deleted, batch_count, scanned, blocked,
+SELECT started_at, started_at + interval '720 hours' AS earliest_task_canary FROM restore_policy;
+
+SELECT day, job, mode, last_cutoff, deleted, batch_count, scanned, eligible,
+       blocked, blocked_reasons, side_counts, duration_ms, complete, response_bytes, oldest_age_seconds,
        measured_at, backlog, measured_blocked, backlog - measured_blocked AS measured_eligible
 FROM lifecycle_daily WHERE day BETWEEN current_date - 7 AND current_date
 ORDER BY day DESC, job, mode;

@@ -6,7 +6,12 @@ Team `622845`, Go source `todocal-api-production` (`2832226`). Keep dashboard
 `TodoCal production` (`1214199`) unchanged.
 
 [TodoCal – Data lifecycle](https://telemetry.betterstack.com/team/t622845/dashboards/1238092)
-(`1238092`) was created empty. Charts and incidents remain unverified.
+(`1238092`) has no charts or lifecycle alerts yet. The production source now
+has 25 max gauges and the lc_series label from the manifest, saved via
+the UI for new logs only and confirmed via the API. Both the log and
+metric queries still returned no lifecycle samples. No historical backfill,
+paid features or changes to alert delivery. There are no lifecycle alert
+links or incident open/close timestamps to report.
 The pre-implementation 24-hour source query found 1,440 request summaries,
 996 pool summaries and no lifecycle events or metrics. Deployed exporter
 flags, credential match and on-call routing remain unconfirmed.
@@ -16,6 +21,165 @@ scope of the existing Slack integration before attaching production alerts.
 **Pending live acceptance.** Keep new deletion jobs off until deployment,
 signal and recovery checks pass. Source activity alone does not establish
 receipt of lifecycle events. Keep test data in a separate staging source.
+
+## Release gates
+
+**Hold apply.** No release, policy publication, staging restore, live
+canary or production observation window has occurred for this revision.
+The four new jobs default off with zero budget. Live mode, cutoff,
+success, deletes, deferrals, lag and telemetry cost are unknown. Keep
+the existing terminal outbox cleanup running independently.
+
+1. In isolated staging verify a recent off-host backup, checksum, restore,
+   application consistency and recovery duration. Rehearse the
+   [migration and load checks](lifecycle-performance.md), with the audit
+   writes enabled. Require a clean schema version 36 and all five valid
+   indexes. The [Lightsail migration path](lightsail/blueGreen.md#schema-changes)
+   stops writers for a changed fingerprint. Plan the outage before release.
+   With all new jobs off, check readiness, one leader, Focus deadlines,
+   push delivery and outbox progress. Repeat after the approved upgrade.
+2. Use the following conservative starting values in api.env on all slots.
+   The batch setting accepts 1–500 and defaults to 500. Tasks cap pages at
+   25 roots and 500 children. TTL values below are minima and defaults.
+   Keep durations in hours. Never shorten a TTL to generate candidates.
+
+   ```dotenv
+   RETENTION_APPLY_ENABLED=false
+   RETENTION_UNDO_PUBLISHED=false
+   RETENTION_RESTORE_ENABLED=false
+   RETENTION_BATCH_SIZE=5
+   RETENTION_UNDO_MODE=off
+   RETENTION_UNDO_TTL=24h
+   RETENTION_SESSIONS_MODE=off
+   RETENTION_SESSIONS_TTL=720h
+   RETENTION_RECEIPTS_MODE=off
+   RETENTION_RECEIPTS_TTL=168h
+   RETENTION_TASKS_MODE=off
+   RETENTION_TASKS_TTL=720h
+   ```
+
+3. After validation change one mode at a time to `dry_run` and recreate
+   the API containers via the approved slot handoff. Editing the file
+   alone or submitting the installed digest can leave old settings active.
+   Check SQL after leadership changes. Require at least **72 hours and
+   three full scans** per job and proposed scope before apply. Capture
+   each distinct last_success_at and completed run. Four daily samples
+   are needed to demonstrate three growth days. Require the live signal,
+   privacy, free quota and isolated alarm tests below, plus acceptable
+   HTTP latency, scheduler delay and database load. Defer receipt sizing
+   until late-page cost is known. Receipt apply is rejected until a new
+   retry contract and implementation exist.
+4. Compare independent counts in a short read-only transaction against
+   the same cutoff and scope. For example, with default TTLs use the
+   following for the dry-run daily sample. Account for concurrent writes
+   between snapshots. Investigate drift before proceeding.
+
+   ```sql
+   BEGIN READ ONLY;
+   SET LOCAL statement_timeout = '5s';
+   WITH samples AS (
+     SELECT DISTINCT ON (job) job, measured_at AS at, backlog, measured_blocked
+     FROM lifecycle_daily WHERE mode='dry_run' AND complete AND measured_at IS NOT NULL
+     ORDER BY job, day DESC
+   )
+   SELECT job, at, backlog, measured_blocked, CASE job
+     WHEN 'undo' THEN (SELECT count(*) FROM schedule_undos WHERE expires_at <= at - interval '24 hours')
+     WHEN 'sessions' THEN (SELECT count(*) FROM auth_sessions WHERE
+       coalesce(revoked_at,greatest(expires_at,refresh_expires_at)) <= at - interval '720 hours')
+     WHEN 'receipts' THEN (SELECT count(*) FROM mutation_receipts WHERE created_at <= at - interval '168 hours')
+     WHEN 'tasks' THEN (SELECT count(*) FROM tasks CROSS JOIN lifecycle_jobs j
+       WHERE j.job='tasks' AND deleted_at <= at - interval '720 hours'
+       AND (j.task_scope='recurring' OR (series_id IS NULL AND
+         (j.task_scope='settled' OR (scheduled_date IS NULL AND scheduled_start_at IS NULL)))))
+   END AS candidates FROM samples;
+   ROLLBACK;
+   ```
+
+   This compares scanned candidates, including blocked rows. For sessions
+   count those with any push_subscriptions.session_id reference as blocked.
+   All receipt candidates are blocked. Use the task history comparisons
+   and fixture checks for eligibility. Before publication task counts are
+   estimates. Do not extrapolate dry-run eligibility to a deletion count.
+
+### First apply and controlled expansion
+
+Only after all gates pass, publish the [Undo behavior](../docs/features/05-schedule-undo.md)
+and verify clients tolerate missing expired rows. Set
+`RETENTION_UNDO_PUBLISHED=true`, `RETENTION_APPLY_ENABLED=true` and only
+`RETENTION_UNDO_MODE=apply`. Confirm the job is paused at zero. A reviewed
+operator can then authorize the **first** cumulative budget with this
+one-time update. Require exactly one returned row. Check schedule after
+reconciliation. Never reset canary_used.
+
+```sql
+UPDATE lifecycle_jobs SET canary_limit=50
+WHERE job='undo' AND mode='apply' AND canary_limit=0 AND canary_used=0
+RETURNING job, canary_used, canary_limit;
+```
+
+Pause and inspect SQL, API behavior and budget usage before enabling
+sessions separately with the same ceiling of 50. Verify revoked and
+active push references, login and refresh. A paused page may have no
+completion yet. Further runs require an explicitly reviewed higher
+absolute limit guarded by the observed old limit and usage. A restart
+does not replenish it. Wait for the scheduler to pick up DB changes.
+
+Task publication is a separate product change. After all API writers and
+clients support the deadline, announce the policy, then run
+`SELECT publish_restore_policy();` once under operator control. It locks
+recurrence_series against writers and sets legacy stop deadlines. Record
+the returned UTC timestamp. Repeating the call preserves it. This enables
+Restore expiry independently of cleanup flags. Allow **720 hours from
+publication** and at least 720 hours after deletion. Verify backup freshness,
+blocked fraction, history, Focus and recurrence before switching
+`RETENTION_RESTORE_ENABLED=true` and `RETENTION_TASKS_MODE=apply`.
+Use the guarded initial budget above for tasks with limit **5** and
+`task_scope='unscheduled'`. Each expired stop group retired also costs
+one unit. Linked child changes do not consume additional units.
+
+Allow at least one stable 24-hour cycle per scope. With apply paused,
+switch tasks to dry_run and verify mode before changing task_scope
+under a guard on the previous value. Progress from unscheduled to
+settled then recurring. These scopes are cumulative. Verify a fresh
+full scan in the new scope before granting further budget. Mode changes
+clear the traversal and current success state while preserving usage and
+last_apply_at. Keep evidence before each change.
+
+### Handoff evidence
+
+Save the [audit](lifecycle-audit.sql) with revision, UTC interval, TTL,
+mode, scope, next run, last success, paused status and budget. Include
+observed due-to-start lag, HTTP p95 and blocked/scanned ratio per job.
+Daily last_cutoff is the most recent page cutoff for a new job. The
+outbox uses finished_at older than 30 days and has no stored page cutoff.
+Blocked reasons and side_counts aggregate page activity, including repeat
+visits, separately from the read-only measurement. Side counts cover
+deleted refresh tokens and task events, detached Focus and exception
+links, and retired series metadata. A missing sample is unknown. Export
+only aggregates before the 35-day SQL window advances.
+
+With steady leadership, budget for 480 health and 288 PostgreSQL records
+per day plus daily replays (up to nine series per tick at hourly and UTC
+rollover reporting), runs, failures and restarts. Record actual ingested
+bytes, remaining free allowance, process restarts, drop deltas, retention
+and incident links. Leave alerts pending if delivery or free coverage
+cannot be verified. The [process quota](monitoring.md#data-lifecycle)
+cannot guarantee the account bill.
+
+### Local recovery evidence · 2026-12-13
+
+With no competing tests, run `GOFLAGS='-run=TestLifecycle' make test-integration`
+then `sh scripts/lifecycleRecovery.sh` against disposable local Compose.
+The race-enabled tests passed, including scheduler reconstruction between
+pages, canary replay, cascade accounting, rejected audit labels and lost
+exports (queue, budget, cancelled send). The synthetic drill dumped two
+tenants with overlapping IDs, forced an FK violation and a 30 ms statement
+timeout, and verified both partial changes rolled back. After a committed
+loss it restored the custom archive into a separate schema, copied one
+parent then one child and verified the other tenant retained revision 2.
+Both rehearsal schemas were removed. Staging still needs actual application
+backup restore, process restart, live exporter interruption and isolated
+incident open and close evidence.
 
 ## Reproduce the local checks
 
@@ -41,7 +205,7 @@ jobs, one database and eleven tables. Teardown cleared the daily rows.
 
 ## Verify a deployment
 
-1. Migrate through 000028 before this scheduler. Check deployed release,
+1. Migrate through 000036 before this scheduler. Check deployed release,
    `APP_ENV`, `OBSERVABILITY_ENABLED=true` and
    `OBSERVABILITY_LOG_EXPORT_ENABLED=true` in each active API slot. Compare
    `BETTER_STACK_LOG_ENDPOINT` and `BETTER_STACK_LOG_TOKEN` privately with
@@ -238,9 +402,25 @@ checker tests numeric boundaries, recovery values and the job guard over pre-mer
 
 ## Stop and recover
 
+Stop immediately on history drift, lost Focus, regenerated tasks, exceeded
+limits, a deadlock or two consecutive 15-minute HTTP p95 regressions above
+10%. Under operator control freeze new budgets first. This waits for
+claimed job rows and prevents another apply page after commit.
+
+```sql
+UPDATE lifecycle_jobs SET canary_limit=canary_used
+WHERE job IN ('undo','sessions','tasks') RETURNING job, canary_used;
+SELECT state, wait_event_type, count(*), min(xact_start)
+FROM pg_stat_activity WHERE datname=current_database() AND xact_start IS NOT NULL
+GROUP BY state, wait_event_type;
+```
+
 Set the affected `RETENTION_<JOB>_MODE=off` in every instance and redeploy.
 For a suspected integrity issue switch all new apply modes off together
-with `RETENTION_APPLY_ENABLED=false`. Stop the old leader, check in-flight
+with `RETENTION_APPLY_ENABLED=false`. Leaving any apply mode configured
+with the master switch off fails startup. Drain the old leader through
+the [host handoff](lightsail/blueGreen.md#normal-deployment-and-rollback),
+respect any hold and verify no stale standby remains. Check in-flight
 transactions and verify the next health tick against SQL. Outbox has its
 own maintenance schedule. Preserve observations and isolate the affected
 time range and job. A binary rollback cannot reverse committed deletes.
@@ -249,5 +429,5 @@ Restore the last verified backup or point-in-time copy into an isolated
 database. Reconcile later writes and dependencies per tenant. Rehearse
 selective recovery and validate history, Focus and subscriptions before
 any controlled repair. Never replace production wholesale. Require a
-successful comparison and a fresh dry run before resuming. Keep receipt
+documented root cause, successful comparison and a fresh dry run before resuming. Keep receipt
 deletion disabled pending the retry contract.

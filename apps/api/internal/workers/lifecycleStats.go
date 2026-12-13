@@ -2,6 +2,8 @@ package workers
 
 import (
 	"context"
+	"errors"
+	"github.com/jackc/pgx/v5"
 	"log/slog"
 	"time"
 
@@ -41,11 +43,44 @@ func (s *NotificationSchedule) RunLifecycleStats(ctx context.Context, budget int
 
 func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bool, budget int64) {
 	now := s.Now().UTC()
-	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
-	jobs, err := repository.LifecycleHealthRows(ctx, s.Pool, now)
-	cancel()
-	if err != nil {
-		slog.Warn("lifecycle health unavailable")
+	if hourly || (now.Hour() == 0 && now.Minute() < 15) {
+		day := now.Truncate(24 * time.Hour).Add(-24 * time.Hour)
+		ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+		totals, err := repository.FinalizedTotals(ctx, s.Pool, day)
+		cancel()
+		if err != nil {
+			slog.Warn("lifecycle daily totals unavailable")
+		}
+		for _, total := range totals {
+			diagnostics.RecordLifecycle(diagnostics.LifecycleSummary{Event: "lifecycle_daily", Job: total.Job, Mode: total.Mode, Metrics: map[string]float64{"day_start_unix": float64(day.Unix()), "deleted_today": float64(total.Deleted)}})
+		}
+	}
+	read := func() []repository.LifecycleHealth {
+		ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+		defer cancel()
+		jobs, err := repository.LifecycleHealthRows(ctx, s.Pool, now)
+		if err != nil {
+			slog.Warn("lifecycle health unavailable")
+		}
+		return jobs
+	}
+	jobs := read()
+	changed := false
+	for _, j := range jobs {
+		if j.Mode == "off" || (j.Measured != nil && !j.Measured.Before(now.Truncate(24*time.Hour))) {
+			continue
+		}
+		if j.Job != "outbox" && (s.Handlers[j.Job] == nil || s.Retention.Jobs[j.Job].Mode != j.Mode) {
+			continue
+		}
+		if err := s.measureLifecycle(parent, now, j); err != nil {
+			slog.Warn("lifecycle measurement unavailable")
+			continue
+		}
+		changed = true
+	}
+	if changed {
+		jobs = read()
 	}
 	for _, j := range jobs {
 		m := map[string]float64{"consecutive_failures": float64(j.Failures), "deleted_today": float64(j.Today)}
@@ -73,18 +108,11 @@ func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bo
 			}
 		}
 		diagnostics.RecordLifecycle(diagnostics.LifecycleSummary{Event: "lifecycle_health", Job: j.Job, Mode: j.Mode, Metrics: m})
-		if j.Job == "outbox" && (j.Measured == nil || !j.Measured.UTC().Truncate(24*time.Hour).Equal(now.Truncate(24*time.Hour)) || (j.Success != nil && j.Success.After(*j.Measured))) {
-			scan, stop := context.WithTimeout(parent, 2*time.Second)
-			if repository.MeasureOutbox(scan, s.Pool, now) != nil {
-				slog.Warn("outbox measurement unavailable")
-			}
-			stop()
-		}
 	}
 	if !hourly {
 		return
 	}
-	ctx, cancel = context.WithTimeout(parent, 2*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
 	tables, err := repository.PostgresTables(ctx, s.Pool)
 	cancel()
 	if err != nil {
@@ -114,4 +142,45 @@ func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bo
 		m["database_budget_ratio"] = float64(size) / float64(budget)
 	}
 	diagnostics.RecordLifecycle(diagnostics.LifecycleSummary{Event: "lifecycle_postgres", Metrics: m})
+}
+
+// Read a single consistent snapshot, even for an exhausted apply canary.
+// Never reuse the cleanup cursor, stale run cutoff or remaining delete limit.
+// A timeout leaves the previous sample intact and retries on the next tick.
+func (s *NotificationSchedule) measureLifecycle(parent context.Context, now time.Time, j repository.LifecycleHealth) error {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	defer cancel()
+	var eligible, blocked int64
+	opts := pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}
+	err := pgx.BeginTxFunc(ctx, s.Pool, opts, func(tx pgx.Tx) error {
+		if j.Job == "outbox" {
+			var err error
+			eligible, err = repository.MeasureOutbox(ctx, tx, now)
+			return err
+		}
+		policy := s.Retention.Jobs[j.Job]
+		p := BatchPolicy{Mode: "dry_run", BatchSize: policy.BatchSize, TTL: policy.TTL, TaskScope: j.TaskScope, Cutoff: now.Add(-policy.TTL)}
+		cursor := ""
+		for ctx.Err() == nil {
+			page, err := s.Handlers[j.Job](ctx, tx, now, p, cursor)
+			if err != nil {
+				return err
+			}
+			if page.Deleted != 0 || page.Scanned > int64(p.BatchSize) || page.Blocked < 0 || page.Eligible < 0 || page.Blocked+page.Eligible > page.Scanned ||
+				(page.More && (page.NextCursor == "" || page.NextCursor == cursor)) {
+				return errors.New("invalid measurement page")
+			}
+			eligible += page.Eligible
+			blocked += page.Blocked
+			if !page.More {
+				return nil
+			}
+			cursor = page.NextCursor
+		}
+		return ctx.Err()
+	})
+	if err != nil {
+		return err
+	}
+	return repository.SaveMeasurement(ctx, s.Pool, now, j, eligible, blocked)
 }

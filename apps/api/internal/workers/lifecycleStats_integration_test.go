@@ -35,7 +35,7 @@ func TestLifecycleTelemetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ok bool
-	if err := pool.QueryRow(ctx, `SELECT batch_count=2 AND scanned=4 AND blocked=2 AND complete AND backlog=4 FROM lifecycle_daily WHERE day=$1 AND job='undo'`, now).Scan(&ok); err != nil || !ok {
+	if err := pool.QueryRow(ctx, `SELECT batch_count=2 AND scanned=4 AND blocked=2 AND NOT complete AND backlog IS NULL FROM lifecycle_daily WHERE day=$1 AND job='undo'`, now).Scan(&ok); err != nil || !ok {
 		t.Fatal(err, ok)
 	}
 	exec("UPDATE notification_maintenance SET next_run_at=$1", now)
@@ -43,7 +43,7 @@ func TestLifecycleTelemetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec("UPDATE lifecycle_jobs SET mode='apply',canary_limit=0,canary_used=0 WHERE job='tasks'")
-	restarted := &NotificationSchedule{Pool: pool, Now: s.Now}
+	restarted := &NotificationSchedule{Pool: pool, Now: s.Now, Retention: s.Retention, Handlers: s.Handlers}
 	restarted.reportLifecycle(ctx, true, 1<<30)
 	if bytes.Contains(buf.Bytes(), []byte("private")) {
 		t.Fatal("cursor leaked")
@@ -105,5 +105,67 @@ func TestLifecycleTelemetry(t *testing.T) {
 	}
 	if bytes.Contains(buf.Bytes(), []byte("completed")) || !bytes.Contains(buf.Bytes(), []byte("failed")) {
 		t.Fatal(buf.String())
+	}
+}
+
+func TestLifecyclePausedMeasurementAndRollover(t *testing.T) {
+	pool, exec, _ := progressDB(t)
+	exec("TRUNCATE lifecycle_daily; UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=1")
+	defer exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=0; TRUNCATE lifecycle_daily")
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(diagnostics.Logger(&buf, "", "staging"))
+	defer slog.SetDefault(old)
+	ctx := t.Context()
+	midnight := time.Now().UTC().Truncate(24 * time.Hour).Add(48 * time.Hour)
+	now := midnight.Add(-time.Second)
+	exec("UPDATE lifecycle_jobs SET mode='apply' WHERE job='undo'")
+	exec("UPDATE lifecycle_jobs SET consecutive_failures=3 WHERE job='undo'")
+	pages := 0
+	s := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{Jobs: map[string]RetentionPolicy{"undo": {Mode: "apply", TTL: 24 * time.Hour, BatchSize: 3}}}, Handlers: map[string]LifecycleHandler{"undo": func(ctx context.Context, tx pgx.Tx, at time.Time, p BatchPolicy, cursor string) (BatchResult, error) {
+		if p.Mode == "apply" {
+			return BatchResult{Scanned: 1, Eligible: 1, Deleted: 1, More: cursor == "", NextCursor: "cleanup"}, nil
+		}
+		pages++
+		var ro bool
+		if err := tx.QueryRow(ctx, "SELECT current_setting('transaction_read_only')='on'").Scan(&ro); err != nil || !ro || cursor == "cleanup" || !p.Cutoff.Equal(now.Add(-24*time.Hour)) {
+			t.Fatal(err, ro, p, cursor)
+		}
+		if cursor == "" {
+			return BatchResult{Scanned: 3, Blocked: 3, NextCursor: "measurement", More: true}, nil
+		}
+		return BatchResult{Scanned: 1, Eligible: 1}, nil
+	}}}
+	if err := s.RunLifecycle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now = midnight.Add(time.Minute)
+	s.reportLifecycle(ctx, false, 0)
+	s.reportLifecycle(ctx, false, 0)
+	var ok bool
+	if err := pool.QueryRow(ctx, `SELECT j.consecutive_failures=3 AND j.cursor='cleanup' AND j.canary_used=1 AND d.complete AND d.backlog=4 AND d.measured_blocked=3 AND d.deleted=0
+ FROM lifecycle_jobs j JOIN lifecycle_daily d USING(job,mode) WHERE j.job='undo' AND d.day=$1`, now).Scan(&ok); err != nil || !ok || pages != 2 {
+		t.Fatal(err, ok, pages, buf.String())
+	}
+	found := false
+	dec := json.NewDecoder(&buf)
+	for dec.More() {
+		var v map[string]any
+		if err := dec.Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		if v["event"] == "lifecycle_daily" && v["job"] == "undo" && v["mode"] == "apply" && v["day_start_unix"] == float64(midnight.Add(-24*time.Hour).Unix()) && v["deleted_today"] == 1.0 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing finalized day")
+	}
+	exec("UPDATE lifecycle_jobs SET canary_limit=2 WHERE job='undo'")
+	if err := s.RunLifecycle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT consecutive_failures=0 AND last_success_at IS NOT NULL FROM lifecycle_jobs WHERE job='undo'").Scan(&ok); err != nil || !ok {
+		t.Fatal(err, ok)
 	}
 }

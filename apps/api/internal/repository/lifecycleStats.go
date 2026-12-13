@@ -10,31 +10,24 @@ type LifecycleRun struct {
 	Scanned, Eligible, Deleted, Blocked, Duration, Batches int64
 }
 
-func saveDaily(ctx context.Context, tx pgx.Tx, job, mode string, at time.Time, page BatchResult, elapsed time.Duration, total LifecycleRun) error {
-	// A partial page affects activity only. Use the entire completed keyset
-	// traversal for backlog, including deferred rows and excluding committed deletes.
-	var measured *time.Time
-	if !page.More && job != "outbox" {
-		measured = &at
-	}
+func saveDaily(ctx context.Context, tx pgx.Tx, job, mode string, at time.Time, page BatchResult, elapsed time.Duration) error {
+	// Only activity belongs to the cleanup transaction. Its fixed cutoff may
+	// predate today, and a paused canary may never reach the end of its scan.
 	_, err := tx.Exec(ctx, `INSERT INTO lifecycle_daily AS d
- (day,job,mode,scanned,eligible,deleted,blocked,duration_ms,batch_count,measured_at,complete,backlog,measured_blocked)
- VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,$2,$3,$4,$5,$6,$7,$8,1,$9::timestamptz,$9 IS NOT NULL,
- CASE WHEN $9 IS NOT NULL THEN $10::bigint END,CASE WHEN $9 IS NOT NULL THEN $11::bigint END)
+ (day,job,mode,scanned,eligible,deleted,blocked,duration_ms,batch_count)
+ VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,$2,$3,$4,$5,$6,$7,$8,1)
  ON CONFLICT(day,job,mode) DO UPDATE SET
  scanned=d.scanned+excluded.scanned,eligible=d.eligible+excluded.eligible,
  deleted=d.deleted+excluded.deleted,blocked=d.blocked+excluded.blocked,
- duration_ms=d.duration_ms+excluded.duration_ms,batch_count=d.batch_count+1,
- complete=d.complete OR excluded.complete,measured_at=coalesce(excluded.measured_at,d.measured_at),
- backlog=coalesce(excluded.backlog,d.backlog),measured_blocked=coalesce(excluded.measured_blocked,d.measured_blocked)`,
-		at, job, mode, page.Scanned, page.Eligible, page.Deleted, page.Blocked, elapsed.Milliseconds(), measured, total.Eligible-total.Deleted+total.Blocked, total.Blocked)
+ duration_ms=d.duration_ms+excluded.duration_ms,batch_count=d.batch_count+1`,
+		at, job, mode, page.Scanned, page.Eligible, page.Deleted, page.Blocked, elapsed.Milliseconds())
 	return err
 }
 
 func SaveOutbox(ctx context.Context, tx pgx.Tx, at, next time.Time, n int64, elapsed time.Duration) (LifecycleRun, error) {
 	var r LifecycleRun
 	err := tx.QueryRow(ctx, `UPDATE notification_maintenance SET next_run_at=$1,
- consecutive_failures=0,last_success_at=CASE WHEN $2::bigint<500 THEN $3 ELSE last_success_at END,
+ consecutive_failures=CASE WHEN $2::bigint<500 THEN 0 ELSE consecutive_failures END,last_success_at=CASE WHEN $2::bigint<500 THEN $3 ELSE last_success_at END,
  run_deleted=run_deleted+$2,duration_ms=duration_ms+$4,batch_count=batch_count+1
  WHERE name='cleanup' RETURNING run_deleted,duration_ms,batch_count`, next, n, at, elapsed.Milliseconds()).Scan(&r.Deleted, &r.Duration, &r.Batches)
 	if err != nil {
@@ -46,12 +39,12 @@ func SaveOutbox(ctx context.Context, tx pgx.Tx, at, next time.Time, n int64, ela
 			return r, err
 		}
 	}
-	return r, saveDaily(ctx, tx, "outbox", "apply", at, BatchResult{Scanned: n, Eligible: n, Deleted: n}, elapsed, r)
+	return r, saveDaily(ctx, tx, "outbox", "apply", at, BatchResult{Scanned: n, Eligible: n, Deleted: n}, elapsed)
 }
 
 // Count in bounded pages with a fixed cutoff. SKIP LOCKED on the delete
 // path can leave old rows even after a short batch.
-func MeasureOutbox(ctx context.Context, db DBTX, now time.Time) error {
+func MeasureOutbox(ctx context.Context, db DBTX, now time.Time) (int64, error) {
 	var after *time.Time
 	var id *string
 	var total int64
@@ -64,22 +57,40 @@ func MeasureOutbox(ctx context.Context, db DBTX, now time.Time) error {
  ORDER BY finished_at,id LIMIT 500)
  SELECT count(*),max(finished_at),(SELECT id::text FROM page ORDER BY finished_at DESC,id DESC LIMIT 1) FROM page`, now, after, id).Scan(&n, &after, &id)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		total += n
 		if n < 500 {
 			break
 		}
 	}
+	return total, nil
+}
+
+func SaveMeasurement(ctx context.Context, db DBTX, now time.Time, j LifecycleHealth, eligible, blocked int64) error {
 	_, err := db.Exec(ctx, `INSERT INTO lifecycle_daily(day,job,mode,measured_at,complete,backlog,measured_blocked)
- VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,'outbox','apply',$1,true,$2,0)
- ON CONFLICT(day,job,mode) DO UPDATE SET measured_at=$1,complete=true,backlog=$2,measured_blocked=0`, now, total)
+ VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date,$2,$3,$1,true,$4,$5)
+ ON CONFLICT(day,job,mode) DO UPDATE SET measured_at=$1,complete=true,backlog=$4,measured_blocked=$5
+ WHERE lifecycle_daily.measured_at IS NULL OR lifecycle_daily.measured_at < $1`, now, j.Job, j.Mode, eligible+blocked, blocked)
 	return err
+}
+
+type DailyTotal struct {
+	Job, Mode string
+	Deleted   int64
+}
+
+func FinalizedTotals(ctx context.Context, db DBTX, day time.Time) ([]DailyTotal, error) {
+	rows, err := db.Query(ctx, "SELECT job,mode,deleted FROM lifecycle_daily WHERE day=$1::date", day.UTC())
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[DailyTotal])
 }
 
 type LifecycleHealth struct {
 	Paused                   bool
-	Job, Mode                string
+	Job, Mode, TaskScope     string
 	Success, Enabled         *time.Time
 	Failures, Today          int64
 	Measured                 *time.Time
@@ -88,13 +99,13 @@ type LifecycleHealth struct {
 
 func LifecycleHealthRows(ctx context.Context, db DBTX, now time.Time) ([]LifecycleHealth, error) {
 	rows, err := db.Query(ctx, `WITH jobs AS (
- SELECT job,mode,last_success_at,enabled_at,consecutive_failures,mode='apply' AND canary_used>=canary_limit AS paused FROM lifecycle_jobs
- UNION ALL SELECT 'outbox','apply',last_success_at,enabled_at,consecutive_failures,false FROM notification_maintenance WHERE name='cleanup'
+ SELECT job,mode,task_scope,last_success_at,enabled_at,consecutive_failures,mode='apply' AND canary_used>=canary_limit AS paused FROM lifecycle_jobs
+ UNION ALL SELECT 'outbox','apply','',last_success_at,enabled_at,consecutive_failures,false FROM notification_maintenance WHERE name='cleanup'
  ), samples AS (
  SELECT *,lag(backlog) OVER w AS previous FROM lifecycle_daily
  WHERE complete AND measured_at IS NOT NULL AND backlog IS NOT NULL
  WINDOW w AS (PARTITION BY job,mode ORDER BY day))
- SELECT j.paused,j.job,j.mode,j.last_success_at,j.enabled_at,j.consecutive_failures,coalesce(d.deleted,0),
+ SELECT j.paused,j.job,j.mode,j.task_scope,j.last_success_at,j.enabled_at,j.consecutive_failures,coalesce(d.deleted,0),
  s.measured_at,s.backlog,s.measured_blocked,
  (SELECT CASE WHEN count(*)=4 THEN
  least(3,coalesce(s.day-max(x.day) FILTER(WHERE x.backlog<=x.previous),3)) END

@@ -283,13 +283,17 @@ The database is authoritative.
   rows only. Duration is accumulated page work in milliseconds. A failed
   attempt emits only its failure count at most once per job per minute.
 * `lifecycle_health` reports job and mode, consecutive failures and committed
-  `deleted_today` since UTC midnight. Use the last gauge per UTC day.
+  `deleted_today` since UTC midnight. Failures clear on full completion.
   Filter out mode off and paused=1 for stale-job alerts. Success age starts
   at enablement until the first completion. Backlog is eligible rows left
-  plus blocked rows from the latest complete scan. A paused canary retains
-  its previous measurement and age. Outbox uses a separate paginated
-  measurement and publishes it on the following tick. Growth requires four
+  plus blocked rows from an independent daily read-only scan, including
+  paused canaries. A scan exceeding five seconds retains the old sample
+  and retries at the next tick. Growth requires four
   consecutive complete UTC days in the same mode and is capped at three.
+* `lifecycle_daily` publishes the previous UTC day's committed `deleted_today`
+  by job and mode on the first tick after midnight and hourly. Use the
+  latest gauge for each `day_start_unix`, job and mode. The timestamp
+  identifies midnight UTC on the day measured. Never sum repeated reports.
 * `lifecycle_postgres` reports table sizes, estimated row counts and vacuum
   statistics separately from database size. Missing observations are
   omitted. Set `OBSERVABILITY_DATABASE_BUDGET_BYTES` only with a verified

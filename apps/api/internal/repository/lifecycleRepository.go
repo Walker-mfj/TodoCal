@@ -78,7 +78,7 @@ func SaveLifecycle(ctx context.Context, tx pgx.Tx, job, mode string, now, comple
 	}
 	var totals LifecycleRun
 	err := tx.QueryRow(ctx, `UPDATE lifecycle_jobs SET
- last_attempt_at=$2, next_run_at=$3, consecutive_failures=0,
+ last_attempt_at=$2, next_run_at=$3, consecutive_failures=CASE WHEN $4 THEN consecutive_failures ELSE 0 END,
  last_success_at=CASE WHEN $4 THEN last_success_at ELSE $12 END,
  last_apply_at=CASE WHEN mode='apply' AND NOT $4 THEN $12 ELSE last_apply_at END,
  cursor=$5,run_started_at=CASE WHEN $4 THEN coalesce(run_started_at,$2) END,
@@ -94,5 +94,5 @@ func SaveLifecycle(ctx context.Context, tx pgx.Tx, job, mode string, now, comple
 	if err != nil {
 		return totals, err
 	}
-	return totals, saveDaily(ctx, tx, job, mode, completed, r, elapsed, totals)
+	return totals, saveDaily(ctx, tx, job, mode, completed, r, elapsed)
 }

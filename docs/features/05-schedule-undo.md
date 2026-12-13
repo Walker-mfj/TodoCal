@@ -48,3 +48,4 @@ sequenceDiagram
 - For a recurring event, prompt for **This occurrence** or **All occurrences**. The latter currently updates the series/template and future materialized occurrences; it does **not** return the 10-second schedule undo token. Do not imply the user can use the same Undo action for series-wide changes.
 - A new edit after a successful single-task reschedule changes its revision and invalidates the earlier undo token, preventing stale restoration.
 - Task-delete recovery and Stop Repeating recovery are separate flows from schedule undo; their UI toast times do not imply the same server-side expiration contract.
+- Task cleanup waits until the separately enabled `undo` job removes every linked schedule token, including consumed and expired tokens. That job requires publication of the expiry policy and retains tokens for at least 24 hours after expiry.

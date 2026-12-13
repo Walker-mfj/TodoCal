@@ -147,3 +147,41 @@ func TestLifecycleRollbackAndFairness(t *testing.T) {
 		t.Fatal(ran, err)
 	}
 }
+
+func TestLifecycleResumeLongerTTL(t *testing.T) {
+	for _, job := range []string{"sessions", "undo"} {
+		t.Run(job, func(t *testing.T) {
+			pool, exec, user := progressDB(t)
+			now := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+			ttl := 720 * time.Hour
+			countSQL := "SELECT count(*) FROM auth_sessions"
+			if job == "undo" {
+				ttl = 24 * time.Hour
+				countSQL = "SELECT count(*) FROM schedule_undos"
+				exec(`INSERT INTO tasks(user_id,id,title,created_at,updated_at) VALUES($1,gen_random_uuid(),'old',$2,$2)`, user, now.Add(-72*time.Hour))
+				exec(`INSERT INTO schedule_undos(user_id,id,task_id,resulting_revision,created_at,expires_at)
+ SELECT user_id,gen_random_uuid(),id,1,created_at,$1::timestamptz-n*interval '1 hour' FROM tasks CROSS JOIN generate_series(1,2) n`, now.Add(-ttl))
+			} else {
+				exec(`INSERT INTO auth_sessions(id,user_id,token_hash,csrf_hash,expires_at)
+ SELECT gen_random_uuid(),$1,gen_random_uuid()::text,'csrf',$2::timestamptz-n*interval '1 hour' FROM generate_series(1,2) n`, user, now.Add(-ttl))
+			}
+			exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=2 WHERE job=$1", job)
+			defer exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=0 WHERE job=$1", job)
+			for _, duration := range []time.Duration{ttl, ttl + 24*time.Hour} {
+				s := NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{ApplyEnabled: true, UndoPublished: true, Jobs: map[string]RetentionPolicy{job: {Mode: "apply", TTL: duration, BatchSize: 1}}}, Handlers: LifecycleHandlers()}
+				if err := s.RunLifecycle(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				var count int
+				if err := pool.QueryRow(t.Context(), countSQL).Scan(&count); err != nil || count != 1 {
+					t.Fatal(duration, count, err)
+				}
+				now = now.Add(time.Second)
+			}
+			var complete bool
+			if err := pool.QueryRow(t.Context(), "SELECT canary_used=1 AND deleted=1 AND batch_count=2 AND last_success_at IS NOT NULL FROM lifecycle_jobs WHERE job=$1", job).Scan(&complete); err != nil || !complete {
+				t.Fatal("resume did not complete", err)
+			}
+		})
+	}
+}

@@ -42,6 +42,8 @@ func AssessTask(ctx context.Context, tx pgx.Tx, user, id string, now time.Time) 
 	case t.Plan:
 		return Decision{Reason: "plan"}, nil
 	case t.Undo:
+		// Even expired or consumed links wait for the separately gated undo
+		// job. Purging them here would bypass its publication and canary.
 		return Decision{Reason: "schedule_undo"}, nil
 	case t.Focus:
 		return Decision{Reason: "focus"}, nil

@@ -66,8 +66,8 @@ func cleanupTasks(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolicy, 
 			return r, err
 		}
 	}
-	// Stop metadata has its own bounded page. Never include it in task
-	// counters, daily estimates or the cumulative root deletion budget.
+	// Each retired group consumes a canary slot via BatchResult.CanaryCost.
+	// Keep these pages out of task counters and daily estimates.
 	if pos.Groups {
 		scanned := 0
 		for _, k := range keys {

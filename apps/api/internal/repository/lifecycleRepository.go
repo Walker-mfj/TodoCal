@@ -24,6 +24,12 @@ type BatchResult struct {
 	ByTable, Reasons                    map[string]int64
 }
 
+// CanaryCost charges each independently retired stop group, including empty
+// groups, against the same budget as root purges. Linked children are not roots.
+func (r BatchResult) CanaryCost() int64 {
+	return r.Deleted + r.ByTable["recurrence_series"]
+}
+
 type LifecycleJob struct {
 	Job, Version, Cursor, TaskScope string
 	Cutoff                          *time.Time
@@ -90,8 +96,8 @@ func SaveLifecycle(ctx context.Context, tx pgx.Tx, job, mode string, now, comple
  blocked=CASE WHEN run_started_at IS NULL THEN 0 ELSE blocked END+$10,
  duration_ms=CASE WHEN run_started_at IS NULL THEN 0 ELSE duration_ms END+$11,
  batch_count=CASE WHEN run_started_at IS NULL THEN 1 ELSE batch_count+1 END,
- canary_used=canary_used+$9
- WHERE job=$1 RETURNING scanned,eligible,deleted,blocked,duration_ms,batch_count`, job, now, next, r.More, r.NextCursor, cutoff, r.Scanned, r.Eligible, r.Deleted, r.Blocked, elapsed.Milliseconds(), completed).Scan(&totals.Scanned, &totals.Eligible, &totals.Deleted, &totals.Blocked, &totals.Duration, &totals.Batches)
+ canary_used=canary_used+$13
+ WHERE job=$1 RETURNING scanned,eligible,deleted,blocked,duration_ms,batch_count`, job, now, next, r.More, r.NextCursor, cutoff, r.Scanned, r.Eligible, r.Deleted, r.Blocked, elapsed.Milliseconds(), completed, r.CanaryCost()).Scan(&totals.Scanned, &totals.Eligible, &totals.Deleted, &totals.Blocked, &totals.Duration, &totals.Batches)
 	if err != nil {
 		return totals, err
 	}

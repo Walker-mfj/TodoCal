@@ -91,7 +91,8 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 		}
 		policy := s.Retention.Jobs[job.Job]
 		p := BatchPolicy{Mode: policy.Mode, TTL: policy.TTL, BatchSize: policy.Limit(job.CanaryLimit, job.CanaryUsed), TaskScope: job.TaskScope, Cutoff: now.Add(-policy.TTL)}
-		if job.Cutoff != nil {
+		// Never expand a resumed scan or ignore a newly increased TTL.
+		if job.Cutoff != nil && job.Cutoff.Before(p.Cutoff) {
 			p.Cutoff = job.Cutoff.UTC()
 		}
 		result, err := s.Handlers[job.Job](ctx, tx, now, p, job.Cursor)
@@ -100,7 +101,8 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 		}
 		if result.Scanned > int64(p.BatchSize) || result.Deleted > result.Eligible || result.Eligible+result.Blocked > result.Scanned ||
 			result.Deleted < 0 || result.Blocked < 0 || result.Eligible < 0 ||
-			(p.Mode != "apply" && result.Deleted != 0) ||
+			result.CanaryCost() < result.Deleted || result.CanaryCost() > int64(p.BatchSize) ||
+			(p.Mode != "apply" && result.CanaryCost() != 0) ||
 			(result.More && (result.NextCursor == "" || result.NextCursor == job.Cursor)) {
 			return errors.New("invalid lifecycle batch result")
 		}

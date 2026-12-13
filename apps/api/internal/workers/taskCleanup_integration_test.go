@@ -345,3 +345,40 @@ func TestLifecycleTaskBoundaries(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestLifecycleTaskStopCanary(t *testing.T) {
+	pool, exec, user := progressDB(t)
+	now := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+	old := now.Add(-720 * time.Hour)
+	exec("TRUNCATE restore_policy")
+	defer exec("TRUNCATE restore_policy")
+	exec("INSERT INTO restore_policy(started_at) VALUES($1)", old)
+	for range 4 {
+		exec(progressSeriesSQL, user, uuid.NewString(), old)
+	}
+	exec("UPDATE recurrence_series SET stop_undo='{}',stop_undo_expires_at=$1", now)
+	exec("INSERT INTO tasks(user_id,id,title,created_at,updated_at,deleted_at) VALUES($1,gen_random_uuid(),'old',$2,$2,$2)", user, old)
+	exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=3,task_scope='recurring' WHERE job='tasks'")
+	defer exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=0,task_scope='unscheduled' WHERE job='tasks'")
+	check := func(used, groups, deleted int) {
+		t.Helper()
+		s := NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{ApplyEnabled: true, RestoreEnabled: true, Jobs: map[string]RetentionPolicy{"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 2}}}, Handlers: LifecycleHandlers()}
+		if err := s.RunLifecycle(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var ok bool
+		if err := pool.QueryRow(t.Context(), `SELECT canary_used=$1 AND (SELECT count(*) FROM recurrence_series WHERE stop_undo IS NOT NULL)=$2
+ AND scanned=$3 AND deleted=$3 AND (SELECT count(*) FROM tasks)=1-$3::bigint AND consecutive_failures=0
+ FROM lifecycle_jobs WHERE job='tasks'`, used, groups, deleted).Scan(&ok); err != nil || !ok {
+			t.Fatalf("want used=%d groups=%d deleted=%d: %v", used, groups, deleted, err)
+		}
+		now = now.Add(time.Second)
+	}
+	check(2, 2, 0)
+	check(3, 1, 0)
+	now = now.Add(48 * time.Hour)
+	check(3, 1, 0)
+	exec("UPDATE lifecycle_jobs SET canary_limit=5 WHERE job='tasks'")
+	check(4, 0, 0)
+	check(5, 0, 1)
+}

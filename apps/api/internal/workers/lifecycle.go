@@ -70,6 +70,8 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 		return err
 	}
 	var job repository.LifecycleJob
+	var totals repository.LifecycleRun
+	var complete bool
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout='250ms'"); err != nil {
 			return err
@@ -97,8 +99,13 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 			(result.More && (result.NextCursor == "" || result.NextCursor == job.Cursor)) {
 			return errors.New("invalid lifecycle batch result")
 		}
-		return repository.SaveLifecycle(ctx, tx, job.Job, now, s.Now().UTC(), p.Cutoff, result, time.Since(start))
+		complete = !result.More
+		totals, err = repository.SaveLifecycle(ctx, tx, job.Job, p.Mode, now, s.Now().UTC(), p.Cutoff, result, time.Since(start))
+		return err
 	})
+	if err == nil && complete {
+		completedRun(job.Job, modes[job.Job], totals)
+	}
 	// A locked row remains visible to the deadline query. Suppress probes
 	// across concurrent scheduler wakes until the next bounded retry.
 	if err == nil && job.Job == "" {
@@ -112,9 +119,10 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 	record, stop := context.WithTimeout(parent, 250*time.Millisecond)
 	defer stop()
 	retry := s.Now().UTC().Add(lifecycleRetry(job.Failures))
-	if e := repository.FailLifecycle(record, s.Pool, job, now, retry); e != nil {
+	if saved, e := repository.FailLifecycle(record, s.Pool, job, now, retry); e != nil {
 		return e
+	} else if saved {
+		s.failedRun(job.Job, modes[job.Job], job.Failures+1)
 	}
-	slog.Warn("lifecycle batch failed", "job", job.Job, "attempt", job.Failures+1)
 	return nil
 }

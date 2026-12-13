@@ -63,20 +63,21 @@ func ClaimLifecycle(ctx context.Context, tx pgx.Tx, modes map[string]string, now
 
 // xmin invalidates a stale failure after another worker or operator updates
 // the job, including a commit whose acknowledgement was lost.
-func FailLifecycle(ctx context.Context, db DBTX, j LifecycleJob, now, retry time.Time) error {
-	_, err := db.Exec(ctx, `UPDATE lifecycle_jobs SET last_attempt_at=$3,next_run_at=$4,
+func FailLifecycle(ctx context.Context, db DBTX, j LifecycleJob, now, retry time.Time) (bool, error) {
+	tag, err := db.Exec(ctx, `UPDATE lifecycle_jobs SET last_attempt_at=$3,next_run_at=$4,
  consecutive_failures=consecutive_failures+1 WHERE job=$1 AND xmin::text=$2`, j.Job, j.Version, now, retry)
-	return err
+	return tag.RowsAffected() == 1, err
 }
 
-func SaveLifecycle(ctx context.Context, tx pgx.Tx, job string, now, completed, cutoff time.Time, r BatchResult, elapsed time.Duration) error {
+func SaveLifecycle(ctx context.Context, tx pgx.Tx, job, mode string, now, completed, cutoff time.Time, r BatchResult, elapsed time.Duration) (LifecycleRun, error) {
 	next := completed.Add(24 * time.Hour)
 	if r.More {
 		next = completed.Add(time.Second)
 	} else {
 		r.NextCursor = ""
 	}
-	_, err := tx.Exec(ctx, `UPDATE lifecycle_jobs SET
+	var totals LifecycleRun
+	err := tx.QueryRow(ctx, `UPDATE lifecycle_jobs SET
  last_attempt_at=$2, next_run_at=$3, consecutive_failures=0,
  last_success_at=CASE WHEN $4 THEN last_success_at ELSE $12 END,
  last_apply_at=CASE WHEN mode='apply' AND NOT $4 THEN $12 ELSE last_apply_at END,
@@ -89,6 +90,9 @@ func SaveLifecycle(ctx context.Context, tx pgx.Tx, job string, now, completed, c
  duration_ms=CASE WHEN run_started_at IS NULL THEN 0 ELSE duration_ms END+$11,
  batch_count=CASE WHEN run_started_at IS NULL THEN 1 ELSE batch_count+1 END,
  canary_used=canary_used+$9
- WHERE job=$1`, job, now, next, r.More, r.NextCursor, cutoff, r.Scanned, r.Eligible, r.Deleted, r.Blocked, elapsed.Milliseconds(), completed)
-	return err
+ WHERE job=$1 RETURNING scanned,eligible,deleted,blocked,duration_ms,batch_count`, job, now, next, r.More, r.NextCursor, cutoff, r.Scanned, r.Eligible, r.Deleted, r.Blocked, elapsed.Milliseconds(), completed).Scan(&totals.Scanned, &totals.Eligible, &totals.Deleted, &totals.Blocked, &totals.Duration, &totals.Batches)
+	if err != nil {
+		return totals, err
+	}
+	return totals, saveDaily(ctx, tx, job, mode, completed, r, elapsed, totals)
 }

@@ -128,3 +128,16 @@ test('alert layout separates identity, fields and failing steps', () => {
   assert.match(p.blocks[3].text.text, /experiment: Validate bounded inputs/);
   assert.doesNotMatch(p.blocks[3].text.text, /Checkout/);
 });
+
+test('schema reset alert links the run and both full revisions', async () => {
+  const { notifyReset } = await import('./notify.mjs');
+  const config = { ...env, PREVIOUS_BASELINE: 'a'.repeat(40), BASELINE: 'b'.repeat(40), GITHUB_RUN_ID: '123' };
+  let sent;
+  await notifyReset(config, async (url, options) => {
+    assert.equal(String(url), webhook);
+    sent = JSON.parse(options.body).text;
+    return new Response('ok');
+  });
+  for (const value of [config.PREVIOUS_BASELINE, config.BASELINE, 'schema', '/actions/runs/123']) assert.ok(sent.includes(value));
+  await assert.rejects(notifyReset({ ...config, BASELINE: 'main' }, () => assert.fail()), /metadata/);
+});

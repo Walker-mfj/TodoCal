@@ -27,7 +27,10 @@ for (const family of families) {
   eligible &&= mean <= 1 + Number.EPSILON;
   lines.push(`| **${family} geometric mean** | ${mean.toFixed(4)} | |`);
 }
-eligible &&= improved;
+const reset = process.env.SCHEMA_RESET === 'true';
+// A reset pins the schema commit, never the later candidate whose ratios are shown above.
+if (reset) lines.push('', 'Schema reset: ratios are informational. Keep changes after the schema commit out of the new baseline.');
+eligible = reset || (eligible && improved);
 for (const profile of ['read', 'mixed']) {
   const rows = new Map(loadRows('k6/ci-' + profile));
   for (const [name, rules] of Object.entries(thresholds(profile, []))) {
@@ -37,6 +40,10 @@ for (const profile of ['read', 'mixed']) {
     lines.push(`- ${profile} ${name}: ${p95 ?? 'missing'} ms`);
   }
 }
-lines.push('', eligible ? 'Eligible for promotion.' : 'Keep baseline: acceptance criteria were not met.');
+if (reset && !eligible) {
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.concat('Schema reset blocked by k6 latency gates.').join('\n') + '\n');
+  throw Error('Schema reset blocked by k6 latency gates');
+}
+lines.push('', reset ? 'Eligible for schema reset.' : eligible ? 'Eligible for promotion.' : 'Keep baseline: acceptance criteria were not met.');
 appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
 appendFileSync(process.env.GITHUB_OUTPUT, `eligible=${eligible}\n`);

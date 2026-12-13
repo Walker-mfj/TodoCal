@@ -183,7 +183,7 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 			return Task{}, err
 		}
 	}
-	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,revision=revision+1,stop_undo=NULL WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff)
+	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,revision=revision+1,stop_undo=NULL,stop_undo_expires_at=NULL WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff)
 	if err != nil {
 		return Task{}, err
 	}
@@ -341,6 +341,9 @@ func DeleteFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		return nil, err
 	}
 	raw, _ := json.Marshal(undo)
-	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,stop_undo=$4,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff, raw)
+	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff)
+	if err == nil {
+		_, err = repository.SaveSeriesStopUndo(ctx, tx, user, sr.ID, raw, now)
+	}
 	return map[string]any{"ok": true, "revision": selected.Revision + 1, "seriesId": sr.ID, "seriesRevision": sr.Revision + 1}, err
 }

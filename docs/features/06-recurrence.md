@@ -8,7 +8,7 @@ Repeat tasks daily, every N days, or weekly without eagerly creating an infinite
 
 | Table / field | Role |
 |---|---|
-| `recurrence_series` | Template, start date, cadence/interval, inclusive end date, `stopped_after`, exclusive `original_cutoff`, `schedule_offset_days`, deadline offsets, `revision` and `stop_undo` |
+| `recurrence_series` | Template, start date, cadence/interval, inclusive end date, `stopped_after`, exclusive `original_cutoff`, `schedule_offset_days`, deadline offsets, `revision` and `stop_undo` with `stop_undo_expires_at` |
 | `tasks.series_id` + `tasks.original_occurrence_date` | Stable identity of a materialized slot even when its scheduled date moves; unique as a pair |
 | `recurrence_exceptions` | Original-slot suppression for `deleted`, `moved`, `rule_excluded`, and `invalid_local_time` |
 
@@ -46,7 +46,7 @@ The legacy `all` API scope remains compatible with older clients and edits eligi
 
 The selected original slot is the inclusive cutoff. Eligible current/future tasks in that tail are soft-deleted, and unmaterialized slots are suppressed. Earlier, historical and finalized tasks remain unchanged. Before deletion, the dialog requests `GET /tasks/{id}/following-deletion-preview`, which counts completed occurrences eligible for deletion under the same rules as the mutation. When that count is zero, following deletion needs no checkbox. Otherwise the dialog shows the count and requires explicit confirmation; completion and Focus history remain stored. Loading or a failed preview disables following deletion, with retry available; deleting just this occurrence remains available. Deletion rechecks the current state atomically, so a zero-count preview cannot authorize deleting a task completed afterward. This does not add a Trash screen.
 
-Undo stores the prior cutoff plus each deleted task revision. Restore checks the series and all affected task revisions atomically; conflicts restore nothing. Repeated commands use the existing idempotency receipts. The UI Undo toast lasts ten seconds; the backend restore is revision-based, not time-expiring.
+Undo stores the prior cutoff plus each deleted task revision. Restore checks the series and all affected task revisions atomically; conflicts restore nothing. Repeated commands use the existing idempotency receipts. The UI Undo toast lasts ten seconds; the backend checks revisions and, after publication, the restore deadline.
 
 ## Stopping and restoring a series
 
@@ -57,7 +57,7 @@ The legacy API `Stop` starts from **today**, not an arbitrary selected day X:
 3. Save affected task IDs plus post-delete revisions in `stop_undo`.
 4. Backend `RestoreStop` checks the series revision and every affected task revision before restoring them atomically and clearing `stopped_after`.
 
-The current backend restore does **not** enforce a 10-second expiry; the UI toast does. Do not confuse this with the server-enforced [schedule undo](05-schedule-undo.md).
+The [restore policy](02-tasks.md) applies to both whole-series stops and tail deletions, including groups with no occurrences. Before publication there is no API time limit. Published groups expire 720 hours after the stop or publication, whichever is later. At the deadline, or if any affected task has expired, a new group restore returns 409 and restores nothing. Cleanup removes only undo metadata and preserves the stop date or original cutoff. [Schedule undo](05-schedule-undo.md) has its own 10-second server deadline.
 
 ```mermaid
 flowchart TD
@@ -65,7 +65,7 @@ flowchart TD
     B --> C[Soft-delete incomplete future occurrences]
     C --> D[Keep today's / past and completed future history]
     D --> E[Store affected task IDs and revisions for Undo]
-    E --> F{Restore requested and revisions still match?}
+    E --> F{Restore valid and revisions still match?}
     F -->|Yes| G[Restore affected tasks; resume series]
     F -->|No| H[Remain stopped / return conflict]
 ```

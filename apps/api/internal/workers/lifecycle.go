@@ -34,6 +34,9 @@ func (s *NotificationSchedule) lifecycleModes() map[string]string {
 }
 
 func (s *NotificationSchedule) nextLifecycle(parent context.Context) time.Time {
+	if retry := s.lifecycleRetryAt.Load(); retry != nil && s.Now().Before(*retry) {
+		return *retry
+	}
 	modes := s.lifecycleModes()
 	if len(modes) == 0 {
 		return time.Time{}
@@ -94,8 +97,14 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 			(result.More && (result.NextCursor == "" || result.NextCursor == job.Cursor)) {
 			return errors.New("invalid lifecycle batch result")
 		}
-		return repository.SaveLifecycle(ctx, tx, job.Job, now, p.Cutoff, result, time.Since(start))
+		return repository.SaveLifecycle(ctx, tx, job.Job, now, s.Now().UTC(), p.Cutoff, result, time.Since(start))
 	})
+	// A locked row remains visible to the deadline query. Suppress probes
+	// across concurrent scheduler wakes until the next bounded retry.
+	if err == nil && job.Job == "" {
+		retry := s.Now().Add(time.Second)
+		s.lifecycleRetryAt.Store(&retry)
+	}
 	if err == nil || parent.Err() != nil || job.Version == "" {
 		return err
 	}

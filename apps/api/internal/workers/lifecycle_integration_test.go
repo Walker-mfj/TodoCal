@@ -24,6 +24,7 @@ func TestLifecycleDurablePages(t *testing.T) {
 		}
 		err = tx.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE id<=500), max(id)::text FROM
  (SELECT id FROM lifecycle_fixture WHERE id>coalesce(nullif($1,'')::int,0) ORDER BY id LIMIT $2) page`, cursor, p.BatchSize).Scan(&r.Scanned, &r.Blocked, &r.NextCursor)
+		now = now.Add(2 * time.Second) // A page can take longer than the inter-page delay.
 		r.More = r.Scanned == 500
 		r.Eligible = r.Scanned - r.Blocked
 		return
@@ -47,13 +48,13 @@ func TestLifecycleDurablePages(t *testing.T) {
 	run(newSchedule())
 	check("cursor='500' AND blocked=500 AND last_success_at IS NULL")
 	if due := newSchedule().nextLifecycle(ctx); !due.Equal(now.Add(time.Second)) {
-		t.Fatal("resume deadline", due)
+		t.Error("resume deadline", due)
 	}
 	now = now.Add(time.Second)
 	run(newSchedule())
 	check("cursor='' AND scanned=501 AND eligible=1 AND blocked=500 AND last_success_at IS NOT NULL AND (SELECT count(*) FROM lifecycle_fixture)=501")
 	if due := newSchedule().nextLifecycle(ctx); !due.Equal(now.Add(24 * time.Hour)) {
-		t.Fatal("completed deadline", due)
+		t.Error("completed deadline", due)
 	}
 	s := newSchedule()
 	s.Retention.ApplyEnabled = true
@@ -71,6 +72,20 @@ func TestLifecycleDurablePages(t *testing.T) {
 			return BatchResult{}, nil
 		}}
 		run(standby)
+		before := pool.Stat().AcquireCount()
+		for range 20 {
+			if due := standby.nextLifecycle(ctx); !due.Equal(now.Add(time.Second)) {
+				t.Error("standby probed a locked job too soon", due)
+				break
+			}
+		}
+		if pool.Stat().AcquireCount() != before {
+			t.Error("unexpected database probe during contention delay")
+		}
+		now = now.Add(time.Second)
+		if due := standby.nextLifecycle(ctx); due.IsZero() || due.After(now) {
+			t.Fatal("standby did not resume", due)
+		}
 		_, err := tx.Exec(ctx, "DELETE FROM lifecycle_fixture WHERE id=501")
 		return BatchResult{Scanned: 1, Eligible: 1, Deleted: 1, More: true, NextCursor: "501"}, err
 	}

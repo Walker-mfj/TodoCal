@@ -3,6 +3,7 @@ package workers
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"focuscalendar/internal/database"
@@ -15,13 +16,14 @@ import (
 // Each account lane owns its cursor and must run at most once concurrently,
 // as guaranteed by Scheduler. Different lanes and Next can run independently.
 type NotificationSchedule struct {
-	Pool          *pgxpool.Pool
-	Now           func() time.Time
-	Notifications services.NotificationWorker
-	Retention     RetentionConfig
-	Handlers      map[string]LifecycleHandler
-	focusTurn     accountTurn
-	horizonTurn   accountTurn
+	lifecycleRetryAt atomic.Pointer[time.Time]
+	Pool             *pgxpool.Pool
+	Now              func() time.Time
+	Notifications    services.NotificationWorker
+	Retention        RetentionConfig
+	Handlers         map[string]LifecycleHandler
+	focusTurn        accountTurn
+	horizonTurn      accountTurn
 }
 
 const focusDueExpression = `((running_since AT TIME ZONE 'UTC') + (target_seconds::double precision - accumulated_us::double precision/1000000) * interval '1 second') AT TIME ZONE 'UTC'`

@@ -69,17 +69,17 @@ func FailLifecycle(ctx context.Context, db DBTX, j LifecycleJob, now, retry time
 	return err
 }
 
-func SaveLifecycle(ctx context.Context, tx pgx.Tx, job string, now, cutoff time.Time, r BatchResult, elapsed time.Duration) error {
-	next := now.Add(24 * time.Hour)
+func SaveLifecycle(ctx context.Context, tx pgx.Tx, job string, now, completed, cutoff time.Time, r BatchResult, elapsed time.Duration) error {
+	next := completed.Add(24 * time.Hour)
 	if r.More {
-		next = now.Add(time.Second)
+		next = completed.Add(time.Second)
 	} else {
 		r.NextCursor = ""
 	}
 	_, err := tx.Exec(ctx, `UPDATE lifecycle_jobs SET
  last_attempt_at=$2, next_run_at=$3, consecutive_failures=0,
- last_success_at=CASE WHEN $4 THEN last_success_at ELSE $2 END,
- last_apply_at=CASE WHEN mode='apply' AND NOT $4 THEN $2 ELSE last_apply_at END,
+ last_success_at=CASE WHEN $4 THEN last_success_at ELSE $12 END,
+ last_apply_at=CASE WHEN mode='apply' AND NOT $4 THEN $12 ELSE last_apply_at END,
  cursor=$5,run_started_at=CASE WHEN $4 THEN coalesce(run_started_at,$2) END,
  run_cutoff=CASE WHEN $4 THEN $6::timestamptz END,
  scanned=CASE WHEN run_started_at IS NULL THEN 0 ELSE scanned END+$7,
@@ -89,6 +89,6 @@ func SaveLifecycle(ctx context.Context, tx pgx.Tx, job string, now, cutoff time.
  duration_ms=CASE WHEN run_started_at IS NULL THEN 0 ELSE duration_ms END+$11,
  batch_count=CASE WHEN run_started_at IS NULL THEN 1 ELSE batch_count+1 END,
  canary_used=canary_used+$9
- WHERE job=$1`, job, now, next, r.More, r.NextCursor, cutoff, r.Scanned, r.Eligible, r.Deleted, r.Blocked, elapsed.Milliseconds())
+ WHERE job=$1`, job, now, next, r.More, r.NextCursor, cutoff, r.Scanned, r.Eligible, r.Deleted, r.Blocked, elapsed.Milliseconds(), completed)
 	return err
 }

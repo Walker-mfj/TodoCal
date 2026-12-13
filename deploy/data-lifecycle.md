@@ -19,7 +19,7 @@ receipt of lifecycle events. Keep test data in a separate staging source.
 
 ## Reproduce the local checks
 
-From the repository root, use only the disposable integration databases.
+Use Node.js 24 for the offline checks. From the repository root, use only the disposable integration databases.
 The integration script resets test schemas. Run it when other tests are idle.
 
 ```sh
@@ -164,26 +164,31 @@ Join optional fields by stamp and series via conditional merges in the
 same scan. Return NULL when absent, including before first success.
 
 ```sql
-SELECT time, state.1 AS series, state.2 AS "Consecutive failures"
-FROM (
-  SELECT time, splitByChar('/', assumeNotNull(series))[1] AS job,
-         argMax(tuple(series, failures, paused, present), stamp) AS state
-  FROM (
-    SELECT {{time}} AS time, dt AS stamp, label('lc_series') AS series,
-           maxMergeIf(value_max, name = 'lc_consecutive_failures') AS failures,
-           maxMergeIf(value_max, name = 'lc_paused') AS paused,
-           uniqExact(name) AS present
-    FROM {{source}}
-    WHERE dt BETWEEN {{start_time}} AND {{end_time}}
-      AND name IN ('lc_health_signal','lc_paused','lc_consecutive_failures')
-    GROUP BY time, stamp, series
-    HAVING countIf(name = 'lc_health_signal') > 0
-  )
-  GROUP BY time, job
-  HAVING uniqExact(series) = 1
+WITH samples AS (
+  SELECT {{time}} AS time, dt AS stamp, label('lc_series') AS series,
+         splitByChar('/', assumeNotNull(series))[1] AS job,
+         splitByChar('/', assumeNotNull(series))[2] AS mode,
+         maxMergeIf(value_max, name = 'lc_consecutive_failures') AS failures,
+         maxMergeIf(value_max, name = 'lc_paused') AS paused,
+         uniqExact(name) AS present
+  FROM {{source}}
+  WHERE dt BETWEEN {{start_time}} AND {{end_time}}
+    AND name IN ('lc_health_signal','lc_paused','lc_consecutive_failures')
+  GROUP BY time, stamp, series
+  HAVING countIf(name = 'lc_health_signal') > 0
+),
+ranked AS (
+  SELECT *, max(stamp) OVER (PARTITION BY time, job) AS latest
+  FROM samples
+),
+current_modes AS (
+  SELECT *, count(*) OVER (PARTITION BY time, job) AS mode_count
+  FROM ranked WHERE stamp = latest
 )
-WHERE state.4 = 3 AND state.3 = 0
-  AND splitByChar('/', assumeNotNull(state.1))[2] IN ('apply','dry_run')
+SELECT time, series, failures AS "Consecutive failures"
+FROM current_modes
+WHERE mode_count = 1 AND present = 3 AND paused = 0
+  AND mode IN ('apply','dry_run')
 ORDER BY time
 ```
 
@@ -229,7 +234,7 @@ be confirmed, stop at offline checks. Record redacted open/close timestamps,
 incident links, policy, alert IDs, and proof of suppression for off, paused
 and superseded modes. Disable each test alert, confirm no active test
 incidents and remove only the temporary drill configuration. The offline
-checker tests numeric boundaries and recovery values only.
+checker tests numeric boundaries, recovery values and the job guard over pre-merged samples in SQLite. ClickHouse aggregation and incident delivery require separate verification.
 
 ## Stop and recover
 

@@ -1,4 +1,5 @@
 // Offline checks against TestLifecycleTelemetry stdout. No provider credentials.
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -32,6 +33,7 @@ for (const section of manifest.sections) {
   for (const row of section.rows) {
     let width = 0;
     for (const chart of row) {
+      assert.doesNotMatch(chart.title, /[()]/);
       for (const metric of chart.metrics) assert(gauges.has(metric), metric);
       width += chart.width;
     }
@@ -53,6 +55,26 @@ assert.equal(daily.day_start_unix + 86401, undo.last_success_unix);
 const db = events.find(e => e.database_bytes);
 assert.equal(db.database_bytes, db.database_budget_ratio * 2 ** 30);
 assert.equal(new Set(events.filter(e => e.table_name).map(e => e.table_name)).size, 11);
+
+// Run the portable part of the documented alert SQL on pre-merged samples.
+const guide = readFileSync(new URL("../deploy/data-lifecycle.md", import.meta.url), "utf8");
+const guard = guide.split("### Job alerts")[1].split("```sql")[1].split("```")[0];
+assert(guard.includes("ranked AS ("));
+const dbTest = new DatabaseSync(":memory:");
+dbTest.exec(`
+  CREATE TABLE samples(time, stamp, job, mode, series, failures, paused, present);
+  INSERT INTO samples VALUES
+    (1, 10, 'undo','dry_run','undo/dry_run',0,0,3),
+    (1, 11, 'undo','apply','undo/apply',3,0,3),
+    (1, 11, 'tasks','apply','tasks/apply',4,0,3),
+    (1, 11, 'tasks','dry_run','tasks/dry_run',3,0,3),
+    (2, 20, 'undo','apply','undo/apply',3,0,3),
+    (2, 21, 'undo','off','undo/off',3,0,3),
+    (3, 30, 'undo','apply','undo/apply',3,1,3);
+`);
+const rows = dbTest.prepare("WITH " + guard.slice(guard.indexOf("ranked AS ("))).all();
+assert.deepEqual(rows.map(row => Object.values(row)), [[1, "undo/apply", 3]]);
+dbTest.close();
 
 // Replay boundary values and recovery against the proposed thresholds only.
 function fires(id, sample) {

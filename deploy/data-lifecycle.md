@@ -18,64 +18,58 @@ flags, credential match and on-call routing remain unconfirmed.
 No routing changes. Recheck team on-call and escalation settings and the
 scope of the existing Slack integration before attaching production alerts.
 
-**Pending live acceptance.** Keep new deletion jobs off until deployment,
-signal and recovery checks pass. Source activity alone does not establish
-receipt of lifecycle events. Keep test data in a separate staging source.
+## Production activation
 
-## Release gates
+The production leader runs cleanup on deployment. The defaults require both
+`APP_ENV=production` and the Lightsail scheduler lock at
+`/run/todocal-scheduler/leader.lock`. The migration itself never starts a job.
+Other environments keep the new jobs off by default. No dry-run interval,
+dashboard, alert delivery or manual budget grant is required.
 
-**Hold apply.** No release, policy publication, staging restore, live
-canary or production observation window has occurred for this revision.
-The four new jobs default off with zero budget. Live mode, cutoff,
-success, deletes, deferrals, lag and telemetry cost are unknown. Keep
-the existing terminal outbox cleanup running independently.
+| Job | Default on production | Retention | Daily ceiling |
+| --- | --- | --- | --- |
+| Undo | apply | 24 hours after expiry | 50 |
+| Sessions | apply | 720 hours after revocation or final expiry, without push references | 50 |
+| Tasks | apply, including recurring | 720 hours from the later of deletion and first publication | 5 tasks or expired restore groups combined |
+| Receipts | off | Keep retry evidence | No deletes |
 
-1. In isolated staging verify a recent off-host backup, checksum, restore,
-   application consistency and recovery duration. Rehearse the
-   [migration and load checks](lifecycle-performance.md), with the audit
-   writes enabled. Require a clean schema version 36 and all five valid
-   indexes. The [Lightsail migration path](lightsail/blueGreen.md#schema-changes)
-   stops writers for a changed fingerprint. Plan the outage before release.
-   With all new jobs off, check readiness, one leader, Focus deadlines,
-   push delivery and outbox progress. Repeat after the approved upgrade.
-2. Use the following conservative starting values in api.env on all slots.
-   The batch setting accepts 1–500 and defaults to 500. Tasks cap pages at
-   25 roots and 500 children. TTL values below are minima and defaults.
-   Keep durations in hours. Never shorten a TTL to generate candidates.
+The first leader publishes the Restore policy once via
+`publish_restore_policy()` when task apply is enabled. This starts the
+30-day grace period for existing deletions. It does not immediately
+purge old tasks. Publication survives restarts and disabling cleanup.
+Tell users about Restore expiry and the 404 response for purged Undo IDs
+in release communications. Existing notification outbox cleanup is independent.
 
-   ```dotenv
-   RETENTION_APPLY_ENABLED=false
-   RETENTION_UNDO_PUBLISHED=false
-   RETENTION_RESTORE_ENABLED=false
-   RETENTION_BATCH_SIZE=5
-   RETENTION_UNDO_MODE=off
-   RETENTION_UNDO_TTL=24h
-   RETENTION_SESSIONS_MODE=off
-   RETENTION_SESSIONS_TTL=720h
-   RETENTION_RECEIPTS_MODE=off
-   RETENTION_RECEIPTS_TTL=168h
-   RETENTION_TASKS_MODE=off
-   RETENTION_TASKS_TTL=720h
-   ```
+The scheduler allocates the remaining UTC day allowance under the job
+lock. The effective limit includes committed usage and the remaining
+daily allowance. Unused allowance does not carry forward. A full scan
+schedules the next run in 24 hours. A paused partial scan can resume
+at the next UTC midnight. A restart or toggling off and on does not
+replenish the day's spend. Check `automatic_day`, `canary_limit` and
+`canary_used` with [the audit](lifecycle-audit.sql).
 
-3. After validation change one mode at a time to `dry_run` and recreate
-   the API containers via the approved slot handoff. Editing the file
-   alone or submitting the installed digest can leave old settings active.
-   Check SQL after leadership changes. Require at least **72 hours and
-   three full scans** per job and proposed scope before apply. Capture
-   three distinct last_success_at values since the same enabled_at and
-   match each to a completed lifecycle_run for that mode. Daily complete
-   flags only describe independent backlog measurements. Use four daily
-   measurements within one activation to demonstrate three growth days.
-   Require the live signal,
-   privacy, free quota and isolated alarm tests below, plus acceptable
-   HTTP latency, scheduler delay and database load. Defer receipt sizing
-   until late-page cost is known. Receipt apply is rejected until a new
-   retry contract and implementation exist.
-4. Compare independent counts in a short read-only transaction against
-   the same cutoff and scope. For example, with default TTLs use the
-   following for the dry-run daily sample. Account for concurrent writes
-   between snapshots. Investigate drift before proceeding.
+Before release verify a restorable backup and plan for the
+[offline migration](lightsail/blueGreen.md#schema-changes) through 000037.
+Review the [measured Focus latency impact](lifecycle-performance.md).
+No production deletion or policy publication occurred when preparing the PR.
+
+### Overrides
+
+To disable the automatic defaults set `RETENTION_AUTOMATIC=false` and
+leave all job modes unset. To disable one job set its
+`RETENTION_<JOB>_MODE=off`. Explicit `dry_run` performs a read-only
+business scan. `RETENTION_APPLY_ENABLED=false` disables automatic apply.
+Remove explicit apply modes when disabling the master switch. Recreate
+both slots through the normal deployment handoff for changes to take
+effect. A manually configured apply job with automation disabled uses
+the cumulative operator-granted budget and does not refill automatically.
+TTL overrides accept Go durations no shorter than the minima above.
+`RETENTION_BATCH_SIZE` accepts 1–500. Daily limits still apply.
+
+### Optional dry-run comparison
+
+Use a short read-only transaction against the same cutoff and scope.
+Concurrent writes can change counts between snapshots.
 
    ```sql
    BEGIN READ ONLY;
@@ -104,71 +98,6 @@ the existing terminal outbox cleanup running independently.
    All receipt candidates are blocked. Use the task history comparisons
    and fixture checks for eligibility. Before publication task counts are
    estimates. Do not extrapolate dry-run eligibility to a deletion count.
-
-### First apply and controlled expansion
-
-Only after all gates pass, publish the [Undo behavior](../docs/features/05-schedule-undo.md)
-and verify clients tolerate missing expired rows. Set
-`RETENTION_UNDO_PUBLISHED=true`, `RETENTION_APPLY_ENABLED=true` and only
-`RETENTION_UNDO_MODE=apply`. Confirm the job is paused at zero. A reviewed
-operator can then authorize the **first** cumulative budget with this
-one-time update. Require exactly one returned row. Check schedule after
-reconciliation. Never reset canary_used.
-
-```sql
-UPDATE lifecycle_jobs SET canary_limit=50
-WHERE job='undo' AND mode='apply' AND canary_limit=0 AND canary_used=0
-RETURNING job, canary_used, canary_limit;
-```
-
-Pause and inspect SQL, API behavior and budget usage before enabling
-sessions separately with the same ceiling of 50. Verify revoked and
-active push references, login and refresh. A paused page may have no
-completion yet. Further runs require an explicitly reviewed higher
-absolute limit guarded by the observed old limit and usage. A restart
-does not replenish it. Wait for the scheduler to pick up DB changes.
-
-Task publication is a separate product change. After all API writers and
-clients support the deadline, announce the policy, then run
-`SELECT publish_restore_policy();` once under operator control. It locks
-recurrence_series against writers and sets legacy stop deadlines. Record
-the returned UTC timestamp. Repeating the call preserves it. This enables
-Restore expiry independently of cleanup flags. Allow **720 hours from
-publication** and at least 720 hours after deletion. Verify backup freshness,
-blocked fraction, history, Focus and recurrence before switching
-`RETENTION_RESTORE_ENABLED=true` and `RETENTION_TASKS_MODE=apply`.
-Use the guarded initial budget above for tasks with limit **5** and
-`task_scope='unscheduled'`. Each expired stop group retired also costs
-one unit. Linked child changes do not consume additional units.
-
-Allow at least one stable 24-hour apply cycle per scope. Expand from
-unscheduled to settled, then recurring. These scopes are cumulative.
-Repeat the following sequence for each expansion.
-
-1. Save the audit and freeze the task budget with
-   `UPDATE lifecycle_jobs SET canary_limit=canary_used WHERE job='tasks' RETURNING canary_used, canary_limit;`
-   Set `RETENTION_TASKS_MODE=off` on every slot, complete the handoff and
-   verify SQL shows off, no cursor and no current last_success_at. Mode
-   changes clear traversal and success state while preserving usage and
-   last_apply_at. Changing scope alone leaves an old cursor in place.
-2. While off, update the scope and require exactly one returned row.
-   For the second expansion use settled as the previous scope and
-   recurring as the new one.
-
-   ```sql
-   UPDATE lifecycle_jobs SET task_scope='settled'
-   WHERE job='tasks' AND mode='off' AND task_scope='unscheduled'
-     AND canary_limit=canary_used
-   RETURNING job, mode, task_scope;
-   ```
-
-3. Only then enable `RETENTION_TASKS_MODE=dry_run` on all slots.
-   Record mode, scope and enabled_at from lifecycle_jobs. The first page
-   can run immediately. Require a fresh **72 hours and three full scans**
-   under this activation as in step 3 of the release gates. Daily activity
-   totals may include an earlier scope on the transition day. Exclude
-   mixed totals from scope comparisons. After all gates pass, return to
-   apply, verify the job is paused and review the next cumulative limit.
 
 ### Handoff evidence
 
@@ -230,7 +159,7 @@ jobs, one database and eleven tables. Teardown cleared the daily rows.
 
 ## Verify a deployment
 
-1. Migrate through 000036 before this scheduler. Check deployed release,
+1. Migrate through 000037 before this scheduler. Check deployed release,
    `APP_ENV`, `OBSERVABILITY_ENABLED=true` and
    `OBSERVABILITY_LOG_EXPORT_ENABLED=true` in each active API slot. Compare
    `BETTER_STACK_LOG_ENDPOINT` and `BETTER_STACK_LOG_TOKEN` privately with
@@ -430,7 +359,8 @@ checker tests numeric boundaries, recovery values and the job guard over pre-mer
 Stop immediately on history drift, lost Focus, regenerated tasks, exceeded
 limits, a deadlock or two consecutive 15-minute HTTP p95 regressions above
 10%. Under operator control freeze new budgets first. This waits for
-claimed job rows and prevents another apply page after commit.
+claimed job rows. This temporary freeze expires on the next automatic
+UTC refill. Disable the affected modes for a persistent stop.
 
 ```sql
 UPDATE lifecycle_jobs SET canary_limit=canary_used

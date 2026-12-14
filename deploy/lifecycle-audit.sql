@@ -2,13 +2,13 @@ BEGIN READ ONLY;
 SET LOCAL TIME ZONE 'UTC';
 SET LOCAL statement_timeout = '5s';
 
-SELECT job, mode, next_run_at, last_success_at, consecutive_failures,
+SELECT job, automatic_day, mode, next_run_at, last_success_at, consecutive_failures,
        mode = 'apply' AND canary_used >= canary_limit AS paused,
        cursor <> '' AS has_cursor, run_cutoff, canary_used, canary_limit,
        CASE WHEN job='tasks' THEN task_scope END AS scope, last_apply_at
 FROM lifecycle_jobs
 UNION ALL
-SELECT 'outbox', 'apply', next_run_at, last_success_at, consecutive_failures, false, false, NULL, NULL, NULL, NULL, NULL
+SELECT 'outbox', NULL::date, 'apply', next_run_at, last_success_at, consecutive_failures, false, false, NULL, NULL, NULL, NULL, NULL
 FROM notification_maintenance WHERE name = 'cleanup'
 ORDER BY job;
 

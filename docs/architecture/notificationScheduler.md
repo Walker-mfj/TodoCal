@@ -120,7 +120,10 @@ has a five-second context and a 250 ms lock timeout inside its transaction.
 The cursor, fixed cutoff, canary cost, daily counters and business changes
 commit together. A partial scan resumes after one second, a complete one
 after 24 hours. Failure backoff with jitter is job-specific. Mode changes
-start a new traversal and retain cumulative canary usage.
+start a new traversal and retain cumulative canary usage. The production
+Lightsail leader activates Undo, Sessions and Tasks automatically and
+refreshes their allowances each UTC day. Receipt deletion remains disabled.
+The reporting loop and its delivery status do not gate cleanup.
 
 The existing terminal outbox cleanup keeps its own deadline. Under the
 same leadership context a separate reporting loop emits health and takes

@@ -1,6 +1,6 @@
 # Lifecycle query and load verification, 2026-12-13
 
-**Keep apply off pending staging.** In a short, deliberately unpaced local
+**Performance evidence before automatic activation.** In a short, deliberately unpaced local
 stress test even the indexed variant raised Focus service p95 from 2.39 to
 4.12 ms. Repeat on a staging copy with the intended batch size and schedule,
 equal offered load, same-account writes and a realistic distribution of

@@ -48,3 +48,45 @@ func TestRetentionConfig(t *testing.T) {
 		t.Fatal(cfg)
 	}
 }
+
+func TestProductionRetention(t *testing.T) {
+	env := map[string]string{"APP_ENV": "production", "SCHEDULER_LOCK_PATH": "/run/todocal-scheduler/leader.lock"}
+	load := func() RetentionConfig {
+		t.Helper()
+		c, err := LoadRetention(func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	c := load()
+	for _, j := range []string{"undo", "sessions", "tasks"} {
+		if c.Jobs[j].Mode != "apply" || !c.Automatic {
+			t.Fatal(c)
+		}
+	}
+	if c.Jobs["receipts"].Mode != "off" {
+		t.Fatal(c)
+	}
+	for _, key := range []string{"RETENTION_AUTOMATIC", "RETENTION_APPLY_ENABLED"} {
+		env[key] = "false"
+		if c = load(); c.Automatic || c.Jobs["tasks"].Mode != "off" {
+			t.Fatal(c)
+		}
+		delete(env, key)
+	}
+	env["RETENTION_TASKS_MODE"] = "off"
+	if c = load(); c.Jobs["tasks"].Mode != "off" || c.Jobs["undo"].Mode != "apply" {
+		t.Fatal(c)
+	}
+	delete(env, "RETENTION_TASKS_MODE")
+	env["APP_ENV"] = "staging"
+	if load().Automatic {
+		t.Fatal("enabled outside production")
+	}
+	env["APP_ENV"] = "production"
+	delete(env, "SCHEDULER_LOCK_PATH")
+	if load().Automatic {
+		t.Fatal("enabled outside deployed scheduler")
+	}
+}

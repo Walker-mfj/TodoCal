@@ -40,23 +40,46 @@ type LifecycleJob struct {
 const configuredJobs = "jsonb_each_text($1::jsonb) AS cfg(name,desired)"
 const runnable = "mode <> 'off' AND (mode <> 'apply' OR canary_used < canary_limit)"
 
-func NextLifecycle(ctx context.Context, db DBTX, modes map[string]string) (time.Time, error) {
+// A spent automatic allowance wakes at the next UTC day. A manual
+// canary stays paused until its operator increases the cumulative limit.
+func NextLifecycle(ctx context.Context, db DBTX, modes map[string]string, auto bool, now time.Time) (time.Time, error) {
 	var at *time.Time
-	err := db.QueryRow(ctx, `SELECT min(CASE WHEN mode <> desired THEN now() ELSE next_run_at END)
- FROM lifecycle_jobs JOIN `+configuredJobs+` ON job=name WHERE mode<>desired OR (`+runnable+`)`, modes).Scan(&at)
+	err := db.QueryRow(ctx, `SELECT min(CASE
+ WHEN mode<>desired OR (automatic_day IS NOT NULL AND (NOT $2 OR desired<>'apply')) THEN $3::timestamptz
+ WHEN $2 AND desired='apply' AND (automatic_day IS NULL OR automatic_day<($3 AT TIME ZONE 'UTC')::date) THEN $3
+ WHEN `+runnable+` THEN next_run_at
+ WHEN $2 AND desired='apply' THEN (automatic_day+1)::timestamp AT TIME ZONE 'UTC'
+ END) FROM lifecycle_jobs JOIN `+configuredJobs+` ON job=name`, modes, auto, now).Scan(&at)
 	if at == nil {
 		return time.Time{}, err
 	}
 	return *at, err
 }
 
-// Reconcile separately so the mode trigger cannot erase new batch progress,
-// and even the first failed batch can persist its retry under the new mode.
-func SyncLifecycleModes(ctx context.Context, db DBTX, modes map[string]string) error {
+// Reconcile before claiming a page. The mode-change trigger clears traversal
+// state only on a real mode change. Unused daily allowances never accumulate.
+func SyncLifecycleModes(ctx context.Context, db DBTX, modes map[string]string, auto bool, now time.Time) error {
+	if auto && modes["tasks"] == "apply" {
+		// Publish once on the first active leader, never on migration or standby.
+		if _, err := db.Exec(ctx, `SELECT publish_restore_policy() WHERE NOT EXISTS (SELECT 1 FROM restore_policy)`); err != nil {
+			return err
+		}
+	}
 	_, err := db.Exec(ctx, `WITH changed AS (
- SELECT job,desired FROM lifecycle_jobs JOIN `+configuredJobs+` ON job=name
- WHERE mode<>desired ORDER BY job FOR UPDATE SKIP LOCKED)
- UPDATE lifecycle_jobs j SET mode=c.desired FROM changed c WHERE j.job=c.job`, modes)
+ SELECT job,desired, $2 AND desired='apply' AS automatic
+ FROM lifecycle_jobs JOIN `+configuredJobs+` ON job=name
+ WHERE mode<>desired OR (automatic_day IS NOT NULL AND (NOT $2 OR desired<>'apply'))
+ OR ($2 AND desired='apply' AND (automatic_day IS NULL OR automatic_day<($3::timestamptz AT TIME ZONE 'UTC')::date))
+ ORDER BY job FOR UPDATE SKIP LOCKED)
+ UPDATE lifecycle_jobs j SET mode=c.desired,
+ task_scope=CASE WHEN c.automatic AND j.job='tasks' THEN 'recurring' ELSE j.task_scope END,
+ automatic_day=CASE WHEN c.automatic THEN ($3 AT TIME ZONE 'UTC')::date END,
+ canary_limit=CASE WHEN c.automatic THEN j.canary_used + greatest(0,
+   (CASE WHEN j.job='tasks' THEN 5 ELSE 50 END) -
+   coalesce((SELECT d.deleted+coalesce((d.side_counts->>'recurrence_series')::bigint,0)
+    FROM lifecycle_daily d WHERE d.day=($3 AT TIME ZONE 'UTC')::date AND d.job=j.job AND d.mode='apply'),0))
+   WHEN j.automatic_day IS NOT NULL THEN j.canary_used ELSE j.canary_limit END
+ FROM changed c WHERE j.job=c.job`, modes, auto, now)
 	return err
 }
 

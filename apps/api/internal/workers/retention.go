@@ -8,6 +8,7 @@ import (
 )
 
 type RetentionConfig struct {
+	Automatic      bool
 	Jobs           map[string]RetentionPolicy
 	ApplyEnabled   bool
 	UndoPublished  bool
@@ -21,7 +22,7 @@ type RetentionPolicy struct {
 }
 
 // Limit uses the budget read under the job row lock. A zero budget
-// pauses deletion until an operator explicitly raises the limit.
+// pauses deletion until a daily refill or a manual grant.
 func (p RetentionPolicy) Limit(canaryLimit, canaryUsed int64) int {
 	switch p.Mode {
 	case "dry_run":
@@ -36,13 +37,28 @@ func (p RetentionPolicy) Limit(canaryLimit, canaryUsed int64) int {
 
 func LoadRetention(getenv func(string) string) (RetentionConfig, error) {
 	cfg := RetentionConfig{Jobs: make(map[string]RetentionPolicy)}
+	// Only the production blue-green scheduler opts in by default. Local,
+	// performance and staging databases retain the manual/off defaults.
+	cfg.Automatic = getenv("APP_ENV") == "production" && getenv("SCHEDULER_LOCK_PATH") == "/run/todocal-scheduler/leader.lock"
+	switch getenv("RETENTION_AUTOMATIC") {
+	case "", "true":
+	case "false":
+		cfg.Automatic = false
+	default:
+		return RetentionConfig{}, fmt.Errorf("invalid RETENTION_AUTOMATIC")
+	}
+	if getenv("RETENTION_APPLY_ENABLED") == "false" {
+		cfg.Automatic = false
+	}
 	for key, dst := range map[string]*bool{
 		"RETENTION_APPLY_ENABLED":   &cfg.ApplyEnabled,
 		"RETENTION_UNDO_PUBLISHED":  &cfg.UndoPublished,
 		"RETENTION_RESTORE_ENABLED": &cfg.RestoreEnabled,
 	} {
 		switch getenv(key) {
-		case "", "false":
+		case "":
+			*dst = cfg.Automatic
+		case "false":
 		case "true":
 			*dst = true
 		default:
@@ -75,6 +91,9 @@ func LoadRetention(getenv func(string) string) (RetentionConfig, error) {
 		switch p.Mode {
 		case "":
 			p.Mode = "off"
+			if cfg.Automatic && (job == "sessions" || job == "undo" && cfg.UndoPublished || job == "tasks" && cfg.RestoreEnabled) {
+				p.Mode = "apply"
+			}
 		case "off", "dry_run":
 		case "apply":
 			// Receipt replay is unbounded until the client contract changes.

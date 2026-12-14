@@ -48,7 +48,7 @@ func (s *NotificationSchedule) nextLifecycle(parent context.Context) time.Time {
 	}
 	ctx, cancel := context.WithTimeout(parent, 250*time.Millisecond)
 	defer cancel()
-	at, err := repository.NextLifecycle(ctx, s.Pool, modes)
+	at, err := repository.NextLifecycle(ctx, s.Pool, modes, s.Retention.Automatic, s.Now().UTC())
 	if err != nil {
 		// Keep business deadlines available even when this schema is unavailable.
 		slog.Warn("lifecycle deadline unavailable")
@@ -71,7 +71,7 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 	defer cancel()
 	now := s.Now().UTC()
 	start := time.Now()
-	if err := repository.SyncLifecycleModes(ctx, s.Pool, modes); err != nil {
+	if err := repository.SyncLifecycleModes(ctx, s.Pool, modes, s.Retention.Automatic, now); err != nil {
 		return err
 	}
 	var job repository.LifecycleJob
@@ -116,8 +116,13 @@ func (s *NotificationSchedule) RunLifecycle(parent context.Context) error {
 	// A locked row remains visible to the deadline query. Suppress probes
 	// across concurrent scheduler wakes until the next bounded retry.
 	if err == nil && job.Job == "" {
-		retry := s.Now().Add(time.Second)
-		s.lifecycleRetryAt.Store(&retry)
+		// Reconciliation alone can finish all work (off, or a new
+		// allowance for a future deadline). Only retry a still-due row.
+		s.lifecycleRetryAt.Store(nil)
+		if at := s.nextLifecycle(parent); !at.IsZero() && !at.After(s.Now()) {
+			retry := s.Now().Add(time.Second)
+			s.lifecycleRetryAt.Store(&retry)
+		}
 	}
 	if err == nil || parent.Err() != nil || job.Version == "" {
 		return err

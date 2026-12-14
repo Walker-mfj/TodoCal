@@ -75,31 +75,6 @@ func SaveOutbox(ctx context.Context, tx pgx.Tx, at, next time.Time, n int64, ela
 	return r, saveDaily(ctx, tx, "outbox", "apply", at, nil, BatchResult{Scanned: n, Eligible: n, Deleted: n}, elapsed)
 }
 
-// Count in bounded pages with a fixed cutoff. SKIP LOCKED on the delete
-// path can leave old rows even after a short batch.
-func MeasureOutbox(ctx context.Context, db DBTX, now time.Time) (int64, error) {
-	var after *time.Time
-	var id *string
-	var total int64
-	for {
-		var n int64
-		err := db.QueryRow(ctx, `WITH page AS (
- SELECT finished_at,id FROM notification_outbox WHERE finished_at IS NOT NULL
- AND finished_at < $1::timestamptz-interval '30 days'
- AND ($2::timestamptz IS NULL OR (finished_at,id)>($2,$3::uuid))
- ORDER BY finished_at,id LIMIT 500)
- SELECT count(*),max(finished_at),(SELECT id::text FROM page ORDER BY finished_at DESC,id DESC LIMIT 1) FROM page`, now, after, id).Scan(&n, &after, &id)
-		if err != nil {
-			return 0, err
-		}
-		total += n
-		if n < 500 {
-			break
-		}
-	}
-	return total, nil
-}
-
 func SaveMeasurement(ctx context.Context, db DBTX, now time.Time, j LifecycleHealth, sample BatchResult) error {
 	var size, age *int64
 	if j.Job == "receipts" {
@@ -130,7 +105,9 @@ func FinalizedTotals(ctx context.Context, db DBTX, day time.Time) ([]DailyTotal,
 
 type LifecycleHealth struct {
 	ResponseBytes, OldestAgeSeconds *int64
-	Paused                          bool
+	Paused, BudgetExhausted         bool
+	MeasurementStarted              *time.Time
+	MeasurementFailures             int
 	Job, Mode, TaskScope            string
 	Success, Enabled                *time.Time
 	Failures, Today                 int64
@@ -140,18 +117,20 @@ type LifecycleHealth struct {
 
 func LifecycleHealthRows(ctx context.Context, db DBTX, now time.Time) ([]LifecycleHealth, error) {
 	rows, err := db.Query(ctx, `WITH jobs AS (
- SELECT job,mode,task_scope,last_success_at,enabled_at,consecutive_failures,mode='apply' AND canary_used>=canary_limit AS paused FROM lifecycle_jobs
- UNION ALL SELECT 'outbox','apply','',last_success_at,enabled_at,consecutive_failures,false FROM notification_maintenance WHERE name='cleanup'
+ SELECT job,mode,task_scope,last_success_at,enabled_at,consecutive_failures,mode='apply' AND automatic_day IS NULL AND canary_used>=canary_limit AS paused,
+ mode='apply' AND automatic_day IS NOT NULL AND canary_used>=canary_limit AS exhausted FROM lifecycle_jobs
+ UNION ALL SELECT 'outbox','apply','',last_success_at,enabled_at,consecutive_failures,false,false FROM notification_maintenance WHERE name='cleanup'
  ), samples AS (
  SELECT d.*,lag(backlog) OVER w AS previous FROM lifecycle_daily d JOIN jobs j USING(job,mode)
  WHERE complete AND measured_at>=j.enabled_at AND backlog IS NOT NULL
  WINDOW w AS (PARTITION BY job,mode ORDER BY day))
- SELECT s.response_bytes,s.oldest_age_seconds,j.paused,j.job,j.mode,j.task_scope,j.last_success_at,j.enabled_at,j.consecutive_failures,coalesce(d.deleted,0),
+ SELECT s.response_bytes,s.oldest_age_seconds,j.paused,j.exhausted,m.started_at,coalesce(m.failures,0),j.job,j.mode,j.task_scope,j.last_success_at,j.enabled_at,j.consecutive_failures,coalesce(d.deleted,0),
  s.measured_at,s.backlog,s.measured_blocked,
  (SELECT CASE WHEN count(*)=4 THEN
  least(3,coalesce(s.day-max(x.day) FILTER(WHERE x.backlog<=x.previous),3)) END
  FROM samples x WHERE x.job=j.job AND x.mode=j.mode AND x.day BETWEEN s.day-3 AND s.day)
- FROM jobs j LEFT JOIN lifecycle_daily d ON d.job=j.job AND d.mode=j.mode AND d.day=($1::timestamptz AT TIME ZONE 'UTC')::date
+ FROM jobs j LEFT JOIN lifecycle_measurements m ON m.job=j.job AND m.mode=j.mode AND m.enabled_at=j.enabled_at AND m.task_scope=j.task_scope
+ LEFT JOIN lifecycle_daily d ON d.job=j.job AND d.mode=j.mode AND d.day=($1::timestamptz AT TIME ZONE 'UTC')::date
  LEFT JOIN LATERAL (SELECT * FROM samples WHERE job=j.job AND mode=j.mode ORDER BY day DESC LIMIT 1) s ON true`, now)
 	if err != nil {
 		return nil, err

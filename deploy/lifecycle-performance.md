@@ -110,3 +110,24 @@ dirty migration marker with the last verified schema version using the
 migration tool under operator review, then resume. If the index is already
 valid verify the matching definition before reconciling. Never blindly clear
 dirty state or restart an old binary after a partial migration.
+
+## Backlog measurement across ticks · 2026-12-14
+
+Run `LIFECYCLE_PROFILE=1 GOFLAGS='-run=TestLifecycleLargeMeasurement -v' make test-integration`
+on the isolated test databases. The fixture creates 10,000 soft-deleted
+tasks and reconstructs the worker every simulated 15-minute tick. It
+checks that all 10,000 tasks remain and that no partial count appears in
+the daily report. The local run observed the following progression.
+
+| Tick | Elapsed | Rows checkpointed | Published backlog |
+| --- | --- | --- | --- |
+| 1 | 4.03 s | 3,075 | No sample |
+| 2 | 4.03 s | 6,150 | No sample |
+| 3 | 4.01 s | 8,875 | No sample |
+| 4 | 1.53 s | Cleared | 10,000 |
+
+The timing and number of ticks depend on the workload. A single page
+that cannot finish within five seconds can still stall the scan. Inspect
+measurement failures and age independently of deletion failures. The
+test holds business rows stable. During live edits, each page sees its
+own snapshot with the same cutoff, so the count is an estimate.

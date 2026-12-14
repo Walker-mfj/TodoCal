@@ -79,7 +79,9 @@ dbTest.close();
 // Replay boundary values and recovery against the proposed thresholds only.
 function fires(id, sample) {
   const rule = manifest.alerts[id];
-  if (rule.scope === "job" && (!["dry_run", "apply"].includes(sample.mode) || sample.paused !== 0)) return false;
+  if (["job", "measurement"].includes(rule.scope) && !["dry_run", "apply"].includes(sample.mode)) return false;
+  if (rule.scope === "job" && sample.paused !== 0) return false;
+  if (rule.suppressWhen && sample[rule.suppressWhen] !== 0) return false;
   const value = sample[rule.field];
   if (!Number.isFinite(value)) return false;
   switch (rule.operator) {
@@ -92,6 +94,8 @@ for (const [id, field, below, breach] of [
   ["signal", "health_age_seconds", 2699, 2700],
   ["late", "success_age_seconds", 172800, 172801],
   ["errors", "consecutive_failures", 2, 3],
+  ["measurementErrors", "measurement_failures", 2, 3],
+  ["stale", "measurement_stale", 0, 1],
   ["growth", "growth_days", 2, 3],
   ["warning", "database_budget_ratio", 0.8, 0.81],
   ["critical", "database_budget_ratio", 0.9, 0.91],
@@ -104,4 +108,13 @@ for (const [id, field, below, breach] of [
     assert(!fires(id, { ...bad, paused: 1 }));
   }
 }
+const spent = { ...undo, mode: "apply", budget_exhausted: 1, success_age_seconds: 172801, consecutive_failures: 3 };
+assert(fires("growth", spent));
+assert(fires("errors", spent));
+assert(!fires("late", spent));
+assert(!fires("growth", { ...spent, measurement_stale: 1 }));
+assert(!fires("growth", { ...spent, paused: 1 }));
+assert(fires("stale", { ...spent, measurement_stale: 1 }));
+assert(fires("measurementErrors", { ...spent, measurement_failures: 3, paused: 1 }));
+assert(!fires("measurementErrors", { ...spent, measurement_failures: 3, mode: "off" }));
 console.log("Local event, layout and threshold checks passed. Provider delivery and incidents untested.");

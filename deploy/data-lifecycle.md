@@ -49,7 +49,7 @@ replenish the day's spend. Check `automatic_day`, `canary_limit` and
 `canary_used` with [the audit](lifecycle-audit.sql).
 
 Before release verify a restorable backup and plan for the
-[offline migration](lightsail/blueGreen.md#schema-changes) through 000037.
+[offline migration](lightsail/blueGreen.md#schema-changes) through 000038.
 Review the [measured Focus latency impact](lifecycle-performance.md).
 No production deletion or policy publication occurred when preparing the PR.
 
@@ -159,7 +159,7 @@ jobs, one database and eleven tables. Teardown cleared the daily rows.
 
 ## Verify a deployment
 
-1. Migrate through 000037 before this scheduler. Check deployed release,
+1. Migrate through 000038 before this scheduler. Check deployed release,
    `APP_ENV`, `OBSERVABILITY_ENABLED=true` and
    `OBSERVABILITY_LOG_EXPORT_ENABLED=true` in each active API slot. Compare
    `BETTER_STACK_LOG_ENDPOINT` and `BETTER_STACK_LOG_TOKEN` privately with
@@ -269,9 +269,30 @@ at the same stamp, remove the apply filter and group by measurement date
 `toDate(stamp - toIntervalSecond(toInt64(age)), 'UTC')` and series. Take
 `argMax(backlog, stamp)` for that day. Verify day boundaries with
 `measured_at` because ingestion timestamp rounding can shift midnight.
-This is the last independent measurement available for the day.
+The measurement timestamp is the start of a completed traversal. A scan
+that crosses midnight belongs to its original UTC day. Independent page
+snapshots give a rolling estimate if rows change during the scan.
 
 ### Job alerts
+
+Migration 38 adds four proposed health gauges to the manifest. Extract
+`lc_budget_exhausted`, `lc_measurement_failures`, `lc_measurement_stale` and
+`lc_measurement_in_progress` from the matching fields without the `lc_`
+prefix. They are pending provider configuration. The 25 previously
+configured gauges remain unchanged.
+
+Use `paused` for manual pauses only. When automatic daily capacity is
+spent, `paused=0` and `budget_exhausted=1`. Growth and cleanup failure
+alerts still apply. For lateness require `lc_budget_exhausted=0`, for
+growth require `lc_measurement_stale=0`. Add that guard metric to the
+inner filter and conditional aggregates and require four present metrics
+instead of three. Both flags also omit their corresponding metric when
+suppressed. For measurement failure and staleness, filter only disabled
+jobs and ambiguous modes. Continue checking measurement health even
+during manual pauses. Distinguish partial scan progress from failure using
+[the SQL audit](lifecycle-audit.sql). A progress cursor is private.
+
+
 
 This example applies the guard **after** choosing the latest job state
 in each time bucket. Use the same pattern for `lc_success_age_seconds`
@@ -330,6 +351,8 @@ job, scope to the active mode and verify the source on each chart.
 | No health for 45 min | Stop all health, including off jobs. Restore one fresh tick | Check leader, API, exporter, quota and source. Recover on receipt |
 | Success age >172800 s | Cross 48 hours, then finish a full run | Inspect schedule, locks, cursor and blocked rows. Age starts at enablement until first success |
 | Consecutive failures ≥3 | Replay 2, 3, partial success, then completion | Check failure reason. Disable the affected job if needed. Verify reset only after completion |
+| Measurement failures ≥3 | Fail three page reads then resume | Check query cost and locks. A successful full scan clears this count |
+| Measurement stale ≥26 hours | Withhold the first or next completed scan | Inspect checkpoint progress and storage. Resume until a fresh scan completes |
 | Growth ≥3 days | Replay four increasing daily samples then a flat day | Separate blocked dependencies from throughput. Check measurement age before tuning |
 | Budget ratio >0.80 or >0.90 | Cross each threshold then return below it | Use two alerts. Verify budget and relation growth, vacuum and actual free space separately |
 

@@ -9,6 +9,10 @@
     "lifecycle_health": {
       "signal": "lc_health_signal",
       "paused": "lc_paused",
+      "budget_exhausted": "lc_budget_exhausted",
+      "measurement_failures": "lc_measurement_failures",
+      "measurement_stale": "lc_measurement_stale",
+      "measurement_in_progress": "lc_measurement_in_progress",
       "last_success_unix": "lc_last_success_unix",
       "success_age_seconds": "lc_success_age_seconds",
       "consecutive_failures": "lc_consecutive_failures",
@@ -45,7 +49,7 @@
   "sections": [
     { "title": "Health", "rows": [
       [
-        { "title": "Latest status by job and mode", "width": 8, "type": "table_chart", "metrics": ["lc_last_success_unix", "lc_paused", "lc_consecutive_failures", "lc_backlog", "lc_blocked", "lc_measurement_age_seconds"] },
+        { "title": "Latest status by job and mode", "width": 8, "type": "table_chart", "metrics": ["lc_last_success_unix", "lc_paused", "lc_budget_exhausted", "lc_measurement_in_progress", "lc_measurement_failures", "lc_measurement_stale", "lc_consecutive_failures", "lc_backlog", "lc_blocked", "lc_measurement_age_seconds"] },
         { "title": "Health signal", "width": 4, "type": "line_chart", "metrics": ["lc_health_signal"] }
       ],
       [
@@ -76,9 +80,11 @@
   ],
   "alerts": {
     "signal": { "scope": "source", "field": "health_age_seconds", "operator": "higher_than_or_equal", "value": 2700 },
-    "late": { "scope": "job", "field": "success_age_seconds", "operator": "higher_than", "value": 172800 },
+    "measurementErrors": { "scope": "measurement", "field": "measurement_failures", "operator": "higher_than_or_equal", "value": 3 },
+    "stale": { "scope": "measurement", "field": "measurement_stale", "operator": "higher_than_or_equal", "value": 1 },
+    "late": { "scope": "job", "suppressWhen": "budget_exhausted", "field": "success_age_seconds", "operator": "higher_than", "value": 172800 },
     "errors": { "scope": "job", "field": "consecutive_failures", "operator": "higher_than_or_equal", "value": 3 },
-    "growth": { "scope": "job", "field": "growth_days", "operator": "higher_than_or_equal", "value": 3 },
+    "growth": { "scope": "job", "suppressWhen": "measurement_stale", "field": "growth_days", "operator": "higher_than_or_equal", "value": 3 },
     "warning": { "scope": "database", "field": "database_budget_ratio", "operator": "higher_than", "value": 0.8 },
     "critical": { "scope": "database", "field": "database_budget_ratio", "operator": "higher_than", "value": 0.9 }
   }

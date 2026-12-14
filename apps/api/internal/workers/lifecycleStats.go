@@ -73,46 +73,16 @@ func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bo
 		if j.Job != "outbox" && (s.Handlers[j.Job] == nil || s.Retention.Jobs[j.Job].Mode != j.Mode) {
 			continue
 		}
-		if err := s.measureLifecycle(parent, now, j); err != nil {
-			slog.Warn("lifecycle measurement unavailable")
-			continue
-		}
 		changed = true
+		if err := s.measureLifecycle(parent, now, j); err != nil {
+			slog.Warn("lifecycle measurement unavailable", "job", j.Job)
+		}
 	}
 	if changed {
 		jobs = read()
 	}
 	for _, j := range jobs {
-		m := map[string]float64{"consecutive_failures": float64(j.Failures), "deleted_today": float64(j.Today)}
-		m["paused"] = 0
-		if j.Paused {
-			m["paused"] = 1
-		}
-		base := j.Enabled
-		if j.Success != nil {
-			m["last_success_unix"] = float64(j.Success.Unix())
-			base = j.Success
-		}
-		if base != nil && !j.Paused {
-			m["success_age_seconds"] = max(0, now.Sub(*base).Seconds())
-		}
-		if j.Measured != nil {
-			m["measurement_age_seconds"] = max(0, now.Sub(*j.Measured).Seconds())
-			m["backlog"] = float64(*j.Backlog)
-			if j.Blocked != nil {
-				m["blocked"] = float64(*j.Blocked)
-				m["eligible"] = float64(*j.Backlog - *j.Blocked)
-			}
-			if j.ResponseBytes != nil {
-				m["response_bytes"] = float64(*j.ResponseBytes)
-			}
-			if j.OldestAgeSeconds != nil {
-				m["oldest_age_seconds"] = float64(*j.OldestAgeSeconds)
-			}
-			if j.Growth != nil {
-				m["growth_days"] = float64(*j.Growth)
-			}
-		}
+		m := lifecycleHealthMetrics(j, now)
 		diagnostics.RecordLifecycle(diagnostics.LifecycleSummary{Event: "lifecycle_health", Job: j.Job, Mode: j.Mode, Metrics: m})
 	}
 	if !hourly {
@@ -150,45 +120,106 @@ func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bo
 	diagnostics.RecordLifecycle(diagnostics.LifecycleSummary{Event: "lifecycle_postgres", Metrics: m})
 }
 
-// Read a single consistent snapshot, even for an exhausted apply canary.
-// Never reuse the cleanup cursor, stale run cutoff or remaining delete limit.
-// A timeout leaves the previous sample intact and retries on the next tick.
+func lifecycleHealthMetrics(j repository.LifecycleHealth, now time.Time) map[string]float64 {
+	m := map[string]float64{"consecutive_failures": float64(j.Failures), "deleted_today": float64(j.Today)}
+	m["paused"] = 0
+	if j.Paused {
+		m["paused"] = 1
+	}
+	m["budget_exhausted"] = 0
+	if j.BudgetExhausted {
+		m["budget_exhausted"] = 1
+	}
+	m["measurement_failures"] = float64(j.MeasurementFailures)
+	m["measurement_in_progress"] = 0
+	if j.MeasurementStarted != nil {
+		m["measurement_in_progress"] = 1
+	}
+	m["measurement_stale"] = 0
+	last := j.Measured
+	if last == nil {
+		last = j.Enabled
+	}
+	stale := last != nil && now.Sub(*last) >= 26*time.Hour
+	if stale {
+		m["measurement_stale"] = 1
+	}
+	base := j.Enabled
+	if j.Success != nil {
+		m["last_success_unix"] = float64(j.Success.Unix())
+		base = j.Success
+	}
+	if base != nil && !j.Paused && !j.BudgetExhausted {
+		m["success_age_seconds"] = max(0, now.Sub(*base).Seconds())
+	}
+	if j.Measured != nil {
+		m["measurement_age_seconds"] = max(0, now.Sub(*j.Measured).Seconds())
+		m["backlog"] = float64(*j.Backlog)
+		if j.Blocked != nil {
+			m["blocked"] = float64(*j.Blocked)
+			m["eligible"] = float64(*j.Backlog - *j.Blocked)
+		}
+		if j.ResponseBytes != nil {
+			m["response_bytes"] = float64(*j.ResponseBytes)
+		}
+		if j.OldestAgeSeconds != nil {
+			m["oldest_age_seconds"] = float64(*j.OldestAgeSeconds)
+		}
+		if j.Growth != nil && !stale {
+			m["growth_days"] = float64(*j.Growth)
+		}
+	}
+	return m
+}
+
+// Each read-only page has a separate snapshot. Keep the cutoff and logical
+// clock fixed across ticks. The result is a rolling estimate under writes.
 func (s *NotificationSchedule) measureLifecycle(parent context.Context, now time.Time, j repository.LifecycleHealth) error {
+	policy := s.Retention.Jobs[j.Job]
+	handler := s.Handlers[j.Job]
+	if j.Job == "outbox" {
+		handler = repository.MeasureOutboxPage
+		policy = RetentionPolicy{BatchSize: 500, TTL: 30 * 24 * time.Hour}
+	}
+	if handler == nil || policy.BatchSize <= 0 {
+		return errors.New("invalid measurement policy")
+	}
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
-	var sample BatchResult
-	opts := pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}
-	err := pgx.BeginTxFunc(ctx, s.Pool, opts, func(tx pgx.Tx) error {
-		if j.Job == "outbox" {
-			var err error
-			sample.Eligible, err = repository.MeasureOutbox(ctx, tx, now)
-			return err
-		}
-		policy := s.Retention.Jobs[j.Job]
-		p := BatchPolicy{Mode: "dry_run", BatchSize: policy.BatchSize, TTL: policy.TTL, TaskScope: j.TaskScope, Cutoff: now.Add(-policy.TTL)}
-		cursor := ""
-		for ctx.Err() == nil {
-			page, err := s.Handlers[j.Job](ctx, tx, now, p, cursor)
-			if err != nil {
-				return err
-			}
-			if page.Deleted != 0 || page.Scanned > int64(p.BatchSize) || page.Blocked < 0 || page.Eligible < 0 || page.Blocked+page.Eligible > page.Scanned ||
-				(page.More && (page.NextCursor == "" || page.NextCursor == cursor)) {
-				return errors.New("invalid measurement page")
-			}
-			sample.Eligible += page.Eligible
-			sample.Blocked += page.Blocked
-			sample.ResponseBytes += page.ResponseBytes
-			sample.OldestAgeSeconds = max(sample.OldestAgeSeconds, page.OldestAgeSeconds)
-			if !page.More {
-				return nil
-			}
-			cursor = page.NextCursor
-		}
-		return ctx.Err()
-	})
+	m, err := repository.BeginMeasurement(ctx, s.Pool, j, now, policy.TTL)
 	if err != nil {
 		return err
 	}
-	return repository.SaveMeasurement(ctx, s.Pool, now, j, sample)
+	p := BatchPolicy{Mode: "dry_run", BatchSize: policy.BatchSize, TTL: policy.TTL, TaskScope: j.TaskScope, Cutoff: m.Cutoff}
+	opts := pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}
+	for pages := 0; pages < 128; pages++ {
+		var page BatchResult
+		err = pgx.BeginTxFunc(ctx, s.Pool, opts, func(tx pgx.Tx) error {
+			var e error
+			page, e = handler(ctx, tx, m.Started.UTC(), p, m.Cursor)
+			return e
+		})
+		if err == nil && (page.CanaryCost() != 0 || page.Scanned > int64(p.BatchSize) || page.Blocked < 0 || page.Eligible < 0 || page.Blocked+page.Eligible > page.Scanned ||
+			(page.More && (page.NextCursor == "" || page.NextCursor == m.Cursor))) {
+			err = errors.New("invalid measurement page")
+		}
+		if err == nil {
+			err = m.Advance(ctx, s.Pool, j, page)
+		}
+		if err != nil {
+			if parent.Err() == nil {
+				record, stop := context.WithTimeout(parent, time.Second)
+				defer stop()
+				err = errors.Join(err, repository.FailMeasurement(record, s.Pool, j.Job, m.Version))
+			}
+			return err
+		}
+		if !page.More {
+			return nil
+		}
+		if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < time.Second {
+			break
+		}
+	}
+	return nil
 }

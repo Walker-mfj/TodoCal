@@ -276,7 +276,7 @@ the live acceptance status, isolated fixture checks and query templates.
 Use the [read-only SQL audit](lifecycle-audit.sql) to reconcile reported
 activity with committed counts.
 
-Apply migrations through 000037 before deploying this scheduler.
+Apply migrations through 000038 before deploying this scheduler.
 Check [index readiness and staging load](lifecycle-performance.md) and
 [production activation](data-lifecycle.md#production-activation). SQL records the latest
 page cutoff, blocked reasons and side-table changes separately for each
@@ -294,12 +294,21 @@ The database is authoritative.
   attempt emits only its failure count at most once per job per minute.
 * `lifecycle_health` reports job and mode, consecutive failures and committed
   `deleted_today` since UTC midnight. Failures clear on full completion.
-  Filter out mode off and paused=1 for stale-job alerts. Success age starts
-  at enablement until the first completion. Backlog is eligible rows left
-  plus blocked rows from an independent daily read-only scan, including
-  paused canaries. A scan exceeding five seconds retains the old sample
-  and retries at the next tick. Growth requires four
-  consecutive complete UTC days in the same mode and is capped at three.
+  Manual pauses set `paused=1`. Automatic daily exhaustion sets
+  `budget_exhausted=1` and leaves `paused=0`. Both omit success age.
+  Automatic jobs remain eligible for growth and cleanup error alerts.
+  A stale sample suppresses growth and raises a separate freshness signal.
+* Every 15 minutes the leader can spend up to five seconds and 128 pages
+  per outstanding measurement. A read-only transaction reads one page,
+  then a separate transaction saves the cursor and totals. A retry reuses
+  the start time and cutoff. Changing the activation, mode, scope or TTL
+  invalidates pending progress. The daily sample uses the UTC start date.
+  Because pages see different snapshots, concurrent changes can affect the
+  estimate. Only a finished scan publishes backlog and growth.
+  `measurement_in_progress` tracks outstanding work. `measurement_failures`
+  counts failed attempts since the scan started, independently of cleanup
+  failures. A completed scan clears it. `measurement_stale` starts at 26
+  hours since the last sample or activation if none exists.
 * `lifecycle_daily` publishes the previous UTC day's committed `deleted_today`
   by job and mode on the first tick after midnight and hourly. Use the
   latest gauge for each `day_start_unix`, job and mode. The timestamp

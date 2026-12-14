@@ -3,14 +3,29 @@ SET LOCAL TIME ZONE 'UTC';
 SET LOCAL statement_timeout = '5s';
 
 SELECT job, automatic_day, mode, next_run_at, last_success_at, consecutive_failures,
-       mode = 'apply' AND canary_used >= canary_limit AS paused,
+       mode = 'apply' AND automatic_day IS NULL AND canary_used >= canary_limit AS paused,
+       mode = 'apply' AND automatic_day IS NOT NULL AND canary_used >= canary_limit AS budget_exhausted,
        cursor <> '' AS has_cursor, run_cutoff, canary_used, canary_limit,
        CASE WHEN job='tasks' THEN task_scope END AS scope, last_apply_at
 FROM lifecycle_jobs
 UNION ALL
-SELECT 'outbox', NULL::date, 'apply', next_run_at, last_success_at, consecutive_failures, false, false, NULL, NULL, NULL, NULL, NULL
+SELECT 'outbox', NULL::date, 'apply', next_run_at, last_success_at, consecutive_failures, false, false, false, NULL, NULL, NULL, NULL, NULL
 FROM notification_maintenance WHERE name = 'cleanup'
 ORDER BY job;
+
+-- Show active measurement progress without exposing the keyset cursor.
+WITH active AS (
+ SELECT job,mode,task_scope,enabled_at FROM lifecycle_jobs WHERE mode <> 'off'
+ UNION ALL SELECT 'outbox','apply','',enabled_at FROM notification_maintenance WHERE name='cleanup'
+)
+SELECT a.job, a.mode, m.started_at, m.cutoff, m.eligible+m.blocked AS scanned_so_far,
+       coalesce(m.failures,0) AS measurement_failures, s.measured_at,
+       now() - coalesce(s.measured_at,a.enabled_at) >= interval '26 hours' AS measurement_stale
+FROM active a LEFT JOIN lifecycle_measurements m USING(job,mode,task_scope,enabled_at)
+LEFT JOIN LATERAL (
+ SELECT max(measured_at) AS measured_at FROM lifecycle_daily d
+ WHERE d.job=a.job AND d.mode=a.mode AND d.complete AND d.measured_at>=a.enabled_at
+) s ON true ORDER BY a.job;
 
 SELECT started_at, started_at + interval '720 hours' AS earliest_task_canary FROM restore_policy;
 

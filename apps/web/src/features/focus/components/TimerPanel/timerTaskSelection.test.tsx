@@ -164,13 +164,14 @@ it("uses the task's focus goal after reloading a timer outside today's list", ()
 });
 
 it.each([
-  [25, 50, "1 Pomodoro"],
-  [25, 25, "1 Pomodoro"],
-  [50, 25, "2 Pomodoros"],
-  [65, 25, "3 Pomodoros (1 partial)"],
+  [25, 50, 25, "1 Pomodoro"],
+  [25, 25, 25, "1 Pomodoro"],
+  [50, 10, 25, "2 Pomodoros"],
+  [65, 50, 25, "3 Pomodoros (1 partial)"],
+  [60, 20, 30, "2 Pomodoros"],
 ] as const)(
-  "compares %i min of saved focus with a %i min scheduled block",
-  (focused, scheduled, result) => {
+  "shows %i min focused and %i min scheduled using the %i min Settings default",
+  (focused, scheduled, focusMinutes, result) => {
     render(
       <TimerPanel
         task={
@@ -181,7 +182,7 @@ it.each([
             scheduledEndAt: `2026-12-10T10:${scheduled}:00Z`,
           } as any
         }
-        settings={{ timezone: "UTC", focusMinutes: 25 } as any}
+        settings={{ timezone: "UTC", focusMinutes } as any}
         focus={
           {
             state: {

@@ -79,7 +79,7 @@ export function CalendarEventContent({
   const finished = task?.finishedFocusSeconds ?? task?.actualFocusSeconds ?? 0;
   const actual = own ? finished + elapsed : (task?.actualFocusSeconds ?? 0);
   const sessionProgress =
-    (task?.focusProgress ?? finished / (minutes * 60)) +
+    (task?.focusProgress ?? (planSeconds ? finished / planSeconds : 0)) +
     (own ? elapsed / active.targetSeconds : 0);
   // Keep credit for shorter sessions while letting a long timer fill
   // multiple clocks, including a partially filled last one.

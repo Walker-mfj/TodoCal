@@ -100,16 +100,28 @@ it.each([
     );
   },
 );
-it("uses the scheduled block when there is no focus goal", () => {
+it.each([20, 50, null])(
+  "uses the 30 min Settings default without a focus goal (scheduled minutes: %s)",
+  (scheduled) => {
+    const { container } = card({
+      estimatedPomodoros: null,
+      focusMinutes: null,
+      scheduledStartAt: scheduled && "2026-12-10T10:00:00Z",
+      scheduledEndAt: scheduled && `2026-12-10T10:${scheduled}:00Z`,
+      actualFocusSeconds: 2700,
+      focusProgress: 1,
+    });
+    expect(container.querySelectorAll(".focus-stopwatch")).toHaveLength(2);
+    expect(container.querySelector('[data-fill="0.5"]')).toBeInTheDocument();
+  },
+);
+it("ignores a saved session length for conversion when Plan focus is off", () => {
   const { container } = card({
     estimatedPomodoros: null,
-    focusMinutes: null,
-    scheduledStartAt: "2026-12-10T10:00:00Z",
-    scheduledEndAt: "2026-12-10T10:20:00Z",
-    actualFocusSeconds: 2400,
-    focusProgress: 1,
+    focusMinutes: 15,
+    actualFocusSeconds: 3600,
   });
-  expect(container.querySelectorAll('[data-fill="1"]')).toHaveLength(2);
+  expect(container.querySelectorAll(".focus-stopwatch")).toHaveLength(2);
 });
 it.each(["running", "paused"])(
   "counts %s time once across a plan boundary",

@@ -42,8 +42,10 @@ func ListStoppableTasks(ctx context.Context, db DBTX, userID string, seriesID st
 	return collectTasks(rows)
 }
 
-func SaveSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID string, undo []byte) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `UPDATE recurrence_series SET stop_undo=$3 WHERE user_id=$1 AND id=$2`, userID, seriesID, undo)
+func SaveSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID string, undo []byte, now time.Time) (pgconn.CommandTag, error) {
+	return db.Exec(ctx, `UPDATE recurrence_series SET stop_undo=$3,
+ stop_undo_expires_at=(SELECT greatest(started_at,$4::timestamptz)+interval '720 hours' FROM restore_policy)
+ WHERE user_id=$1 AND id=$2`, userID, seriesID, undo, now)
 }
 
 func ReadSeries(ctx context.Context, db DBTX, userID string, seriesID string, resultID *string, resultRaw *[]byte, resultGroup **string, resultCadence *string, resultIntervalDays *int, resultEndDate **string, resultStoppedAfter **string, resultRevision *int64, resultCreatedAt *time.Time, resultScheduleOffset *int, resultOffset **int, resultDeadlineTime **string) error {
@@ -70,12 +72,12 @@ func ClearShiftedInvalidTimeExceptions(ctx context.Context, db DBTX, userID stri
 	return db.Exec(ctx, `DELETE FROM recurrence_exceptions WHERE user_id=$1 AND series_id=$2 AND reason='invalid_local_time' AND original_occurrence_date+$3::integer >= $4::date`, userID, seriesID, scheduleOffset, today)
 }
 
-func ReadSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID string, resultRaw *[]byte) error {
-	return db.QueryRow(ctx, `SELECT stop_undo FROM recurrence_series WHERE user_id=$1 AND id=$2`, userID, seriesID).Scan(resultRaw)
+func ReadSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID string, resultRaw *[]byte, expires, start **time.Time) error {
+	return db.QueryRow(ctx, `SELECT stop_undo,stop_undo_expires_at,(SELECT started_at FROM restore_policy) FROM recurrence_series WHERE user_id=$1 AND id=$2`, userID, seriesID).Scan(resultRaw, expires, start)
 }
 
 func ClearSeriesStop(ctx context.Context, db DBTX, userID string, seriesID string) (pgconn.CommandTag, error) {
-	return db.Exec(ctx, `UPDATE recurrence_series SET stopped_after=NULL,stop_undo=NULL,revision=revision+1 WHERE user_id=$1 AND id=$2`, userID, seriesID)
+	return db.Exec(ctx, `UPDATE recurrence_series SET stopped_after=NULL,stop_undo=NULL,stop_undo_expires_at=NULL,revision=revision+1 WHERE user_id=$1 AND id=$2`, userID, seriesID)
 }
 
 // A task's accepted reporting date can differ from its current local date.

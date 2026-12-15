@@ -101,7 +101,7 @@ Stage 2 adds a single direct Go → Better Stack log pipeline and the official O
 
 URLs with user credentials, query strings or fragments are rejected. Invalid settings disable the affected exporter; they do not prevent API startup. Store credentials only in root-managed Lightsail api.env. No provider resources are provisioned automatically.
 
-Individual-log export accepts only allowlisted request completions, pool summaries and scheduled-operation failures. It samples successful completions and expected cancellations at 1/100. Routine records may use at most 1,000 of the shared 10,000-record UTC-day send-attempt budget, preserving capacity for failures. Queue capacity is 64 records, record size at most 8 KiB, timeout 2 seconds, no retries or redirects. `telemetry_dropped_total` includes queue, budget, serialization and delivery failures. Shutdown cancels pending work and may discard buffered records. Stdout remains available during export outages. The fixed-cadence aggregate summary below has a separate delivery path and does not consume these budgets.
+Individual-log export accepts allowlisted request completions, pool summaries, scheduled-operation failures and lifecycle events. It samples successful completions and expected cancellations at 1/100. Routine records may use at most 1,000 of the shared 10,000-record UTC-day send-attempt budget, preserving capacity for failures. Queue capacity is 64 records, record size at most 8 KiB, timeout 2 seconds, no retries or redirects. `telemetry_dropped_total` includes queue, budget, serialization and delivery failures. Shutdown cancels pending work and may discard buffered records. Stdout remains available during export outages. The fixed-cadence aggregate summary below has a separate delivery path and does not consume these budgets.
 
 Tracing samples 5% of server requests, at most 1,000 sampled roots per UTC day per process, with up to 8 named DB spans per request on calendar/day details/period report/tasks list/auth-me operations. Spans contain route, status and sanitized error categories, never raw exceptions, SQL, parameters or headers. Query spans include row consumption. Queue capacity is 128 spans, batches at most 32, timeout 2 seconds, no retries, shutdown at most 3 seconds. Export failures increment `trace_export_errors_total` in local pool summaries; SDK queue overflow may also drop spans. Head sampling cannot retain every error.
 
@@ -268,3 +268,60 @@ replace RAM headroom, filesystem capacity or inode alerts. No host collector or
 resource alert is activated by the performance regression PR. Additional host
 collection/dashboard work is deferred; it is not a requirement for completing
 the performance testing infrastructure.
+
+## Data lifecycle
+
+Follow the [dashboard, alert and recovery runbook](data-lifecycle.md) for
+the live acceptance status, isolated fixture checks and query templates.
+Use the [read-only SQL audit](lifecycle-audit.sql) to reconcile reported
+activity with committed counts.
+
+Apply migrations through 000038 before deploying this scheduler.
+Check [index readiness and staging load](lifecycle-performance.md) and
+[production activation](data-lifecycle.md#production-activation). SQL records the latest
+page cutoff, blocked reasons and side-table changes separately for each
+UTC day, job and mode. These details stay in PostgreSQL.
+ The leader
+emits health every 15 minutes and PostgreSQL statistics hourly when
+`OBSERVABILITY_ENABLED=true`. Enable the existing log exporter separately.
+Lifecycle records bypass HTTP sampling and share the 10,000 daily process
+budget and bounded queue. Check `request_telemetry_summary.lifecycle_dropped_total`
+for cumulative queue, quota and network losses. Logs are best effort.
+The database is authoritative.
+
+* `lifecycle_run` reports completed scans after commit. Counts cover root
+  rows only. Duration is accumulated page work in milliseconds. A failed
+  attempt emits only its failure count at most once per job per minute.
+* `lifecycle_health` reports job and mode, consecutive failures and committed
+  `deleted_today` since UTC midnight. Failures clear on full completion.
+  Manual pauses set `paused=1`. Automatic daily exhaustion sets
+  `budget_exhausted=1` and leaves `paused=0`. Both omit success age.
+  Automatic jobs remain eligible for growth and cleanup error alerts.
+  A stale sample suppresses growth and raises a separate freshness signal.
+* Every 15 minutes the leader can spend up to five seconds and 128 pages
+  per outstanding measurement. A read-only transaction reads one page,
+  then a separate transaction saves the cursor and totals. A retry reuses
+  the start time and cutoff. Changing the activation, mode, scope or TTL
+  invalidates pending progress. The daily sample uses the UTC start date.
+  Because pages see different snapshots, concurrent changes can affect the
+  estimate. Only a finished scan publishes backlog and growth.
+  `measurement_in_progress` tracks outstanding work. `measurement_failures`
+  counts failed attempts since the scan started, independently of cleanup
+  failures. A completed scan clears it. `measurement_stale` starts at 26
+  hours since the last sample or activation if none exists.
+* `lifecycle_daily` publishes the previous UTC day's committed `deleted_today`
+  by job and mode on the first tick after midnight and hourly. Use the
+  latest gauge for each `day_start_unix`, job and mode. The timestamp
+  identifies midnight UTC on the day measured. Never sum repeated reports.
+* `lifecycle_postgres` reports table sizes, estimated row counts and vacuum
+  statistics separately from database size. Missing observations are
+  omitted. Set `OBSERVABILITY_DATABASE_BUDGET_BYTES` only with a verified
+  positive byte budget. `database_budget_ratio` divides database bytes by
+  that budget. It does not measure disk utilization.
+
+Check committed activity and measurement freshness with
+
+```sql
+SELECT day, job, mode, deleted, batch_count, backlog, measured_blocked, measured_at
+FROM lifecycle_daily ORDER BY day DESC, job, mode;
+```

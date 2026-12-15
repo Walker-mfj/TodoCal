@@ -1,0 +1,1 @@
+DROP INDEX CONCURRENTLY lifecycle_idx_daily_plan_entries;

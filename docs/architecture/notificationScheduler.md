@@ -111,3 +111,22 @@ Lateness policy bounds stale notifications: Focus, break and lead reminders allo
 five minutes; task start allows ten; deadline allows fifteen. Lead reminders stop
 at task start. Recovery after sleep can settle state while dropping notifications
 that are too late. Pending outbox retries are not deleted by terminal cleanup.
+
+## Data lifecycle
+
+The host leader also schedules one lifecycle page per invocation. The
+lifecycle_jobs row lock precedes account settings and task locks. A page
+has a five-second context and a 250 ms lock timeout inside its transaction.
+The cursor, fixed cutoff, canary cost, daily counters and business changes
+commit together. A partial scan resumes after one second, a complete one
+after 24 hours. Failure backoff with jitter is job-specific. Mode changes
+start a new traversal and retain cumulative canary usage. The production
+Lightsail leader activates Undo, Sessions and Tasks automatically and
+refreshes their allowances each UTC day. Receipt deletion remains disabled.
+The reporting loop and its delivery status do not gate cleanup.
+
+The existing terminal outbox cleanup keeps its own deadline. Under the
+same leadership context a separate reporting loop emits health and takes
+read-only measurements, including for paused canaries. Use the
+[release and recovery procedure](../../deploy/data-lifecycle.md) and
+[SQL audit](../../deploy/lifecycle-audit.sql) before changing modes.

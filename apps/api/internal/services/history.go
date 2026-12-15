@@ -114,6 +114,13 @@ func RestoreTask(ctx context.Context, tx pgx.Tx, user, zone, id string, now time
 	if err != nil {
 		return Task{}, err
 	}
+	start, err := RestorePolicyStart(ctx, tx)
+	if err != nil {
+		return Task{}, err
+	}
+	if start != nil && !now.Before(RestoreDeadline(*old.DeletedAt, *start)) {
+		return Task{}, Missing()
+	}
 	if old.Revision != revision {
 		return Task{}, Conflict()
 	}

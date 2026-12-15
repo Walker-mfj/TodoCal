@@ -34,6 +34,11 @@ func deleteOccurrences(ctx context.Context, tx pgx.Tx, user, zone, kind string, 
 }
 
 func restoreOccurrences(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time, revisions map[string]int64) (map[string]Task, error) {
+	return restoreGroup(ctx, tx, user, zone, now, revisions, nil)
+}
+
+// Automatic rule reconciliation is independent of user-initiated restore expiry.
+func restoreGroup(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time, revisions map[string]int64, start *time.Time) (map[string]Task, error) {
 	ids := make([]string, 0, len(revisions))
 	expected := make(map[string]int64, len(revisions))
 	for key, revision := range revisions {
@@ -60,7 +65,7 @@ func restoreOccurrences(ctx context.Context, tx pgx.Tx, user, zone string, now t
 		}
 		for _, task := range tasks {
 			rev, ok := expected[task.ID]
-			if !ok || rev != task.Revision {
+			if !ok || rev != task.Revision || (start != nil && !now.Before(RestoreDeadline(*task.DeletedAt, *start))) {
 				return nil, Conflict()
 			}
 			before[task.ID] = task

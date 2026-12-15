@@ -255,7 +255,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** @description Restore a soft-deleted task at its deleted revision, including its historical plan. */
+    /** @description Restore a soft-deleted task at its deleted revision, including its historical plan. Once the restore policy is published, new commands return 404 at or after 720 hours from the later of publication or the latest deletion. Successful receipt replays remain unchanged. */
     post: operations["restoreTask"];
     delete?: never;
     options?: never;
@@ -274,7 +274,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** @description Undo stopping a series. Fails atomically if any affected occurrence changed. */
+    /** @description Undo stopping a series or deleting its tail. A new command fails atomically with 409 if an affected occurrence changed or the undo expired. After policy publication, the deadline is 720 hours from the later of publication or the stop, including empty groups. Successful receipt replays remain unchanged. */
     post: operations["restoreSeries"];
     delete?: never;
     options?: never;
@@ -331,7 +331,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** @description Restore the server-stored previous schedule. Foreign IDs return 404; expired/consumed tokens and intervening task edits return 409. Send an empty JSON object. */
+    /** @description Restore the server-stored previous schedule within 10 seconds. Send an empty JSON object. Cleanup may remove tokens starting 24 hours after expiry. For a new command, missing, removed or foreign IDs return 404. Retained expired or consumed tokens and intervening task edits return 409. */
     post: operations["undoSchedule"];
     delete?: never;
     options?: never;

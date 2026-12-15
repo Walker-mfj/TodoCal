@@ -17,7 +17,9 @@ The fields `actualFocusSeconds`, `focusProgress`, `recurrenceCadence`, and `recu
 
 - Validation: title must be 1–300 characters; times must come as a start/end pair, belong to a scheduled date, satisfy `end > start`, and the local time must actually *exist* in the user's time zone (blocks times falling into a DST gap).
 - Every edit/delete/complete sends `expectedRevision`; a mismatch returns 409 `revision_conflict` instead of blindly overwriting.
-- Delete is a **soft delete** (`deleted_at = now`, revision + 1). The frontend offers a short-lived **Undo toast** (currently 10 seconds); this is a UI visibility period, **not** an API-enforced restore expiry. The backend restore endpoint currently accepts a deleted task with a matching `expectedRevision` even after the toast disappears.
+- Delete is a **soft delete** (`deleted_at = now`, revision + 1). The Undo toast lasts 10 seconds. Until publication, a matching deleted revision remains restorable without a time limit.
+- **Restore policy** takes effect at the UTC timestamp returned by the first committed `SELECT publish_restore_policy()`. The deployed production scheduler publishes it automatically on first activation of task cleanup. Migration alone does not publish it. Restarting cannot extend the grace period. Check `SELECT started_at FROM restore_policy` for the effective time. No row means unpublished.
+- New restore commands return 404 starting exactly 720 hours after the later of publication or the latest deletion, even if cleanup has yet to run. This gives older deletions 30 full days of grace. Restoring and deleting again starts a fresh window. A retained successful receipt still replays its original result.
 - Completing sets `completed_at`; reopening clears it. The completion date can be edited manually, and superseded `completed` events are invalidated (`task_events.invalidated_at`) so the completion day is never double-counted.
 - Every change goes through `Event(...)`: it appends to `task_events` and, if the change touches a past day, updates that day's snapshot via `refreshHistorical` (see doc 07).
 

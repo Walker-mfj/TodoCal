@@ -188,16 +188,20 @@ func TestNotificationSchedulerDatabase(t *testing.T) {
 	if err = pool.QueryRow(ctx, "SELECT count(*) FROM notification_outbox").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("cleanup %d %v", count, err)
 	}
-	// A newer terminal row and an unfinished retry must survive retention.
-	for i, finished := range []any{nil, now} {
+	// The 30-day boundary is strict. Pending retries survive regardless of age.
+	for i, finished := range []any{nil, now, now.Add(-30 * 24 * time.Hour)} {
 		exec(`INSERT INTO notification_outbox(id,subscription_id,event_key,due_at,kind,next_attempt_at,finished_at)
-		 VALUES($1,$2,$3,$4,'task_start',$4,$5)`, uuid.NewString(), first, "retained-"+string(rune('a'+i)), now, finished)
+		 VALUES($1,$2,$3,$4,'task_start',$4,$5)`, uuid.NewString(), first, "retained-"+string(rune('a'+i)), now.Add(-31*24*time.Hour), finished)
 	}
 	exec("UPDATE notification_maintenance SET next_run_at=$1", now)
 	if err = backend.Run(ctx, Cleanup); err != nil {
 		t.Fatal(err)
 	}
-	if err = pool.QueryRow(ctx, "SELECT count(*) FROM notification_outbox").Scan(&count); err != nil || count != 2 {
+	if err = pool.QueryRow(ctx, "SELECT count(*) FROM notification_outbox").Scan(&count); err != nil || count != 3 {
 		t.Fatalf("live rows removed: %d %v", count, err)
+	}
+	var nextCleanup time.Time
+	if err = pool.QueryRow(ctx, "SELECT next_run_at FROM notification_maintenance WHERE name='cleanup'").Scan(&nextCleanup); err != nil || !nextCleanup.Equal(now.Add(24*time.Hour)) {
+		t.Fatalf("cleanup deadline %v %v", nextCleanup, err)
 	}
 }

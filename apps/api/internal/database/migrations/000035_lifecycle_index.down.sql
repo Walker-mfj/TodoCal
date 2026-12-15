@@ -1,0 +1,1 @@
+DROP INDEX CONCURRENTLY lifecycle_idx_schedule_undos;

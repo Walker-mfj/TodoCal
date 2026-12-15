@@ -46,7 +46,7 @@ type logSender struct {
 	done                                                                    chan struct{}
 	budget                                                                  dailyBudget
 	routineBudget                                                           dailyBudget
-	dropped                                                                 atomic.Uint64
+	dropped, lifecycleDropped                                               atomic.Uint64
 	sample                                                                  atomic.Uint64
 	seen, sampledOut, budgetDropped, queueDropped, exported, exportFailures atomic.Uint64
 	release, environment                                                    string
@@ -77,7 +77,7 @@ func newLogSender(endpoint, token string, metadata ...string) *logSender {
 				if s.send(ctx, client, endpoint, token, b) {
 					s.exported.Add(1)
 				} else {
-					s.dropped.Add(1)
+					s.drop(b)
 				}
 			}
 		}
@@ -124,7 +124,8 @@ func (s *logSender) enqueue(p []byte) {
 	s.seen.Add(1)
 	// Routine traffic may use at most 10% of the total daily budget.
 	// Sampling alone cannot protect the error budget against sustained traffic.
-	critical := fields["event"] == "scheduled_operation_failed" || fields["error_category"] != nil
+	event, _ := fields["event"].(string)
+	critical := lifecycleMetrics[event] != nil || fields["event"] == "scheduled_operation_failed" || fields["error_category"] != nil
 	if fields["event"] == "http_request_completed" {
 		n, _ := fields["status_code"].(float64)
 		switch fields["outcome"] {
@@ -144,26 +145,36 @@ func (s *logSender) enqueue(p []byte) {
 	}
 	if !critical && !s.routineBudget.allow() {
 		s.budgetDropped.Add(1)
-		s.dropped.Add(1)
+		s.drop(p)
 		return
 	}
 	fields["telemetry_dropped_total"] = s.dropped.Load()
 	b, e := json.Marshal(fields)
 	if e != nil || len(b) > 8192 || !s.budget.allow() {
 		s.budgetDropped.Add(1)
-		s.dropped.Add(1)
+		s.drop(p)
 		return
 	}
 	select {
 	case s.queue <- b:
 	default:
 		s.queueDropped.Add(1)
-		s.dropped.Add(1)
+		s.drop(p)
+	}
+}
+func (s *logSender) drop(raw []byte) {
+	s.dropped.Add(1)
+	var record struct{ Event string }
+	if json.Unmarshal(raw, &record) == nil && lifecycleMetrics[record.Event] != nil {
+		s.lifecycleDropped.Add(1)
 	}
 }
 func (s *logSender) Close() { s.cancel(); <-s.done }
 func safeLog(in map[string]any) map[string]any {
 	event, _ := in["event"].(string)
+	if lifecycleMetrics[event] != nil {
+		return safeLifecycle(event, in)
+	}
 	if event != "http_request_completed" && event != "db_pool_summary" && event != "scheduled_operation_failed" {
 		return nil
 	}

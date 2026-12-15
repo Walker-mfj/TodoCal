@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 	_ "time/tzdata"
@@ -64,13 +65,31 @@ func run() error {
 		slog.Info("migrations applied")
 		return nil
 	}
+	retention, err := workers.LoadRetention(os.Getenv)
+	if err != nil {
+		return err
+	}
 	app := controllers.New(pool, cfg.Origin, cfg.Secure)
 	sender, err := services.NewWebPushSender(os.Getenv("VAPID_PUBLIC_KEY"), os.Getenv("VAPID_PRIVATE_KEY"), os.Getenv("VAPID_SUBJECT"))
 	if err != nil {
 		return errors.New("invalid Web Push configuration")
 	}
 	notifications := services.NotificationWorker{Pool: pool, Now: time.Now, Sender: sender, EnforceLateness: true}
-	scheduler := workers.NewScheduler(&workers.NotificationSchedule{Pool: pool, Now: time.Now, Notifications: notifications})
+	schedule := &workers.NotificationSchedule{Pool: pool, Now: time.Now, Notifications: notifications, Retention: retention, Handlers: workers.LifecycleHandlers()}
+	scheduler := workers.NewScheduler(schedule)
+	runLeader := func(ctx context.Context) {
+		if enabled {
+			budget, err := strconv.ParseInt(os.Getenv("OBSERVABILITY_DATABASE_BUDGET_BYTES"), 10, 64)
+			if err != nil {
+				budget = 0
+			}
+			statsCtx, cancel := context.WithCancel(ctx)
+			done := make(chan struct{})
+			go func() { defer close(done); schedule.RunLifecycleStats(statsCtx, budget) }()
+			defer func() { cancel(); <-done }()
+		}
+		scheduler.Run(ctx)
+	}
 	app.ConfigureScheduleWake(scheduler.Wake)
 	lockPath := os.Getenv("SCHEDULER_LOCK_PATH")
 	var leaderFile *os.File
@@ -87,7 +106,7 @@ func run() error {
 	go func() {
 		defer close(schedulerDone)
 		if leaderFile == nil {
-			scheduler.Run(schedulerCtx)
+			runLeader(schedulerCtx)
 			return
 		}
 		if e := workers.RunHostLeader(schedulerCtx, leaderFile, func(leaderCtx context.Context) {
@@ -98,7 +117,7 @@ func run() error {
 				workers.ListenScheduleWake(listenCtx, pool.Config().ConnConfig, scheduler.Wake)
 			}()
 			defer func() { cancelListen(); <-listenerDone }()
-			scheduler.Run(leaderCtx)
+			runLeader(leaderCtx)
 		}); e != nil {
 			slog.Error("scheduler host lock failed")
 			stop()

@@ -58,3 +58,9 @@ sequenceDiagram
 - A successful write and its receipt share the **same** commit. A conflict/error before that commit does not create a successful receipt.
 - An account lock serializes transactions, but `Settle` may need multiple bounded transactions to catch up after inactivity.
 - Integration tests should cover concurrent retries with one key, same-key/different-body 409, stale `expectedRevision`, session revoked before mutation, and rollback before receipt insert.
+
+### Receipt retention
+
+The API publishes no retry deadline. The web client's durable mutation hook keeps the original key and serialized command in session storage for manual retries. An offline client, a sleeping tab or an older client can retry long after the first commit. The server cannot infer the age of an opaque key after removing its receipt. Generating a fresh key for an uncertain write could repeat it.
+
+Receipt cleanup defaults to `off`. In `dry_run`, the daily health sample counts receipts at least 168 hours old by default. All are blocked. `response_bytes` sums the original response lengths, and `oldest_age_seconds` gives the oldest matching receipt's age at measurement when any match. These measurements estimate capacity. A receipt can retain a task's original response even after the task is purged. The API rejects `apply` pending a published retry window, safe rejection of expired keys and compatibility with older clients.

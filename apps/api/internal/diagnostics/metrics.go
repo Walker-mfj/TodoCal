@@ -56,6 +56,7 @@ func (m *httpMetrics) snapshot() map[string]any {
 // carries the totals forward. One final bounded snapshot follows clean shutdown.
 func (s *logSender) sendSummary(ctx context.Context, client *http.Client, endpoint, token string) {
 	fields := httpTotals.snapshot()
+	fields["lifecycle_dropped_total"] = s.lifecycleDropped.Load()
 	fields["log_records_seen_total"] = s.seen.Load()
 	fields["log_sampled_out_total"] = s.sampledOut.Load()
 	fields["log_budget_dropped_total"] = s.budgetDropped.Load()

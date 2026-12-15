@@ -3,6 +3,9 @@ package workers
 import (
 	"context"
 	"errors"
+	"focuscalendar/internal/repository"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"focuscalendar/internal/database"
@@ -15,11 +18,15 @@ import (
 // Each account lane owns its cursor and must run at most once concurrently,
 // as guaranteed by Scheduler. Different lanes and Next can run independently.
 type NotificationSchedule struct {
-	Pool          *pgxpool.Pool
-	Now           func() time.Time
-	Notifications services.NotificationWorker
-	focusTurn     accountTurn
-	horizonTurn   accountTurn
+	lifecycleRetryAt atomic.Pointer[time.Time]
+	lastFailure      sync.Map
+	Pool             *pgxpool.Pool
+	Now              func() time.Time
+	Notifications    services.NotificationWorker
+	Retention        RetentionConfig
+	Handlers         map[string]LifecycleHandler
+	focusTurn        accountTurn
+	horizonTurn      accountTurn
 }
 
 const focusDueExpression = `((running_since AT TIME ZONE 'UTC') + (target_seconds::double precision - accumulated_us::double precision/1000000) * interval '1 second') AT TIME ZONE 'UTC'`
@@ -40,6 +47,9 @@ func (s *NotificationSchedule) Next(ctx context.Context) (Deadlines, error) {
 		}
 	}
 	out[Dispatch], err = s.Notifications.NextDue(ctx)
+	if err == nil {
+		out[Lifecycle] = s.nextLifecycle(ctx)
+	}
 	return out, err
 }
 
@@ -52,6 +62,8 @@ func (s *NotificationSchedule) Run(ctx context.Context, job Job) error {
 		return err
 	case Horizon:
 		return s.extendHorizon(ctx)
+	case Lifecycle:
+		return s.RunLifecycle(ctx)
 	case Cleanup:
 		return s.cleanup(ctx)
 	default:
@@ -145,14 +157,27 @@ func accountCursor(after string) any {
 	return after
 }
 
-func (s *NotificationSchedule) cleanup(ctx context.Context) error {
+func (s *NotificationSchedule) cleanup(ctx context.Context) (runErr error) {
+	start := time.Now()
+	var version string
+	defer func() {
+		if runErr == nil || version == "" || ctx.Err() == context.Canceled {
+			return
+		}
+		record, cancel := context.WithTimeout(context.WithoutCancel(ctx), 250*time.Millisecond)
+		defer cancel()
+		var failures int
+		if err := s.Pool.QueryRow(record, `UPDATE notification_maintenance SET consecutive_failures=consecutive_failures+1 WHERE name='cleanup' AND xmin::text=$1 RETURNING consecutive_failures`, version).Scan(&failures); err == nil {
+			s.failedRun("outbox", "apply", failures)
+		}
+	}()
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	var due time.Time
-	err = tx.QueryRow(ctx, "SELECT next_run_at FROM notification_maintenance WHERE name='cleanup' FOR UPDATE").Scan(&due)
+	err = tx.QueryRow(ctx, "SELECT next_run_at,xmin::text FROM notification_maintenance WHERE name='cleanup' FOR UPDATE").Scan(&due, &version)
 	if err != nil {
 		return err
 	}
@@ -172,8 +197,15 @@ func (s *NotificationSchedule) cleanup(ctx context.Context) error {
 	if result.RowsAffected() == 500 {
 		next = now.Add(time.Second)
 	}
-	if _, err = tx.Exec(ctx, "UPDATE notification_maintenance SET next_run_at=$1 WHERE name='cleanup'", next); err != nil {
+	totals, err := repository.SaveOutbox(ctx, tx, s.Now().UTC(), next, result.RowsAffected(), time.Since(start))
+	if err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return err
+	}
+	if result.RowsAffected() < 500 {
+		completedRun("outbox", "apply", totals)
+	}
+	return nil
 }

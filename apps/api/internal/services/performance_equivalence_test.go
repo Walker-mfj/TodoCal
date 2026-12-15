@@ -100,6 +100,12 @@ func readPerformanceRows(t testing.TB, ctx context.Context, db evidenceQuery, us
 				rows.Close()
 				t.Fatal(err)
 			}
+			// Migration 30 added an optional deadline. Its absence has the
+			// same meaning as legacy NULL. Keep every actual deadline in
+			// both fingerprints so unexpected activation fails the budget.
+			if table == "recurrence_series" && row["stop_undo_expires_at"] == nil {
+				delete(row, "stop_undo_expires_at")
+			}
 			result[table] = append(result[table], row)
 		}
 		err = rows.Err()

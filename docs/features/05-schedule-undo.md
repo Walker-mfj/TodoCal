@@ -14,6 +14,7 @@ Drag a task to another day/time or resize it directly on the calendar, and undo 
 
 - **Single-task / this-occurrence reschedule** is an ordinary mutation: it goes through the command pipeline (doc 10), appends a `task_events` row of kind `updated`, and, when a recurring occurrence changes day, writes a `recurrence_exceptions` row with reason `moved` (doc 06). A move into/out of a past date uses `refreshHistorical` on affected dates (doc 07). **All-occurrences** scheduling uses a separate series edit (`PATCH /tasks/{id}` with `scope: all`), not this `schedule_undos` token flow.
 - The server, not the client clock, owns the undo deadline (10 seconds from the token's `created_at` to `expires_at`).
+- Cleanup can remove used and unused tokens starting 24 hours after `expires_at`. A new Undo command returns 409 for an expired or used token while it remains stored, and 404 after removal or when the token belongs to another account. Retrying an identical command can replay a saved response under the [command pipeline](10-command-pipeline.md).
 - Undo is valid only when: the token is unexpired, unused (`consumed_at IS NULL`), and the task's current revision still equals `resulting_revision` — if the task was edited again after the move, undo is refused rather than overwriting the newer change.
 
 ## Flow
@@ -47,3 +48,4 @@ sequenceDiagram
 - For a recurring event, prompt for **This occurrence** or **All occurrences**. The latter currently updates the series/template and future materialized occurrences; it does **not** return the 10-second schedule undo token. Do not imply the user can use the same Undo action for series-wide changes.
 - A new edit after a successful single-task reschedule changes its revision and invalidates the earlier undo token, preventing stale restoration.
 - Task-delete recovery and Stop Repeating recovery are separate flows from schedule undo; their UI toast times do not imply the same server-side expiration contract.
+- Task cleanup waits until the separately enabled `undo` job removes every linked schedule token, including consumed and expired tokens. That job requires publication of the expiry policy and retains tokens for at least 24 hours after expiry.

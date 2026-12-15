@@ -61,7 +61,7 @@ func Stop(ctx context.Context, tx pgx.Tx, user, zone, id string, now time.Time, 
 	if e != nil {
 		return nil, e
 	}
-	_, e = repository.SaveSeriesStopUndo(ctx, tx, user, id, raw)
+	_, e = repository.SaveSeriesStopUndo(ctx, tx, user, id, raw, now)
 	if e != nil {
 		return nil, e
 	}
@@ -79,26 +79,23 @@ func RestoreStop(ctx context.Context, tx pgx.Tx, user, zone, id string, now time
 		return sr, Conflict()
 	}
 	var raw []byte
-	err = repository.ReadSeriesStopUndo(ctx, tx, user, sr.ID, &raw)
+	var expires, start *time.Time
+	err = repository.ReadSeriesStopUndo(ctx, tx, user, sr.ID, &raw, &expires, &start)
 	if err != nil {
 		return sr, err
 	}
-	if raw == nil {
+	if start != nil && (expires == nil || !now.Before(*expires)) {
 		return sr, Conflict()
 	}
-	var envelope tailUndo
-	_ = json.Unmarshal(raw, &envelope)
-	var affected map[string]int64
-	if envelope.Kind == "following" {
-		affected = envelope.Tasks
-	} else if err = json.Unmarshal(raw, &affected); err != nil {
-		return sr, err
+	envelope, valid := decodeStopUndo(raw)
+	if !valid {
+		return sr, Conflict()
 	}
-	if _, err = restoreOccurrences(ctx, tx, user, zone, now, affected); err != nil {
+	if _, err = restoreGroup(ctx, tx, user, zone, now, envelope.Tasks, start); err != nil {
 		return sr, err
 	}
 	if envelope.Kind == "following" {
-		_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,stop_undo=NULL,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, envelope.PreviousCutoff)
+		_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,stop_undo=NULL,stop_undo_expires_at=NULL,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, envelope.PreviousCutoff)
 	} else {
 		_, err = repository.ClearSeriesStop(ctx, tx, user, sr.ID)
 	}

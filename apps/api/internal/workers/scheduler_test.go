@@ -159,3 +159,29 @@ func TestSchedulerIdleWaitsForReconciliation(t *testing.T) {
 		}
 	})
 }
+
+func TestLifecycleDoesNotBlockFocus(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := &schedulerBackend{due: Deadlines{Lifecycle: time.Now(), Focus: time.Now().Add(3 * time.Second)}}
+		focused := make(chan struct{})
+		b.run = func(ctx context.Context, j Job) error {
+			if j == Lifecycle {
+				<-ctx.Done()
+				if ctx.Err() == context.DeadlineExceeded {
+					t.Error("batch budget too short")
+				}
+				return nil
+			}
+			b.mu.Lock()
+			b.due[j] = time.Time{}
+			b.mu.Unlock()
+			close(focused)
+			return nil
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go NewScheduler(b).Run(ctx)
+		time.Sleep(3 * time.Second)
+		await(t, focused)
+	})
+}

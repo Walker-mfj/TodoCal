@@ -50,3 +50,16 @@ export function scheduledMinutes(task?: Task | null) {
     60000;
   return minutes > 0 ? minutes : null;
 }
+
+// A focus goal sets the length of each Pomodoro independently of the
+// calendar block. Without a goal, use the block as the time budget.
+export function taskFocusPlan(
+  task: Task | undefined,
+  defaultFocusMinutes: number,
+) {
+  const scheduled = scheduledMinutes(task);
+  const minutes = task?.estimatedPomodoros
+    ? (task.focusMinutes ?? defaultFocusMinutes)
+    : (scheduled ?? task?.focusMinutes);
+  return { scheduled, planSeconds: minutes ? minutes * 60 : null };
+}

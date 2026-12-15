@@ -11,9 +11,10 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useRef, useState } from "react";
-import { scheduledMinutes } from "../../../../shared/utils/taskSchedule";
+import { taskFocusPlan } from "../../../../shared/utils/taskSchedule";
 import { today } from "../../../../shared/utils/dateUtils";
 import type { Task, Settings } from "../../../../shared/api/domainTypes";
+import { useOwnedQuery } from "../../../auth";
 import { kindLabel } from "../../utils/clock";
 import type { FocusController, FocusKind } from "../../hooks/useFocus";
 import { useRemaining } from "../../hooks/useRemaining";
@@ -21,6 +22,17 @@ import { useFocusTasks } from "../../hooks/useFocusTasks";
 import { TimerTaskPicker } from "./timerTaskPicker";
 import { TimerClock } from "./timerClock";
 import { TimerRecoveryActions } from "../TimerRecoveryActions";
+
+function pomodoroResult(
+  seconds: number,
+  recorded: number,
+  planSeconds: number | null,
+) {
+  if (!planSeconds || seconds <= planSeconds) return `${recorded} Pomodoro`;
+  const units = seconds / planSeconds;
+  return `${Math.ceil(units)} Pomodoros${Number.isInteger(units) ? "" : " (1 partial)"}`;
+}
+
 export function TimerPanel({
   focus,
   task,
@@ -72,8 +84,17 @@ export function TimerPanel({
     ? (choices.data?.find((choice) => choice.id === last.taskId) ??
       (task?.id === last.taskId ? task : undefined))
     : undefined;
-  const scheduled = scheduledMinutes(lastTask);
   const active = focus.active;
+  // After a reload, the last timer may belong to a task outside today's list.
+  const detail = useOwnedQuery<Task>(
+    "task",
+    `/tasks/${last?.taskId ?? ""}`,
+    !active && !!last?.taskId && !lastTask && !choices.isPending,
+  );
+  const { scheduled, planSeconds } = taskFocusPlan(
+    lastTask ?? detail.data,
+    settings.focusMinutes,
+  );
   const remaining = useRemaining(active, focus.receivedAt);
   const currentKind = active?.kind || kind;
   const minutes = Number(durations[currentKind]);
@@ -242,7 +263,7 @@ export function TimerPanel({
               ? "Session complete."
               : "Session ended."}{" "}
             {last.kind === "focus"
-              ? `${Math.floor(last.focusSeconds / 60)} min focused${scheduled ? ` · ${scheduled} min scheduled` : ""} · ${last.pomodoros} Pomodoro.`
+              ? `${Math.floor(last.focusSeconds / 60)} min focused${scheduled ? ` · ${scheduled} min scheduled` : ""} · ${pomodoroResult(last.focusSeconds, last.pomodoros, planSeconds)}.`
               : "Break saved. Break time does not count as focus."}
           </p>
         )}

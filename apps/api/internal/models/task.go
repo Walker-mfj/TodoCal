@@ -28,6 +28,7 @@ type Task struct {
 	DeletedAt              *time.Time `json:"deletedAt"`
 	FocusProgress          float64    `json:"focusProgress"`
 	ActualFocusSeconds     int64      `json:"actualFocusSeconds"`
+	FinishedFocusSeconds   int64      `json:"finishedFocusSeconds"`
 	RecurrenceCadence      *string    `json:"recurrenceCadence"`
 	RecurrenceIntervalDays *int       `json:"recurrenceIntervalDays"`
 	ID                     string     `json:"id"`

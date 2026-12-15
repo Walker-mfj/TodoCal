@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { Pause, Play, Repeat2 } from "lucide-react";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import type { Task } from "../../../../shared/api/domainTypes";
-import { scheduledMinutes } from "../../../../shared/utils/taskSchedule";
+import { taskFocusPlan } from "../../../../shared/utils/taskSchedule";
 import type { FocusView } from "../../../focus";
 import { useRemaining } from "../../../focus";
 
@@ -68,20 +68,25 @@ export function CalendarEventContent({
   }, [accessibleLabel]);
   const [conflict, setConflict] = useState(false);
   const minutes = task?.focusMinutes || defaultFocusMinutes;
-  const actual = task?.actualFocusSeconds || 0;
   const planned = task?.estimatedPomodoros || 0;
   const active = focus?.active;
   const own = !!task && active?.taskId === task.id && active.kind === "focus";
   // Only the event that owns the running session ticks; every other
   // event passes null here and stays static.
   const remaining = useRemaining(own ? active : null, focus?.receivedAt ?? 0);
-  const units =
-    (task?.focusProgress ?? actual / (minutes * 60)) +
-    (own
-      ? Math.max(0, active.targetSeconds - remaining) / active.targetSeconds
-      : 0);
+  const { scheduled, planSeconds } = taskFocusPlan(task, defaultFocusMinutes);
+  const elapsed = own ? Math.max(0, active.targetSeconds - remaining) : 0;
+  const finished = task?.finishedFocusSeconds ?? task?.actualFocusSeconds ?? 0;
+  const actual = own ? finished + elapsed : (task?.actualFocusSeconds ?? 0);
+  const sessionProgress =
+    (task?.focusProgress ?? finished / (minutes * 60)) +
+    (own ? elapsed / active.targetSeconds : 0);
+  // Keep credit for shorter sessions while letting a long timer fill
+  // multiple clocks, including a partially filled last one.
+  const units = planSeconds
+    ? Math.max(sessionProgress, actual / planSeconds)
+    : sessionProgress;
   const count = Math.max(planned, Math.ceil(units));
-  const scheduled = scheduledMinutes(task);
   const label = scheduled
     ? `${Math.round(actual / 60)} min focused · ${scheduled} min scheduled`
     : `${Math.round(actual / 60)}${planned ? ` / ${planned * minutes}` : ""} min focus`;
@@ -176,7 +181,7 @@ export function CalendarEventContent({
                   +{count - 3}
                 </small>
               )}
-              {count > 1 && (
+              {count > 2 && (
                 <small
                   className={cx("focus-clock-narrow-count")}
                   aria-hidden="true"

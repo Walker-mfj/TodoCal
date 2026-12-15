@@ -174,18 +174,21 @@ func TestPerformanceTaskFocusPlans(t *testing.T) {
 				if task.ID != f.id {
 					t.Fatalf("row %d: got %s, want %s", i, task.ID, f.id)
 				}
-				var seconds, finishedSeconds int64
+				var seconds int64
 				var progress float64
 				switch {
 				case f.id == probe:
 					seconds = 4 // Paused focus contributes elapsed time only.
 				case !f.recurring && f.id[0] != '0':
 					seconds = 93 // PostgreSQL rounds 30 + 62.75 seconds.
-					finishedSeconds = seconds
 					progress = 30.0/1500 + 62.75/120
 				}
-				if task.FinishedFocusSeconds != finishedSeconds {
-					t.Fatalf("task %s: finished focus seconds = %d, want %d", f.id, task.FinishedFocusSeconds, finishedSeconds)
+				if f.id == probe {
+					if task.FinishedFocusSeconds == nil || *task.FinishedFocusSeconds != 0 {
+						t.Fatal("paused first session must report zero finished seconds")
+					}
+				} else if task.FinishedFocusSeconds != nil {
+					t.Fatalf("task %s: unexpected separate finished time", f.id)
 				}
 				if task.ActualFocusSeconds != seconds || !(math.Abs(task.FocusProgress-progress) <= 1e-12) {
 					t.Fatalf("task %s: got (%d, %g), want (%d, %g)", f.id, task.ActualFocusSeconds, task.FocusProgress, seconds, progress)

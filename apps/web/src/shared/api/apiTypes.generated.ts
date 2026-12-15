@@ -907,7 +907,7 @@ export interface components {
       /** @description Sum of completed and ended focus session fractions, independent of current task duration. */
       focusProgress?: number;
       actualFocusSeconds?: number;
-      /** @description Focus seconds from completed and ended sessions only, excluding the running or paused timer. */
+      /** @description Focus seconds from completed and ended sessions. Omitted when equal to actualFocusSeconds. */
       finishedFocusSeconds?: number;
       /** @description The grouped row represents an unfinished occurrence dated before today. */
       canHideOverdue?: boolean;

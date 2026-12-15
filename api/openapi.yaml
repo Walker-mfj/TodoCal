@@ -1526,7 +1526,7 @@ components:
         finishedFocusSeconds:
           type: integer
           minimum: 0
-          description: Focus seconds from completed and ended sessions only, excluding the running or paused timer.
+          description: Focus seconds from completed and ended sessions. Omitted when equal to actualFocusSeconds.
         canHideOverdue:
           type: boolean
           description: The grouped row represents an unfinished occurrence dated before today.

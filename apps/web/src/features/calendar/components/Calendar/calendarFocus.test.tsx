@@ -35,7 +35,7 @@ function card(
         timeText="10:00"
         priority="high"
         compact
-        complete={false}
+        complete={overrides["status"] === "complete"}
         draft={false}
         repeating
         task={{ ...task, ...overrides }}
@@ -65,7 +65,7 @@ it("shows actual partial focus adjacent to title and permits excess clocks", () 
   );
   expect(document.querySelectorAll(".focus-stopwatch")).toHaveLength(3);
 });
-it("shows one completed session alongside its longer scheduled block", () => {
+it("uses the Settings duration for a completed short session without a plan", () => {
   const { container } = card({
     scheduledStartAt: "2026-12-10T10:00:00Z",
     scheduledEndAt: "2026-12-10T10:50:00Z",
@@ -76,8 +76,33 @@ it("shows one completed session alongside its longer scheduled block", () => {
   expect(
     screen.getByLabelText("25 min focused · 50 min scheduled"),
   ).toBeVisible();
-  expect(container.querySelector('[data-fill="1"]')).toBeInTheDocument();
+  expect(
+    Number(
+      container.querySelector(".focus-stopwatch")?.getAttribute("data-fill"),
+    ),
+  ).toBeCloseTo(25 / 30);
 });
+it.each([
+  [10, 1, [0.5]],
+  [20, 2, [1]],
+  [30, 3, [1, 0.5]],
+  [40, 4, [1, 1]],
+] as const)(
+  "fills a completed task's 20 min Pomodoros from %i min across short sessions",
+  (minutes, sessions, fills) => {
+    const { container } = card({
+      status: "complete",
+      estimatedPomodoros: 1,
+      focusMinutes: 20,
+      actualFocusSeconds: minutes * 60,
+      focusProgress: sessions,
+    });
+    const clocks = container.querySelectorAll(".focus-stopwatch");
+    expect(
+      Array.from(clocks, (clock) => Number(clock.getAttribute("data-fill"))),
+    ).toEqual(fills);
+  },
+);
 it.each([
   [25, [1]],
   [35, [1, 0.4]],
@@ -138,7 +163,7 @@ it.each(["running", "paused"])(
           taskId: "task",
           kind: "focus",
           status,
-          targetSeconds: 3000,
+          targetSeconds: 900,
           elapsedSeconds: 750,
         },
       },

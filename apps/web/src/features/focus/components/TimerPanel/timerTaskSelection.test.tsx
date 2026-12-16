@@ -2,9 +2,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { TimerPanel } from "./index";
-const mocks = vi.hoisted(() => ({ read: vi.fn(), query: null as any }));
+const mocks = vi.hoisted(() => ({
+  read: vi.fn(),
+  query: null as any,
+  detail: vi.fn(() => ({})),
+}));
 vi.mock("../../../auth", () => ({
   useSession: () => ({ session: { user: { id: "owner" } }, read: mocks.read }),
+  useOwnedQuery: mocks.detail,
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (query: any) => {
@@ -125,26 +130,22 @@ it("names session modes and explains denied notifications without blocking focus
   expect(screen.getByRole("button", { name: "Start session" })).toBeEnabled();
 });
 
-it("compares saved focus time with the scheduled block after completion", () => {
+it("uses the task's focus goal after reloading a timer outside today's list", () => {
+  mocks.detail.mockReturnValueOnce({
+    data: { id: "previous", estimatedPomodoros: 1, focusMinutes: 15 },
+  });
   render(
     <TimerPanel
-      task={
-        {
-          id: "task",
-          title: "Read",
-          scheduledStartAt: "2026-12-10T10:00:00Z",
-          scheduledEndAt: "2026-12-10T10:50:00Z",
-        } as any
-      }
+      task={null}
       settings={{ timezone: "UTC", focusMinutes: 25 } as any}
       focus={
         {
           state: {
             last: {
-              taskId: "task",
+              taskId: "previous",
               kind: "focus",
               status: "completed",
-              focusSeconds: 1500,
+              focusSeconds: 1800,
               pomodoros: 1,
             },
           },
@@ -156,7 +157,53 @@ it("compares saved focus time with the scheduled block after completion", () => 
       onFree={() => {}}
     />,
   );
-  expect(screen.getByText(/Session complete\./)).toHaveTextContent(
-    "25 min focused · 50 min scheduled · 1 Pomodoro",
+  expect(mocks.detail).toHaveBeenCalledWith("task", "/tasks/previous", true);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "30 min focused · 2 Pomodoros.",
   );
 });
+
+it.each([
+  [25, 50, 25, "1 Pomodoro"],
+  [25, 25, 25, "1 Pomodoro"],
+  [50, 10, 25, "2 Pomodoros"],
+  [65, 50, 25, "3 Pomodoros (1 partial)"],
+  [60, 20, 30, "2 Pomodoros"],
+] as const)(
+  "shows %i min focused and %i min scheduled using the %i min Settings default",
+  (focused, scheduled, focusMinutes, result) => {
+    render(
+      <TimerPanel
+        task={
+          {
+            id: "task",
+            title: "Read",
+            scheduledStartAt: "2026-12-10T10:00:00Z",
+            scheduledEndAt: `2026-12-10T10:${scheduled}:00Z`,
+          } as any
+        }
+        settings={{ timezone: "UTC", focusMinutes } as any}
+        focus={
+          {
+            state: {
+              last: {
+                taskId: "task",
+                kind: "focus",
+                status: "completed",
+                focusSeconds: focused * 60,
+                pomodoros: 1,
+              },
+            },
+            command: {},
+            query: {},
+          } as any
+        }
+        onClose={() => {}}
+        onFree={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Session complete\./)).toHaveTextContent(
+      `${focused} min focused · ${scheduled} min scheduled · ${result}.`,
+    );
+  },
+);

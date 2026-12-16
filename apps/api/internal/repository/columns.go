@@ -12,7 +12,7 @@ const recurrenceAndScheduleFields = ` (SELECT r.cadence FROM recurrence_series r
 const focusColumns = `id::text,task_id::text,task_title,kind,status,target_seconds,accumulated_us,running_since,started_at,ended_at,pomodoros,revision`
 
 // A newly inserted task cannot already own a focus session (composite foreign key).
-const insertedTaskColumns = taskFields + `0::bigint,0::double precision,` + recurrenceAndScheduleFields
+const insertedTaskColumns = taskFields + `0::bigint,NULL::bigint,0::double precision,` + recurrenceAndScheduleFields
 
 // ProjectTasks accepts a SQL statement returning complete task rows for user $1.
 // Apply pagination inside the selection and result ordering after projection.
@@ -20,13 +20,16 @@ func ProjectTasks(selection string) string {
 	return "WITH selected_tasks AS (" + selection + ") " + taskProjection
 }
 
-// Read both metrics over the same selected task IDs. Active and paused sessions
-// contribute elapsed seconds; only finished sessions contribute progress.
+// Only send a separate finished time when the total includes stored live
+// intervals. An explicit zero matters when the first session is paused.
 const taskProjection = `SELECT ` + taskFields + `
- COALESCE(focus.seconds,0)::bigint, COALESCE(focus.progress,0)::double precision,` + recurrenceAndScheduleFields + `
+ COALESCE(focus.seconds,0)::bigint,
+ NULLIF(COALESCE(focus.finished_seconds,0)::bigint, COALESCE(focus.seconds,0)::bigint),
+ COALESCE(focus.progress,0)::double precision,` + recurrenceAndScheduleFields + `
  FROM selected_tasks tasks
  LEFT JOIN (
    SELECT f.task_id, sum(f.accumulated_us)/1000000 AS seconds,
+          sum(f.accumulated_us) FILTER (WHERE f.status IN ('completed','ended'))/1000000 AS finished_seconds,
           sum(f.accumulated_us::numeric/(f.target_seconds*1000000))
             FILTER (WHERE f.status IN ('completed','ended')) AS progress
    FROM focus_sessions f

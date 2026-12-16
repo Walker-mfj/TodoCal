@@ -78,6 +78,75 @@ it("shows one completed session alongside its longer scheduled block", () => {
   ).toBeVisible();
   expect(container.querySelector('[data-fill="1"]')).toBeInTheDocument();
 });
+it.each([
+  [25, [1]],
+  [35, [1, 0.4]],
+  [50, [1, 1]],
+  [75, [1, 1, 1]],
+] as const)(
+  "shows the planned Pomodoros covered by one %i min session",
+  (minutes, fills) => {
+    const { container } = card({
+      estimatedPomodoros: 1,
+      scheduledStartAt: "2026-12-10T10:00:00Z",
+      scheduledEndAt: "2026-12-10T11:00:00Z",
+      actualFocusSeconds: minutes * 60,
+      focusProgress: 1,
+    });
+    const clocks = container.querySelectorAll(".focus-stopwatch");
+    expect(clocks).toHaveLength(fills.length);
+    fills.forEach((fill, i) =>
+      expect(Number(clocks[i]?.getAttribute("data-fill"))).toBeCloseTo(fill),
+    );
+  },
+);
+it.each([20, 50, null])(
+  "uses the 30 min Settings default without a focus goal (scheduled minutes: %s)",
+  (scheduled) => {
+    const { container } = card({
+      estimatedPomodoros: null,
+      focusMinutes: null,
+      scheduledStartAt: scheduled && "2026-12-10T10:00:00Z",
+      scheduledEndAt: scheduled && `2026-12-10T10:${scheduled}:00Z`,
+      actualFocusSeconds: 2700,
+      focusProgress: 1,
+    });
+    expect(container.querySelectorAll(".focus-stopwatch")).toHaveLength(2);
+    expect(container.querySelector('[data-fill="0.5"]')).toBeInTheDocument();
+  },
+);
+it("ignores a saved session length for conversion when Plan focus is off", () => {
+  const { container } = card({
+    estimatedPomodoros: null,
+    focusMinutes: 15,
+    actualFocusSeconds: 3600,
+  });
+  expect(container.querySelectorAll(".focus-stopwatch")).toHaveLength(2);
+});
+it.each(["running", "paused"])(
+  "counts %s time once across a plan boundary",
+  (status) => {
+    const { container } = card(
+      {
+        estimatedPomodoros: 1,
+        actualFocusSeconds: 2250,
+        finishedFocusSeconds: 1500,
+        focusProgress: 1,
+      },
+      {
+        active: {
+          taskId: "task",
+          kind: "focus",
+          status,
+          targetSeconds: 3000,
+          elapsedSeconds: 750,
+        },
+      },
+    );
+    expect(container.querySelectorAll(".focus-stopwatch")).toHaveLength(2);
+    expect(container.querySelector('[data-fill="0.5"]')).toBeInTheDocument();
+  },
+);
 it("starts focus by keyboard without opening details or initiating a drag", async () => {
   const { focus, open, click, pointer } = card({
     estimatedPomodoros: null,

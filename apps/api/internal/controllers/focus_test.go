@@ -38,6 +38,10 @@ func TestFocusElapsedPauseCatchupAndIndependence(t *testing.T) {
 	if paused["elapsedSeconds"] != float64(600) {
 		t.Fatal(paused)
 	}
+	detail = object(t, req(s, "GET", "/api/v1/tasks/"+task["id"].(string), nil, c, ""), 200)
+	if detail["actualFocusSeconds"] != float64(600) || detail["finishedFocusSeconds"] != float64(0) {
+		t.Fatal("the paused interval must be excluded from finished time", detail)
+	}
 	now = now.Add(time.Hour)
 	renewTestSession(t, s, c, &csrf)
 	ended := object(t, command(s, "POST", "/api/v1/focus/"+id+"/end", map[string]any{"expectedRevision": 2}, c, csrf, uuid.NewString()), 200)["last"].(map[string]any)
@@ -54,6 +58,9 @@ func TestFocusElapsedPauseCatchupAndIndependence(t *testing.T) {
 	current := object(t, req(s, "GET", "/api/v1/tasks/"+task["id"].(string), nil, c, ""), 200)
 	if current["status"] != "incomplete" {
 		t.Fatal(current)
+	}
+	if _, present := current["finishedFocusSeconds"]; present || current["actualFocusSeconds"] != float64(2100) {
+		t.Fatal("finished time should be omitted when it equals the total", current)
 	}
 	// Reads and duplicate ends never create another session or completion.
 	object(t, command(s, "POST", "/api/v1/focus/"+a["id"].(string)+"/end", map[string]any{"expectedRevision": 1}, c, csrf, uuid.NewString()), 200)

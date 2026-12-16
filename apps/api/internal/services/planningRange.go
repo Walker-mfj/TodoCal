@@ -136,6 +136,7 @@ func assembleDay(date, zone, today string, snapshot *Day, entries, live []Entry,
 					entry.Task.CompletedAt = task.CompletedAt
 				}
 				entry.Task.ActualFocusSeconds = task.ActualFocusSeconds
+				entry.Task.FinishedFocusSeconds = task.FinishedFocusSeconds
 				entry.Task.FocusProgress = task.FocusProgress
 				entry.Task.RecurrenceCadence = task.RecurrenceCadence
 				entry.Task.RecurrenceIntervalDays = task.RecurrenceIntervalDays

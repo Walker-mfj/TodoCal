@@ -183,6 +183,13 @@ func TestPerformanceTaskFocusPlans(t *testing.T) {
 					seconds = 93 // PostgreSQL rounds 30 + 62.75 seconds.
 					progress = 30.0/1500 + 62.75/120
 				}
+				if f.id == probe {
+					if task.FinishedFocusSeconds == nil || *task.FinishedFocusSeconds != 0 {
+						t.Fatal("paused first session must report zero finished seconds")
+					}
+				} else if task.FinishedFocusSeconds != nil {
+					t.Fatalf("task %s: unexpected separate finished time", f.id)
+				}
 				if task.ActualFocusSeconds != seconds || !(math.Abs(task.FocusProgress-progress) <= 1e-12) {
 					t.Fatalf("task %s: got (%d, %g), want (%d, %g)", f.id, task.ActualFocusSeconds, task.FocusProgress, seconds, progress)
 				}

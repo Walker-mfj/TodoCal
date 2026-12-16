@@ -427,7 +427,9 @@
   }
 }
 @container pomodoros (width < 50px) {
-  .focus-clocks .focus-stopwatch:nth-child(n + 2) {
+  /* Two clocks fit in the 30px strip. Only collapse larger sets. */
+  .focus-clocks:has(.focus-clock-narrow-count)
+    .focus-stopwatch:nth-child(n + 2) {
     display: none;
   }
   .focus-card .focus-clocks .focus-clock-narrow-count {

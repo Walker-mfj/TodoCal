@@ -164,10 +164,11 @@ it("uses the task's focus goal after reloading a timer outside today's list", ()
 });
 
 it.each([
+  [10, 20, 20, "0.5 Pomodoros"],
   [25, 50, 25, "1 Pomodoro"],
   [25, 25, 25, "1 Pomodoro"],
   [50, 10, 25, "2 Pomodoros"],
-  [65, 50, 25, "3 Pomodoros (1 partial)"],
+  [65, 50, 25, "2.6 Pomodoros"],
   [60, 20, 30, "2 Pomodoros"],
 ] as const)(
   "shows %i min focused and %i min scheduled using the %i min Settings default",

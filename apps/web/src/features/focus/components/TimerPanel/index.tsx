@@ -28,9 +28,10 @@ function pomodoroResult(
   recorded: number,
   planSeconds: number | null,
 ) {
-  if (!planSeconds || seconds <= planSeconds) return `${recorded} Pomodoro`;
-  const units = seconds / planSeconds;
-  return `${Math.ceil(units)} Pomodoros${Number.isInteger(units) ? "" : " (1 partial)"}`;
+  if (!planSeconds) return `${recorded} Pomodoro`;
+  // Avoid rounding an unfinished Pomodoro up to the next whole one.
+  const units = Math.floor((seconds * 100) / planSeconds) / 100;
+  return `${units} ${units === 1 ? "Pomodoro" : "Pomodoros"}`;
 }
 
 export function TimerPanel({

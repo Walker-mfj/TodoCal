@@ -57,9 +57,8 @@ body:has(.focus-scene) {
 .focus-scene-header strong {
   font-size: 22px;
 }
-.focus-scene-header span {
-  color: var(--color-focus-muted);
-  font-size: 12px;
+[data-mode="dark"] .focus-scene {
+  color-scheme: dark;
 }
 .focus-scene button {
   background: transparent;
@@ -67,7 +66,7 @@ body:has(.focus-scene) {
   color: var(--color-focus-control-text);
   min-height: 40px;
 }
-.focus-scene button:hover:not(:disabled) {
+.focus-scene button:hover:not(:disabled, [aria-pressed="true"]) {
   background: var(--color-focus-subtle-border);
 }
 .focus-scene :focus-visible {
@@ -139,7 +138,6 @@ body:has(.focus-scene) {
   background: var(--color-focus-select-bg);
   color: var(--color-focus-select-text);
   border-color: var(--color-focus-select-border);
-  color-scheme: dark;
   text-align: center;
 }
 .focus-actions {

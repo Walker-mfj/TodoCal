@@ -107,9 +107,64 @@
   --color-danger-action-hover: #8f1827;
   --color-calendar-now: #e3342f;
   --color-event-focus-accent: #b65145;
-  --color-event-preview-surface: #fffaf3;
-  --color-event-preview-border: #d8cbbb;
-  --color-event-preview-text: #40352d;
+  --color-shadow-raised: #0004;
+  --color-brand-accent: #0861ce;
+  --color-brand-gradient-start: #087b91;
+  --color-brand-gradient-end: #1456d9;
+  --color-skeleton: var(--color-border);
+  --color-event-clock-hand: #fff;
+  --color-calendar-ungrouped-border: #7391ba;
+  --color-history-group-fallback: #999;
+}
+[data-mode="dark"] {
+  --color-danger-text: #f0a0a0;
+  --color-error-icon: #ffb5b5;
+  --color-brand-accent: #70c4ff;
+  --color-brand-gradient-start: #61e4d3;
+  --color-brand-gradient-end: #7eb5ff;
+}
+
+/* Full-screen Focus timer */
+:root {
+  --color-focus-text: var(--color-ink);
+  --color-focus-glow-warm: var(--color-study);
+  --color-focus-glow-cool: var(--color-work);
+  --color-focus-gradient-start: var(--color-panel);
+  --color-focus-gradient-middle: var(--color-bg);
+  --color-focus-gradient-end: var(--color-accent-soft);
+  --color-focus-decoration-surface: color-mix(
+    in srgb,
+    var(--color-accent) 4%,
+    transparent
+  );
+  --color-focus-decoration-near: color-mix(
+    in srgb,
+    var(--color-accent) 2%,
+    transparent
+  );
+  --color-focus-decoration-far: var(--color-focus-decoration-near);
+  --color-focus-subtle-border: var(--color-border);
+  --color-focus-muted: var(--color-muted);
+  --color-focus-control-border: var(--color-border);
+  --color-focus-control-text: var(--color-ink);
+  --color-focus-outline: var(--color-accent);
+  --color-focus-mode-surface: var(--color-panel);
+  --color-focus-mode-selected: var(--color-accent);
+  --color-focus-on-action: var(--color-on-accent);
+  --color-focus-select-bg: var(--color-panel);
+  --color-focus-select-text: var(--color-ink);
+  --color-focus-select-border: var(--color-border);
+  --color-focus-action: var(--color-accent);
+  --color-focus-action-hover: color-mix(
+    in oklch,
+    var(--color-accent) 85%,
+    var(--color-ink)
+  );
+  --color-focus-track: var(--color-border);
+  --color-focus-ring: var(--color-accent);
+  --color-focus-digits: var(--color-ink);
+}
+[data-mode="dark"] {
   --color-focus-text: #edf3f5;
   --color-focus-glow-warm: #38606b88;
   --color-focus-glow-cool: #314c6555;
@@ -135,19 +190,4 @@
   --color-focus-track: #ffffff16;
   --color-focus-ring: #a8caff;
   --color-focus-digits: #f3f7f8;
-  --color-shadow-raised: #0004;
-  --color-brand-accent: #0861ce;
-  --color-brand-gradient-start: #087b91;
-  --color-brand-gradient-end: #1456d9;
-  --color-skeleton: var(--color-border);
-  --color-event-clock-hand: #fff;
-  --color-calendar-ungrouped-border: #7391ba;
-  --color-history-group-fallback: #999;
-}
-[data-mode="dark"] {
-  --color-danger-text: #f0a0a0;
-  --color-error-icon: #ffb5b5;
-  --color-brand-accent: #70c4ff;
-  --color-brand-gradient-start: #61e4d3;
-  --color-brand-gradient-end: #7eb5ff;
 }

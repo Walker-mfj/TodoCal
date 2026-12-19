@@ -11,6 +11,7 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { taskFocusPlan } from "../../../../shared/utils/taskSchedule";
 import { today } from "../../../../shared/utils/dateUtils";
 import type { Task, Settings } from "../../../../shared/api/domainTypes";
@@ -68,7 +69,11 @@ export function TimerPanel({
   }, []);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.key === "Escape" && !event.repeat) {
+        event.preventDefault();
+        onClose();
+      }
       if (
         event.key === "Tab" &&
         !close.current?.closest("section")?.contains(document.activeElement)
@@ -109,7 +114,6 @@ export function TimerPanel({
       aria-modal="true"
       aria-label="Focus timer"
       onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
         if (event.key === "Tab") {
           const controls = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>(
@@ -135,7 +139,7 @@ export function TimerPanel({
           onClick={onClose}
           aria-label="Close focus timer — Back to calendar"
         >
-          <span aria-hidden="true">↗</span> Back to calendar
+          <ArrowLeft size={16} aria-hidden="true" /> Back to calendar
         </Button>
       </header>
       <div className={cx("focus-scene-body")}>

@@ -36,6 +36,26 @@ it("traps focus between close and the last available recurrence action", () => {
   fireEvent.keyDown(document.activeElement!, { key: "Tab" });
   expect(close).toHaveFocus();
 });
+it("lets keyboard users scroll long instructions before reaching the actions", () => {
+  render(
+    <ScheduleScopeDialog
+      busy={false}
+      error=""
+      allAvailable={false}
+      onCancel={vi.fn()}
+      onChoose={vi.fn()}
+    />,
+  );
+  const body = screen.getByText(/Apply this schedule/).parentElement!;
+  vi.spyOn(body, "scrollHeight", "get").mockReturnValue(500);
+  vi.spyOn(body, "clientHeight", "get").mockReturnValue(150);
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  fireEvent.keyDown(cancel, { key: "Tab", shiftKey: true });
+  expect(body).toHaveFocus();
+  fireEvent.keyDown(body, { key: "Tab" });
+  expect(cancel).toHaveFocus();
+});
+
 it("blocks dismissal while saving and restores focus after unmount", () => {
   const trigger = document.createElement("button");
   document.body.appendChild(trigger);

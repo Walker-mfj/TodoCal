@@ -1,7 +1,18 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
+import { AppDialogProvider } from "../../../../shared/components/AppDialog";
 import { CalendarEventContent } from "../EventContent";
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+});
+
 const task = {
   id: "task",
   title: "Read",
@@ -44,6 +55,7 @@ function card(
         onOpenFocus={open}
       />
     </div>,
+    { wrapper: AppDialogProvider },
   );
   return { ...result, focus, open, click, pointer };
 }
@@ -204,13 +216,34 @@ it.each(["running", "paused"])(
     );
     await userEvent.click(screen.getByRole("button", { name: /Start focus/ }));
     expect(focus.start).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Other task");
+    expect(
+      screen.getByRole("alertdialog", { name: "Session in progress" }),
+    ).toHaveAccessibleDescription(
+      "End the current session for Other task before starting another task.",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "Open current timer" }),
     );
-    expect(open).toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   },
 );
+it("dismisses a session conflict with Escape and returns focus to the card", async () => {
+  const { focus, open, click } = card(
+    {},
+    { active: { kind: "focus", taskId: null, status: "running" } },
+  );
+  const start = screen.getByRole("button", { name: /Start focus/ });
+  await userEvent.click(start);
+  expect(screen.getByRole("button", { name: "Dismiss" })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(start).toHaveFocus();
+  expect(focus.start).not.toHaveBeenCalled();
+  expect(focus.change).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+  expect(click).not.toHaveBeenCalled();
+});
 it.each([
   ["running", "Pause", "pause"],
   ["paused", "Resume", "resume"],

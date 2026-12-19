@@ -34,6 +34,7 @@ export function Dialog({
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const outsidePointer = useRef(false);
   useEffect(() => {
@@ -98,6 +99,9 @@ export function Dialog({
           ),
         ).filter(
           (element) =>
+            // Only stop on the body when keyboard users need to scroll it.
+            (element !== body.current ||
+              element.scrollHeight > element.clientHeight) &&
             !element.matches(":disabled") &&
             !element.closest("[hidden], [inert]") &&
             getComputedStyle(element).display !== "none" &&
@@ -126,8 +130,10 @@ export function Dialog({
         onClose={dismiss}
         disabled={busy}
       />
-      <p id={`${id}-description`}>{description}</p>
-      {children}
+      <div ref={body} className={cx("app-dialog-body")} tabIndex={0}>
+        <p id={`${id}-description`}>{description}</p>
+        {children}
+      </div>
       <div className={cx("app-dialog-actions")}>
         <Button ref={cancel} type="button" disabled={busy} onClick={dismiss}>
           {cancelLabel}

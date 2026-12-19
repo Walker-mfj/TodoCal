@@ -1,6 +1,7 @@
 "use client";
 import { Alert } from "../../../../shared/components/Alert";
 import { Checkbox } from "../../../../shared/components/Checkbox";
+import { FormField } from "../../../../shared/components/FormField";
 import { Button } from "../../../../shared/components/Button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
@@ -17,7 +18,7 @@ const cx = bindStyles(styles);
 
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import { Dialog } from "../../../../shared/components/Dialog";
-import { Repeat2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { DateTime } from "luxon";
 import {
   browserCompatibleTimezone,
@@ -90,8 +91,8 @@ export function TaskDetail({
     `/tasks/${task.id}/following-deletion-preview`,
     deleteChoice && !!task.seriesId,
   );
-  const needsCompletedConfirmation =
-    (deletionPreview.data?.completedCount ?? 0) > 0;
+  const completedCount = deletionPreview.data?.completedCount ?? 0;
+  const needsCompletedConfirmation = completedCount > 0;
   const series = useTaskSeries(task.seriesId);
   const focus = useOwnedQuery<FocusHistory>(
     "task-focus",
@@ -364,9 +365,10 @@ export function TaskDetail({
         {deleteChoice && (
           <Dialog
             title="Delete repeating task"
-            icon={Repeat2}
+            icon={Trash2}
+            destructive
             onDismiss={() => setDeleteChoice(false)}
-            description="Choose what to remove. Focus session history is retained."
+            description="Choose what to remove. Your Focus history will be kept."
             actions={
               <>
                 <Button color="danger" disabled={locked} onClick={remove}>
@@ -395,18 +397,18 @@ export function TaskDetail({
             }
           >
             <p>
-              Delete this occurrence removes only this task. Other dates stay
-              unchanged.
+              <strong>Delete this occurrence</strong> removes only this task.
             </p>
             <p>
-              Delete this task and future repetitions starting{" "}
+              <strong>This and following</strong> removes this task and future
+              repetitions starting{" "}
               {dateLabel(
                 task.originalOccurrenceDate ||
                   task.scheduledDate ||
                   stopDate ||
                   "",
               )}{" "}
-              ({seriesZone}). Earlier repetitions stay unchanged.
+              ({seriesZone}).
             </p>
             {deletionPreview.isFetching && (
               <p>
@@ -422,7 +424,7 @@ export function TaskDetail({
               </p>
             )}
             {deletionPreview.error && (
-              <Alert tone="error" variant="plain" role="alert">
+              <Alert tone="error" role="alert">
                 Unable to check affected occurrences.{" "}
                 <Button onClick={() => deletionPreview.refetch()}>
                   Retry deletion preview
@@ -432,28 +434,30 @@ export function TaskDetail({
             {needsCompletedConfirmation && (
               <>
                 <p>
-                  {deletionPreview.data?.completedCount} completed occurrence(s)
-                  will be hidden from the calendar. Their completion and Focus
-                  history are retained.
+                  This will hide {completedCount} completed{" "}
+                  {completedCount === 1 ? "occurrence" : "occurrences"} from the
+                  calendar and keep the completion history.
                 </p>
-                <label>
+                <FormField
+                  layout="checkbox"
+                  label="Include completed future occurrences"
+                >
                   <Checkbox
                     checked={confirmCompleted}
                     onChange={(event) =>
                       setConfirmCompleted(event.target.checked)
                     }
-                  />{" "}
-                  Include completed future occurrences, preserving their history
-                </label>
+                  />
+                </FormField>
               </>
             )}
             <p>
-              Undo restores the whole deletion while its task and series
-              revisions remain unchanged. Past original slots can only be
-              deleted individually.
+              Tasks originally scheduled in the past can only be deleted
+              individually. You can undo the deletion until the task or series
+              changes.
             </p>
             {series.error && (
-              <Alert tone="error" variant="plain" role="alert">
+              <Alert tone="error" role="alert">
                 Unable to load repeat details. Close and reopen to retry.
               </Alert>
             )}

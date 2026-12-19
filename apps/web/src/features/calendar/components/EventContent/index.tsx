@@ -5,7 +5,7 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
-import { createPortal } from "react-dom";
+import { useConfirm } from "../../../../shared/components/AppDialog";
 import { Pause, Play, Repeat2 } from "lucide-react";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import type { Task } from "../../../../shared/api/domainTypes";
@@ -66,7 +66,7 @@ export function CalendarEventContent({
         ?.closest(".fc-event")
         ?.setAttribute("aria-label", accessibleLabel);
   }, [accessibleLabel]);
-  const [conflict, setConflict] = useState(false);
+  const confirm = useConfirm();
   const minutes = task?.focusMinutes || defaultFocusMinutes;
   const planned = task?.estimatedPomodoros || 0;
   const active = focus?.active;
@@ -113,170 +113,138 @@ export function CalendarEventContent({
   const stop = (event: { stopPropagation: () => void }) =>
     event.stopPropagation();
   return (
-    <>
-      <div
-        ref={content}
-        className={cx(
-          `event-content calendar-task-content focus-card${compact ? " compact" : ""}${own ? " focus-active" : ""}${focus && canStart ? " focus-available" : ""}`,
+    <div
+      ref={content}
+      className={cx(
+        `event-content calendar-task-content focus-card${compact ? " compact" : ""}${own ? " focus-active" : ""}${focus && canStart ? " focus-available" : ""}`,
+      )}
+      title={`${timeText} ${title}`}
+    >
+      <div className={cx("focus-card-main")}>
+        {priority && <PriorityBadge priority={priority} compact />}
+        {complete && (
+          <span className={cx("event-done")} aria-label="Completed">
+            ✓
+          </span>
         )}
-        title={`${timeText} ${title}`}
-      >
-        <div className={cx("focus-card-main")}>
-          {priority && <PriorityBadge priority={priority} compact />}
-          {complete && (
-            <span className={cx("event-done")} aria-label="Completed">
-              ✓
-            </span>
-          )}
-          <span className={cx("event-title")}>{title}</span>
-          {count > 0 && (
-            <span
-              className={cx("focus-clocks")}
-              aria-label={label}
-              title={label}
-            >
-              {Array.from({ length: Math.min(5, count) }, (_, i) => {
-                const fill = Math.min(1, Math.max(0, units - i));
-                return (
+        <span className={cx("event-title")}>{title}</span>
+        {count > 0 && (
+          <span className={cx("focus-clocks")} aria-label={label} title={label}>
+            {Array.from({ length: Math.min(5, count) }, (_, i) => {
+              const fill = Math.min(1, Math.max(0, units - i));
+              return (
+                <span
+                  key={i}
+                  className={cx("focus-stopwatch")}
+                  data-fill={fill}
+                  aria-hidden="true"
+                >
                   <span
-                    key={i}
-                    className={cx("focus-stopwatch")}
-                    data-fill={fill}
-                    aria-hidden="true"
-                  >
-                    <span
-                      style={
-                        {
-                          "--clock-fill": `${fill * 360}deg`,
-                          "--clock-hand":
-                            fill > 0.5
-                              ? "var(--color-event-clock-hand)"
-                              : "currentColor",
-                        } as CSSProperties
-                      }
-                    />
-                  </span>
-                );
-              })}
-              {count > 5 && (
-                <small
-                  className={cx("focus-clock-overflow")}
-                  aria-hidden="true"
-                >
-                  +{count - 5}
-                </small>
-              )}
-              {count > 3 && (
-                <small
-                  className={cx("focus-clock-mid-count")}
-                  aria-hidden="true"
-                >
-                  +{count - 3}
-                </small>
-              )}
-              {count > 2 && (
-                <small
-                  className={cx("focus-clock-narrow-count")}
-                  aria-hidden="true"
-                >
-                  +{count - 1}
-                </small>
-              )}
-            </span>
-          )}
-          {draft && <span className={cx("draft-badge")}>Draft</span>}
-        </div>
-        {compact ? (
-          repeatIndicator
-        ) : (
-          <div className={cx("focus-card-footer")}>
-            <span className={cx("focus-card-time")}>
-              {own ? time : timeText}
-            </span>
-            {!own && count > 0 && (
-              <span className={cx("focus-card-focus-label")}>· {label}</span>
+                    style={
+                      {
+                        "--clock-fill": `${fill * 360}deg`,
+                        "--clock-hand":
+                          fill > 0.5
+                            ? "var(--color-event-clock-hand)"
+                            : "currentColor",
+                      } as CSSProperties
+                    }
+                  />
+                </span>
+              );
+            })}
+            {count > 5 && (
+              <small className={cx("focus-clock-overflow")} aria-hidden="true">
+                +{count - 5}
+              </small>
             )}
-            {repeatIndicator}
-          </div>
-        )}
-        {focus && (own || canStart) && (
-          <div
-            className={cx("quick-focus fc-event-no-drag")}
-            onPointerDownCapture={(event) => {
-              // Preserve the action target instead of letting the enclosing
-              // calendar anchor take pointer focus or initiate a native drag.
-              event.preventDefault();
-              event.stopPropagation();
-              (event.target as Element).closest("button")?.focus();
-            }}
-            onMouseDownCapture={stop}
-            onTouchStartCapture={stop}
-            onClick={stop}
-            onKeyDown={stop}
-            onKeyUp={stop}
-          >
-            {own && compact && (
-              <span className={cx("quick-focus-time")}>{time}</span>
+            {count > 3 && (
+              <small className={cx("focus-clock-mid-count")} aria-hidden="true">
+                +{count - 3}
+              </small>
             )}
-            <Button
-              type="button"
-              disabled={focus.blocked}
-              aria-label={`${action} focus for ${title}${own ? "" : ` · ${minutes} min`}`}
-              title={`${action} focus${own ? "" : ` · ${minutes} min`}`}
-              onClick={() => {
-                if (own) {
-                  const change = focus.change(
-                    active.status === "paused" ? "resume" : "pause",
-                  );
-                  if (active.status === "paused") onOpenFocus?.();
-                  return change;
-                } else if (active) setConflict(true);
-                else if (task) {
-                  const start = focus.start("focus", task.id, minutes);
-                  onOpenFocus?.();
-                  return start;
-                }
-              }}
-            >
-              {own && active.status === "running" ? (
-                <Pause size={13} aria-hidden="true" />
-              ) : (
-                <Play size={13} aria-hidden="true" />
-              )}
-            </Button>
-          </div>
+            {count > 2 && (
+              <small
+                className={cx("focus-clock-narrow-count")}
+                aria-hidden="true"
+              >
+                +{count - 1}
+              </small>
+            )}
+          </span>
         )}
+        {draft && <span className={cx("draft-badge")}>Draft</span>}
       </div>
-      {conflict &&
-        createPortal(
-          <div
-            className={cx("calendar-focus-notice")}
-            role="alert"
-            onClick={stop}
-            onPointerDown={stop}
-            onKeyDown={stop}
-          >
-            <span>
-              End the current session for{" "}
-              {active?.taskTitle ||
-                (active?.kind === "focus" ? "Free focus" : "Break")}{" "}
-              before starting another task.
-            </span>
-            <Button
-              type="button"
-              onClick={() => {
+      {compact ? (
+        repeatIndicator
+      ) : (
+        <div className={cx("focus-card-footer")}>
+          <span className={cx("focus-card-time")}>{own ? time : timeText}</span>
+          {!own && count > 0 && (
+            <span className={cx("focus-card-focus-label")}>· {label}</span>
+          )}
+          {repeatIndicator}
+        </div>
+      )}
+      {focus && (own || canStart) && (
+        <div
+          className={cx("quick-focus fc-event-no-drag")}
+          onPointerDownCapture={(event) => {
+            // Preserve the action target instead of letting the enclosing
+            // calendar anchor take pointer focus or initiate a native drag.
+            event.preventDefault();
+            event.stopPropagation();
+            (event.target as Element).closest("button")?.focus();
+          }}
+          onMouseDownCapture={stop}
+          onTouchStartCapture={stop}
+          onClick={stop}
+          onKeyDown={stop}
+          onKeyUp={stop}
+        >
+          {own && compact && (
+            <span className={cx("quick-focus-time")}>{time}</span>
+          )}
+          <Button
+            type="button"
+            disabled={focus.blocked}
+            aria-label={`${action} focus for ${title}${own ? "" : ` · ${minutes} min`}`}
+            title={`${action} focus${own ? "" : ` · ${minutes} min`}`}
+            onClick={async () => {
+              if (own) {
+                const change = focus.change(
+                  active.status === "paused" ? "resume" : "pause",
+                );
+                if (active.status === "paused") onOpenFocus?.();
+                return change;
+              } else if (active) {
+                const session =
+                  active.taskTitle ||
+                  (active.kind === "focus" ? "Free focus" : "Break");
+                const openTimer = await confirm(
+                  `End the current session for ${session} before starting another task.`,
+                  {
+                    title: "Session in progress",
+                    confirmLabel: "Open current timer",
+                    cancelLabel: "Dismiss",
+                  },
+                );
+                if (openTimer) onOpenFocus?.();
+              } else if (task) {
+                const start = focus.start("focus", task.id, minutes);
                 onOpenFocus?.();
-                setConflict(false);
-              }}
-            >
-              Open current timer
-            </Button>
-            <Button type="button" onClick={() => setConflict(false)}>
-              Dismiss
-            </Button>
-          </div>,
-          document.body,
-        )}
-    </>
+                return start;
+              }
+            }}
+          >
+            {own && active.status === "running" ? (
+              <Pause size={13} aria-hidden="true" />
+            ) : (
+              <Play size={13} aria-hidden="true" />
+            )}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

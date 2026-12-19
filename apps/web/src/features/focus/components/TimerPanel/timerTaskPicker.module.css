@@ -8,7 +8,6 @@
   background: var(--color-focus-select-bg);
   color: var(--color-focus-select-text);
   border-color: var(--color-focus-select-border);
-  color-scheme: dark;
 }
 .focus-task-picker small {
   color: var(--color-focus-muted);

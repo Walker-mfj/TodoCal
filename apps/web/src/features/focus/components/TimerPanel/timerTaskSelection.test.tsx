@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { TimerPanel } from "./index";
@@ -17,6 +17,26 @@ vi.mock("@tanstack/react-query", () => ({
     return { data: [], isPending: false };
   },
 }));
+it("closes the timer once on Escape and ignores repeated or composing keys", async () => {
+  const onClose = vi.fn();
+  render(
+    <TimerPanel
+      task={null}
+      settings={{ timezone: "UTC", focusMinutes: 25 } as any}
+      focus={{ state: {}, command: {}, query: {} } as any}
+      onClose={onClose}
+      onFree={vi.fn()}
+    />,
+  );
+  const close = screen.getByRole("button", { name: /Close focus timer/ });
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(close, { key: "Escape", isComposing: true });
+  fireEvent.keyDown(close, { key: "Escape", repeat: true });
+  expect(onClose).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
 it("selects a task without a Pomodoro goal and uses its custom duration", async () => {
   const start = vi.fn();
   render(

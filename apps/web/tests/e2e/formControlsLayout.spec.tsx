@@ -4,7 +4,13 @@ import { layoutComponent, layoutStyles } from "./layoutStyles";
 
 test("form controls preserve keyboard focus and native select roles", async ({
   page,
+  browserName,
 }) => {
+  // macOS WebKit includes checkboxes in keyboard traversal with Option-Tab.
+  const tab =
+    browserName === "webkit" && process.platform === "darwin"
+      ? "Alt+Tab"
+      : "Tab";
   const { Input } = await layoutComponent<
     typeof import("../../src/shared/components/Input")
   >("/src/shared/components/Input/index.tsx");
@@ -53,7 +59,7 @@ test("form controls preserve keyboard focus and native select roles", async ({
       page.getByRole("checkbox", { name: "Sound" }),
     ];
     for (const control of controls) {
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(tab);
       await expect(control).toBeFocused();
     }
     const single = page.getByRole("combobox", { name: "Single row" });

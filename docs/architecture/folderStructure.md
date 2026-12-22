@@ -21,25 +21,35 @@
 
 ```text
 TodoCal/
-├── .github/workflows/            CI and frontend deploy
-├── api/openapi.yaml              Public REST contract; generated web types
+├── .github/workflows/            CI, deployment and performance automation
+├── api/openapi.yaml              Public REST contract
 ├── apps/
 │   ├── web/                      Next.js user interface
 │   └── api/                      Go REST API with embedded scheduler
 ├── deploy/
 │   ├── cloudflare/               Frontend build, reverse proxy, Wrangler
+│   ├── lightsail/                API deployment, host operations and backups
+│   ├── lifecycle/                Retention runbook, SQL, offline checks and rehearsal
 │   ├── README.md
 │   └── monitoring.md
 ├── docs/
 │   ├── architecture/             Cross-cutting engineering conventions
 │   └── features/                 Feature behavior and acceptance contracts
 ├── scripts/                      Integration, E2E, load, operations
+├── tests/performance/            Isolated harness, workloads, regression budgets and CI policy
 ├── compose.yaml                  Local PostgreSQL
 ├── Makefile                      Local build/test/dev entry points
 └── README.md                     Start here
 ```
 
-Only show folders with real contents. A listed `hooks/` or `types/` directory is **optional**, not a placeholder to create for every feature.
+### Generated files
+
+| Source | Regenerate from the repository root | Outputs checked in CI |
+|---|---|---|
+| [OpenAPI](../../api/openapi.yaml) | `make generate-api-types` runs the locked web generator and formatter | `apps/web/src/shared/api/apiTypes.generated.ts` |
+| Pinned IANA files in [scripts/data](../../scripts/data/) | `node scripts/generateTimezoneAliases.mjs` | `timezoneAliases.json` in `apps/api/internal/localdate/` and `apps/web/src/shared/utils/` |
+
+Commit regenerated outputs with their inputs. See [quality checks](qualityChecks.md) for drift checks.
 
 ## 3. Frontend: `apps/web`
 
@@ -54,9 +64,10 @@ apps/web/
 │   │   ├── providers.tsx         Composes global providers
 │   │   └── manifest.ts           Framework-owned PWA metadata
 │   ├── home/
-│   │   └── components/
-│   │       └── HomePage/
-│   │           └── index.tsx
+│   │   ├── components/
+│   │   │   ├── HomePage/
+│   │   │   └── OrderedTasks/     Shared by TaskListPanel and CalendarWorkspace
+│   │   └── hooks/                Workspace order and backlog
 │   ├── features/
 │   │   ├── auth/
 │   │   ├── tasks/
@@ -67,15 +78,16 @@ apps/web/
 │   │   │   │       └── index.test.tsx
 │   │   │   ├── hooks/            If needed
 │   │   │   ├── utils/
-│   │   │   ├── types/
-│   │   │   └── constants/
+│   │   │   └── types/
 │   │   ├── calendar/
 │   │   ├── focus/
 │   │   ├── analytics/
+│   │   ├── notifications/        Permission UI and hook, device validation, API types
 │   │   └── settings/
 │   └── shared/
 │       ├── api/
 │       ├── components/
+│       ├── constants/
 │       ├── hooks/
 │       ├── utils/
 │       └── styles/
@@ -137,7 +149,9 @@ app/ → home/ → features/ → shared/
 ```text
 apps/api/
 ├── cmd/
-│   └── api/main.go                API and embedded scheduler startup
+│   ├── api/main.go                API and embedded scheduler startup
+│   ├── perfhttp/                  Disposable HTTP benchmark server
+│   └── perfseed/                  Performance database fixture setup
 └── internal/
     ├── router/                    Route registration
     ├── middleware/                HTTP security, proxy, request policies
@@ -150,9 +164,11 @@ apps/api/
     │   ├── migrate.go
     │   ├── transaction.go
     │   └── migrations/            Versioned SQL up/down
-    ├── workers/                   Background execution orchestration
+    ├── workers/                   Scheduler, leadership, lifecycle batches and retries
     ├── config/                    Configuration
     ├── monitoring/                Error reporting / redaction
+    ├── diagnostics/               Logs, traces, metrics and lifecycle telemetry
+    ├── perftest/                  Go fixtures and helpers that need internal API access
     └── localdate/                 Time-zone/calendar-date helpers
 ```
 
@@ -178,7 +194,11 @@ router → controllers → services → repository → PostgreSQL
            ↕ DTO         ↕ models      ↕ database transaction
 ```
 
-**Invariant:** a multi-step operation uses **one service-managed transaction** with shared repository access. A repository must not partially commit a workflow. Idempotency receipts, account ownership, optimistic revision checks, undo, planning settlement and Focus integrity must survive refactors.
+### Transaction boundaries
+
+- A service owns the user command transaction. Repositories share that transaction and must never partially commit the command. Preserve receipts, account ownership, optimistic revisions, undo, planning settlement and Focus integrity.
+- [RunLifecycle](../../apps/api/internal/workers/lifecycle.go) owns the transaction for one bounded batch. The handler receives it so data changes, job totals and the cleanup cursor commit together.
+- [Measurement.Advance](../../apps/api/internal/repository/lifecycleMeasurement.go) runs after the read-only page transaction commits. Measurements have a separate checkpoint. On the final page the repository opens a short write transaction to remove that checkpoint and publish the result atomically.
 
 **Current implementation detail (verified):** `database.WithTx` locks the account's `settings` row using `SELECT ... FOR UPDATE`. `services.WithTx` can commit bounded catch-up batches before the final user-command transaction. Do not confuse this mechanism with a PostgreSQL advisory lock. Worker and HTTP operations follow the same service-level rules.
 
@@ -260,7 +280,7 @@ For structural changes, follow these safeguards without repeating unnecessary mi
 - Verify API/scheduler startup, migration embedding, test scripts and hosting references.
 - Confirm there are no broken imports/links, newly circular packages, or accidental UI, schema or URL changes.
 
-**Documentation tracking note:** `.gitignore` currently contains `docs/**`. Previously tracked docs remain versioned, but **new** files under `docs/` are ignored by default in a normal local `git add`. Add an explicitly intended document with `git add -f <path>` or adjust ignore exceptions in a separate reviewed change; do not indiscriminately stage old local prototypes and generated assets.
+Track maintained guides in `docs/architecture/` and `docs/features/` normally. Local drafts in `docs/specs/` and `docs/superpowers/`, prototypes in `docs/uiDemo/` and outputs in `docs/verification/` stay ignored. Keep operational runbooks next to their tools, including the [lifecycle runbook](../../deploy/lifecycle/README.md).
 
 ## 8. Practical rules for contributors
 

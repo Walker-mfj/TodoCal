@@ -271,14 +271,14 @@ the performance testing infrastructure.
 
 ## Data lifecycle
 
-Follow the [dashboard, alert and recovery runbook](data-lifecycle.md) for
+Follow the [dashboard, alert and recovery runbook](lifecycle/README.md) for
 the live acceptance status, isolated fixture checks and query templates.
-Use the [read-only SQL audit](lifecycle-audit.sql) to reconcile reported
+Use the [read-only SQL audit](lifecycle/audit.sql) to reconcile reported
 activity with committed counts.
 
 Apply migrations through 000038 before deploying this scheduler.
-Check [index readiness and staging load](lifecycle-performance.md) and
-[production activation](data-lifecycle.md#production-activation). SQL records the latest
+Check [index readiness and staging load](lifecycle/performance.md) and
+[production activation](lifecycle/README.md#production-activation). SQL records the latest
 page cutoff, blocked reasons and side-table changes separately for each
 UTC day, job and mode. These details stay in PostgreSQL.
  The leader

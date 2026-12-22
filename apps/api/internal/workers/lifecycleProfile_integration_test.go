@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Opt-in only. See deploy/lifecycle-performance.md for the two migration versions.
+// Opt-in only. See deploy/lifecycle/performance.md for the two migration versions.
 func TestLifecycleProfile(t *testing.T) {
 	if os.Getenv("LIFECYCLE_PROFILE") != "1" {
 		t.Skip("local profiling only")

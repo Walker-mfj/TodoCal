@@ -12,7 +12,12 @@ test-results/
 
 *.tsbuildinfo
 
-docs/**
+# Local design drafts, UI prototypes and verification artifacts
+/docs/specs/
+/docs/superpowers/
+/docs/uiDemo/
+/docs/verification/
+
 # Cloudflare deployment output and local secrets
 apps/web/out/
 .wrangler/

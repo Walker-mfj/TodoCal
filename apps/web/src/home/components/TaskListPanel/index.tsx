@@ -15,7 +15,7 @@ import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { ListTodo } from "lucide-react";
-import { OrderedTasks } from "./orderedTasks";
+import { OrderedTasks } from "../OrderedTasks";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type { Task, Group } from "../../../shared/api/domainTypes";
 export function TaskListPanel({

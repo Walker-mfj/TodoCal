@@ -1,4 +1,4 @@
-import type { components } from "../../../../shared/api/apiTypes.generated";
+import type { components } from "../../../shared/api/apiTypes.generated";
 
 export const subscriptionPath = "/notifications/subscriptions";
 type Enrollment = components["schemas"]["PushSubscriptionInput"];

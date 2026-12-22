@@ -128,5 +128,5 @@ The reporting loop and its delivery status do not gate cleanup.
 The existing terminal outbox cleanup keeps its own deadline. Under the
 same leadership context a separate reporting loop emits health and takes
 read-only measurements, including for paused canaries. Use the
-[release and recovery procedure](../../deploy/data-lifecycle.md) and
-[SQL audit](../../deploy/lifecycle-audit.sql) before changing modes.
+[release and recovery procedure](../../deploy/lifecycle/README.md) and
+[SQL audit](../../deploy/lifecycle/audit.sql) before changing modes.

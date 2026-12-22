@@ -683,6 +683,8 @@ test("drag tasks both ways between Without a date and the calendar, and reorder 
   await page.reload();
   await list.locator("summary").click();
   await expect(titles).toHaveText([...before].reverse());
+  await grip.press("ArrowUp");
+  await expect(titles).toHaveText(before);
 
   const title = list.getByRole("button", { name: /^Plan outline/ });
   const origin = (await title.boundingBox())!;

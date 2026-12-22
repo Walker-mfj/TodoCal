@@ -2,11 +2,12 @@
 import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask";
 import { useEffect } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import type { components } from "../../../shared/api/apiTypes.generated";
+import type {
+  NotificationPreferences,
+  NotificationState,
+} from "../types/notificationTypes";
 import type { Execute } from "../../../shared/api/apiClient";
 
-type NotificationState = components["schemas"]["NotificationState"];
-type NotificationPreferences = NotificationState["preferences"];
 // A PATCH receipt can arrive after the cached device list was evicted.
 type NotificationData =
   | NotificationState

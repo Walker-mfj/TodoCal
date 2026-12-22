@@ -2,13 +2,24 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "enabledManagers": ["github-actions", "dockerfile", "docker-compose", "gomod", "npm"],
+  "timezone": "Asia/Ho_Chi_Minh",
   "schedule": ["* * * * 1"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
   "automerge": true,
   "automergeType": "pr",
   "platformAutomerge": true,
   "automergeStrategy": "squash",
+  "packageRules": [
+    {
+      "description": "Require manual merge for major updates",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ],
   "vulnerabilityAlerts": {
     "enabled": true,
-    "schedule": ["at any time"]
+    "schedule": ["at any time"],
+    "minimumReleaseAge": "0 days"
   }
 }

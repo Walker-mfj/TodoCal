@@ -30,8 +30,8 @@ import {
   TaskScheduleFields,
   TaskRecurrenceFields,
   TaskFocusFields,
-} from "./taskEditorFields";
-import { RecurrenceScopeDialog } from "./recurrenceScopeDialog";
+} from "./TaskEditorFields";
+import { RecurrenceScopeDialog } from "./RecurrenceScopeDialog";
 export function TaskEditor({
   owner,
   zone,

@@ -1,4 +1,4 @@
-export { Calendar } from "./components/Calendar/lazyCalendar";
+export { Calendar } from "./components/Calendar/LazyCalendar";
 export {
   DailyProgress,
   DayStrip,

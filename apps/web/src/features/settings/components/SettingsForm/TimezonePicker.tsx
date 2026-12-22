@@ -7,7 +7,7 @@ import {
   canonicalTimezone,
   timezoneSearchText,
 } from "../../../../shared/utils/timezone";
-import styles from "./timezonePicker.module.css";
+import styles from "./TimezonePicker.module.css";
 const cx = bindStyles(styles);
 const commonZones = [
   "UTC",

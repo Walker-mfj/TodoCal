@@ -26,7 +26,7 @@ import { useRef, type CSSProperties } from "react";
 import { timerSounds } from "../../../focus";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
-import { TimezonePicker } from "./timezonePicker";
+import { TimezonePicker } from "./TimezonePicker";
 import {
   BrowserPermissionNotice,
   useBrowserPermission,

@@ -11,7 +11,7 @@
 | Component styling | A styled component owns a colocated `.module.css` file; no shared dumping ground for component-specific CSS |
 | Main screen | `home` composes the workspace; browser route remains `/` |
 | Backend | **Layer-first** directly under `internal`: `controllers` → `services` → `repository` |
-| File/folder names | React component folders and identifiers use **PascalCase**; primary files use `index.tsx`, `index.module.css`, and `index.test.tsx`; other custom names use camelCase |
+| File/folder names | React component folders, named component files and identifiers use **PascalCase**. Primary files use `index.tsx`, `index.module.css` and `index.test.tsx`. Other custom names use camelCase. |
 | CSS selectors | Custom CSS classes use **kebab-case** |
 | Change policy | Document boundaries before structural refactors; retain user behavior, API/URL contracts and data |
 
@@ -61,7 +61,7 @@ apps/web/
 │   ├── app/
 │   │   ├── page.tsx              / route; renders HomePage
 │   │   ├── layout.tsx
-│   │   ├── providers.tsx         Composes global providers
+│   │   ├── Providers.tsx         Composes global providers
 │   │   └── manifest.ts           Framework-owned PWA metadata
 │   ├── home/
 │   │   ├── components/
@@ -100,7 +100,9 @@ apps/web/
     └── setup.ts                   Shared test setup
 ```
 
-The workspace shell, sidebar, heading, task list, filters, progress and day details have component-owned modules under `home/components`. Task editor draft/save hooks live under `features/tasks/hooks`; Calendar event/interaction mapping stays under `features/calendar/utils`. Feature `index.ts` files form deliberate public boundaries. Import components by their folder (e.g. `@/shared/components/LoadingIndicator`). Private supporting files and scenario-specific tests retain descriptive camelCase names inside the owner folder. Do not create empty CSS or test files.
+The workspace shell, sidebar, heading, task list, filters, progress and day details have component-owned modules under `home/components`. Task editor draft/save hooks live under `features/tasks/hooks`; Calendar event/interaction mapping stays under `features/calendar/utils`. Feature `index.ts` files form deliberate public boundaries. Import components by their folder (e.g. `@/shared/components/LoadingIndicator`).
+
+Use the same base name for a named component, its CSS Module and its test (e.g. `TimerClock.tsx`, `TimerClock.module.css` and `TimerClock.test.tsx`). Helpers and scenario-specific tests retain descriptive camelCase names inside the owner folder. Do not create empty CSS or test files.
 
 ### Ownership and dependencies
 
@@ -123,7 +125,7 @@ app/ → home/ → features/ → shared/
 - **`shared` must never import `features`, `home` or `app`.** Features must not import `home` or `app`.
 - Compose cross-feature workflows in `home` where possible; avoid deep imports of private components, hooks and editor-only types across features. Prefer small props/callbacks or a stable public feature API for deliberate dependencies; avoid circular feature imports.
 - **Promote code to `shared` after real reuse, or for explicitly approved domain-neutral UI primitives:** it must have no dependency on feature-private logic. Combobox and Switch are approved reusable primitives with a single initial consumer and independent component tests. Keep Task, Calendar and Focus business-specific behavior with its owning feature.
-- Session provider and authentication hooks live in `features/auth`. Provider *wiring* stays in `app/providers.tsx`. Auth access across features may use stable public exports; do not move `useOwnedQuery` unchanged into `shared` while it imports Auth. Shared query infrastructure must not import auth just to get a session.
+- Session provider and authentication hooks live in `features/auth`. Provider *wiring* stays in `app/Providers.tsx`. Auth access across features may use stable public exports; do not move `useOwnedQuery` unchanged into `shared` while it imports Auth. Shared query infrastructure must not import auth just to get a session.
 - The server owns task state, recurrence, scheduling, Focus time and analytics. React may manage drafts, UI state and cache invalidation, not duplicate server-authoritative business rules.
 - `apiTypes.generated.ts` is generated from `api/openapi.yaml`; **never edit generated types directly**.
 
@@ -214,6 +216,7 @@ For testability, define small interfaces **at the consumer only when needed**; d
 | Custom non-component folder/file | `camelCase` | `tasks/`, `taskPayload.ts`, `taskCommands.go` |
 | React component folder | `PascalCase` | `TaskEditor/`, `LoadingIndicator/` |
 | Primary component entry | `index.tsx` | `TaskEditor/index.tsx` |
+| Named React component file | `PascalCase.tsx` | `TaskEditor/RecurrenceScopeDialog.tsx` |
 | React component / TS type | `PascalCase` identifier | `TaskEditor`, `FocusState` |
 | React hook | `useXxx` | `useFocus.ts` |
 | CSS Module | Primary component: `index.module.css` | `TimerPanel/index.module.css` |

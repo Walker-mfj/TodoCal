@@ -7,7 +7,7 @@ import {
   SkeletonStack,
 } from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./timerTaskPicker.module.css";
+import styles from "./TimerTaskPicker.module.css";
 import type { Task } from "../../../../shared/api/domainTypes";
 import type { useFocusTasks } from "../../hooks/useFocusTasks";
 const cx = bindStyles(styles);

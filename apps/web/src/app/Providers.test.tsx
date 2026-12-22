@@ -9,7 +9,7 @@ import {
   fireEvent,
   waitFor,
 } from "@testing-library/react";
-import { Providers } from "./providers";
+import { Providers } from "./Providers";
 import { useSession } from "../features/auth";
 import { useOwnedQuery } from "../features/auth";
 import { AuthScreen } from "../features/auth";

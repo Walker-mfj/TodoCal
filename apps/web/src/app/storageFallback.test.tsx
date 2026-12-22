@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryProvider } from "../shared/components/QueryProvider";
-import { Providers } from "./providers";
+import { Providers } from "./Providers";
 import { Groups, TaskEditor } from "../features/tasks";
 
 function groupEditor(owner: string) {
@@ -73,7 +73,7 @@ it("resets form values on an account change without copying the former account d
 });
 
 it("announces reload limitations accessibly when storage fails", async () => {
-  const { Providers } = await import("./providers");
+  const { Providers } = await import("./Providers");
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response("{}", { status: 401 }),
   );

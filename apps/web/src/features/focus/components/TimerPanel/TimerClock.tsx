@@ -1,6 +1,6 @@
 import { LoadingIndicator } from "../../../../shared/components/LoadingIndicator";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./timerClock.module.css";
+import styles from "./TimerClock.module.css";
 import { timerLabel } from "../../utils/clock";
 import type { FocusState } from "../../hooks/useFocus";
 const confirmingText = "Confirming completion…";

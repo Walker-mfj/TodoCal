@@ -20,8 +20,8 @@ import { taskFocusPlan } from "../../utils/taskFocusPlan";
 import type { FocusController, FocusKind } from "../../hooks/useFocus";
 import { useRemaining } from "../../hooks/useRemaining";
 import { useFocusTasks } from "../../hooks/useFocusTasks";
-import { TimerTaskPicker } from "./timerTaskPicker";
-import { TimerClock } from "./timerClock";
+import { TimerTaskPicker } from "./TimerTaskPicker";
+import { TimerClock } from "./TimerClock";
 import { TimerRecoveryActions } from "../TimerRecoveryActions";
 
 function pomodoroResult(

@@ -8,7 +8,7 @@ import {
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./taskDetailSections.module.css";
+import styles from "./TaskDetailSections.module.css";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
 import { dateLabel } from "../../../../shared/utils/dateUtils";
 import type { components } from "../../../../shared/api/apiTypes.generated";

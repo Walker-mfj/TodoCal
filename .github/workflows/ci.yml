@@ -146,7 +146,7 @@ jobs:
       - name: Read pinned linter version
         id: lint-version
         run: echo "version=$(cat scripts/tools/golangci-lint.version)" >> "$GITHUB_OUTPUT"
-      - uses: golangci/golangci-lint-action@4afd733a84b1f43292c63897423277bb7f4313a9 # v8
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           working-directory: apps/api
           version: ${{ steps.lint-version.outputs.version }}

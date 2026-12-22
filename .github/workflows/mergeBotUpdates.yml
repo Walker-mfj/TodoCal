@@ -1,9 +1,9 @@
-name: Merge bot updates
+name: Native auto-merge for bot updates
 
 on:
   workflow_run:
     workflows: [CI]
-    types: [completed]
+    types: [requested, completed]
 
 permissions: {}
 
@@ -11,7 +11,7 @@ jobs:
   merge:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.action == 'requested' || github.event.workflow_run.conclusion == 'success') &&
       github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
@@ -19,13 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pull-requests: read
+      pull-requests: write
       contents: write
       actions: write
     steps:
       # This privileged workflow never checks out or runs code from the PR.
-      - name: Merge the tested revision and start main CI
+      - name: Enable native auto-merge or verify post-merge CI
         env:
+          PHASE: ${{ github.event.action }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
@@ -35,20 +36,48 @@ jobs:
           set -euo pipefail
           # workflow_run.pull_requests can be empty. Check the live PR instead.
           pulls=$(gh api --method GET "repos/$GH_REPO/pulls" \
-            -f state=open -f base=main -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH")
-          number=$(jq -r --arg repo "$GH_REPO" --arg branch "$HEAD_BRANCH" --arg sha "$HEAD_SHA" '
-            .[] | select(.draft == false and .head.repo.full_name == $repo and
+            -f state=all -f base=main -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH")
+          pr=$(jq -c --arg repo "$GH_REPO" --arg branch "$HEAD_BRANCH" --arg sha "$HEAD_SHA" '
+            [.[] | select(.draft == false and .head.repo.full_name == $repo and
               .head.sha == $sha and .head.ref == $branch and
               ((.user.login == "dependabot[bot]" and ($branch | startswith("dependabot/"))) or
                (.user.login == "renovate[bot]" and ($branch | startswith("renovate/")))))
-            | .number' <<< "$pulls")
-          if [[ ! $number =~ ^[0-9]+$ ]]; then
-            echo "No matching open, non-draft bot PR at the tested commit."
+            ] | max_by(.number) // empty' <<< "$pulls")
+          if [[ -z $pr ]]; then
+            echo "No matching bot PR for this revision."
             exit 0
           fi
 
-          # GitHub enforces branch rules and rejects a changed head SHA.
-          gh api --method PUT "repos/$GH_REPO/pulls/$number/merge" \
-            -f sha="$HEAD_SHA" -f merge_method=squash | jq -e '.merged == true'
-          # GITHUB_TOKEN pushes do not trigger CI. Deployment awaits this run.
-          gh workflow run ci.yml --ref main
+          if [[ $PHASE == requested ]]; then
+            jq -e '.state == "open" and .auto_merge == null' <<< "$pr" || exit 0
+            # Only enable auto-merge. GitHub waits for main's required checks.
+            gh api graphql -f id="$(jq -r .node_id <<< "$pr")" -f sha="$HEAD_SHA" -f query='
+              mutation($id: ID!, $sha: GitObjectID!) {
+                enablePullRequestAutoMerge(input: {
+                  pullRequestId: $id, expectedHeadOid: $sha, mergeMethod: SQUASH
+                }) { pullRequest { number } }
+              }'
+            exit 0
+          fi
+
+          # GITHUB_TOKEN can suppress push workflows. Allow time for GitHub to
+          # finish merging, then backfill CI only for the current main commit.
+          number=$(jq -r .number <<< "$pr")
+          for attempt in {0..12}; do
+            if jq -e '.merged_at != null' <<< "$pr" >/dev/null; then
+              sha=$(jq -r .merge_commit_sha <<< "$pr")
+              sleep 10
+              [[ $(gh api "repos/$GH_REPO/commits/main" --jq .sha) == "$sha" ]] || exit 0
+              runs=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?branch=main&head_sha=$sha")
+              if jq -e '.total_count == 0' <<< "$runs"; then
+                gh workflow run ci.yml --ref main
+              fi
+              exit 0
+            fi
+            jq -e '.auto_merge != null and .state == "open"' <<< "$pr" >/dev/null || exit 0
+            if (( attempt == 12 )); then break; fi
+            sleep 5
+            pr=$(gh api "repos/$GH_REPO/pulls/$number")
+            jq -e --arg sha "$HEAD_SHA" '.head.sha == $sha and .base.ref == "main"' <<< "$pr" >/dev/null || exit 0
+          done
+          echo "::warning::Still waiting for GitHub to merge PR #$number. Verify main CI after merge."

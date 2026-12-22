@@ -12,11 +12,11 @@ const cx = bindStyles(styles);
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { taskFocusPlan } from "../../../../shared/utils/taskSchedule";
 import { today } from "../../../../shared/utils/dateUtils";
 import type { Task, Settings } from "../../../../shared/api/domainTypes";
 import { useOwnedQuery } from "../../../auth";
 import { kindLabel } from "../../utils/clock";
+import { taskFocusPlan } from "../../utils/taskFocusPlan";
 import type { FocusController, FocusKind } from "../../hooks/useFocus";
 import { useRemaining } from "../../hooks/useRemaining";
 import { useFocusTasks } from "../../hooks/useFocusTasks";

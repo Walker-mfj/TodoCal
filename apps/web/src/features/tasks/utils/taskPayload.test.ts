@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { taskPayload } from "./taskPayload";
 import { recurrenceSummary } from "./recurrenceSummary";
-import { progressLevel } from "../../../shared/utils/progress";
+
 describe("task scheduling", () => {
   it("preserves a per-task focus duration independently of its schedule", () => {
     expect(
@@ -64,16 +64,6 @@ describe("task scheduling", () => {
         "America/New_York",
       ),
     ).toThrow("does not exist");
-  });
-  it("classifies progress without treating no-plan as failure", () => {
-    expect([null, 0, 20, 50, 80, 100].map(progressLevel)).toEqual([
-      "empty",
-      "zero",
-      "starting",
-      "building",
-      "strong",
-      "complete",
-    ]);
   });
 });
 

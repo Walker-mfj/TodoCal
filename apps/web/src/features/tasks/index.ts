@@ -6,3 +6,5 @@ export { RecoveryToast } from "./components/RecoveryToast";
 export type { RecoveryItem } from "./components/RecoveryToast";
 export type { Draft } from "./types/taskTypes";
 export { taskMutationOptions, type TaskWrite } from "./utils/taskMutation";
+export { useTaskList, useTaskGroups, useFetchTask } from "./hooks/useTaskList";
+export { useTaskCompletion } from "./hooks/useTaskCompletion";

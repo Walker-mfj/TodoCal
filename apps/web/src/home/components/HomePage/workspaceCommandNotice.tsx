@@ -1,29 +1,20 @@
 "use client";
 import { Button } from "../../../shared/components/Button";
 import { ToastNotice } from "../../../shared/components/Toast";
-import type { UseMutationResult } from "@tanstack/react-query";
-import type { TaskWrite } from "../../../features/tasks";
-import {
-  errorMessage,
-  isDefinitiveRejection,
-} from "../../../shared/api/apiClient";
+import type { useTaskCompletion } from "../../../features/tasks";
 
 export function WorkspaceCommandNotice({
   message,
-  mutation,
+  notice,
   connected,
-  onRetry,
   onDismiss,
 }: {
   message: string;
-  mutation: UseMutationResult<unknown, Error, TaskWrite>;
+  notice: ReturnType<typeof useTaskCompletion>["notice"];
   connected: boolean;
-  onRetry: () => void | Promise<unknown>;
   onDismiss: () => void;
 }) {
-  const retrying = mutation.isPending && !!mutation.variables.retry;
-  const uncertain = mutation.isError && !isDefinitiveRejection(mutation.error);
-  const error = mutation.isError ? errorMessage(mutation.error) : "";
+  const { error, retrying, uncertain } = notice;
   if (!retrying && !message && !error) return null;
   return (
     <ToastNotice
@@ -38,13 +29,16 @@ export function WorkspaceCommandNotice({
       dismissible={!uncertain}
       duration={retrying || uncertain ? 0 : undefined}
       resetKey={retrying ? undefined : message || error}
-      onDismiss={onDismiss}
+      onDismiss={() => {
+        onDismiss();
+        notice.dismiss();
+      }}
     >
       {retrying ? "Confirming the previous request…" : message || error}
       {(retrying || uncertain) && (
         <Button
-          disabled={!connected || mutation.isPending}
-          onClick={onRetry}
+          disabled={!connected || retrying}
+          onClick={notice.retry}
           loading={retrying}
         >
           Retry request

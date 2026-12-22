@@ -110,3 +110,35 @@ export function submittedDraft(body: WorkspaceBody): WorkspaceDraft {
     notifications: { ...notifications, revision: notificationRevision },
   };
 }
+
+export function sameSettings(
+  a: WorkspaceDraft["settings"],
+  b: WorkspaceDraft["settings"],
+) {
+  return (
+    a.appearance === b.appearance &&
+    a.timezone === b.timezone &&
+    a.focusMinutes === b.focusMinutes &&
+    a.shortBreakMinutes === b.shortBreakMinutes &&
+    a.longBreakMinutes === b.longBreakMinutes &&
+    !!a.autoHideRecurring === !!b.autoHideRecurring &&
+    a.sound === b.sound &&
+    (a.timerSound ?? "classic") === (b.timerSound ?? "classic") &&
+    (a.soundVolume ?? 75) === (b.soundVolume ?? 75)
+  );
+}
+
+export function sameNotifications(
+  a: WorkspaceDraft["notifications"],
+  b: WorkspaceDraft["notifications"],
+) {
+  return (
+    a.taskStart === b.taskStart &&
+    a.deadline === b.deadline &&
+    a.focusComplete === b.focusComplete &&
+    a.breakComplete === b.breakComplete &&
+    a.leadMinutes === b.leadMinutes &&
+    a.quietStart === b.quietStart &&
+    a.quietEnd === b.quietEnd
+  );
+}

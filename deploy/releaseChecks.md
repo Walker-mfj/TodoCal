@@ -8,7 +8,7 @@ PR and production summaries compare the checkout with the review base or first p
 
 This release adds **000039**, a concurrent index on auth attempts. Plan a writer interruption. The host stops the old writer, runs the existing backup step (1800 s limit), migrates (180 s limit), starts the new slot and verifies proxy readiness. Install the reviewed blueGreen.py on the host during a quiet deployment window for the new phase timings. Measure external readiness separately. Check schema_migrations for version and dirty state and pg_index for indisvalid and indisready before resuming a held deployment. Follow [migration recovery](lightsail/blueGreen.md#schema-changes). Never assume a binary rollback can reverse committed data changes. Split large changes into compatible expansion, bounded backfill and later removal.
 
-Actions and API base images are pinned. Review the weekly Dependabot PRs against upstream releases. The publisher checks a newly built image before pushing or promoting it. An identical API tree and fingerprint can still reuse an existing tested digest.
+Actions and API base images are pinned. Renovate checks for routine updates on Mondays (UTC) and requests GitHub squash auto-merge once required checks pass. Check the Renovate dashboard for blocked upgrades and Dependabot alerts for vulnerabilities. The publisher checks a newly built image before pushing or promoting it. An identical API tree and fingerprint can still reuse an existing tested digest.
 
 ## Local evidence and limits
 

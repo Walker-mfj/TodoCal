@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"focuscalendar/internal/config"
 	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/repository"
 	"github.com/jackc/pgx/v5"
@@ -23,7 +24,7 @@ func TestLifecycleTelemetry(t *testing.T) {
 	defer slog.SetDefault(old)
 	now := time.Now().UTC().Truncate(24 * time.Hour).Add(48 * time.Hour)
 	ctx := t.Context()
-	s := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{Jobs: map[string]RetentionPolicy{"undo": {Mode: "dry_run", BatchSize: 5}}}, Handlers: map[string]LifecycleHandler{"undo": func(_ context.Context, _ pgx.Tx, _ time.Time, _ BatchPolicy, cursor string) (BatchResult, error) {
+	s := &LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Retention: config.RetentionConfig{Jobs: map[string]config.RetentionPolicy{"undo": {Mode: "dry_run", BatchSize: 5}}}, Handlers: map[string]LifecycleHandler{"undo": func(_ context.Context, _ pgx.Tx, _ time.Time, _ BatchPolicy, cursor string) (BatchResult, error) {
 		return BatchResult{Scanned: 2, Eligible: 1, Blocked: 1, More: cursor == "", NextCursor: "private"}, nil
 	}}}
 	exec("UPDATE lifecycle_jobs SET mode='dry_run' WHERE job='undo'")
@@ -42,11 +43,12 @@ func TestLifecycleTelemetry(t *testing.T) {
 		t.Fatal(err, ok)
 	}
 	exec("UPDATE notification_maintenance SET next_run_at=$1", now)
-	if err := s.cleanup(ctx); err != nil {
+	schedule := &NotificationSchedule{Pool: pool, Now: s.Now, Lifecycle: s}
+	if err := schedule.Run(ctx, Cleanup); err != nil {
 		t.Fatal(err)
 	}
 	exec("UPDATE lifecycle_jobs SET mode='apply',canary_limit=0,canary_used=0 WHERE job='tasks'")
-	restarted := &NotificationSchedule{Pool: pool, Now: s.Now, Retention: s.Retention, Handlers: s.Handlers}
+	restarted := &LifecycleRunner{Pool: pool, Now: s.Now, Retention: s.Retention, Handlers: s.Handlers}
 	restarted.reportLifecycle(ctx, true, 1<<30)
 	if bytes.Contains(buf.Bytes(), []byte("private")) {
 		t.Fatal("cursor leaked")
@@ -141,7 +143,7 @@ func TestLifecyclePausedMeasurementAndRollover(t *testing.T) {
 	exec("UPDATE lifecycle_jobs SET mode='apply' WHERE job='undo'")
 	exec("UPDATE lifecycle_jobs SET consecutive_failures=3 WHERE job='undo'")
 	pages := 0
-	s := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{Jobs: map[string]RetentionPolicy{"undo": {Mode: "apply", TTL: 24 * time.Hour, BatchSize: 3}}}, Handlers: map[string]LifecycleHandler{"undo": func(ctx context.Context, tx pgx.Tx, at time.Time, p BatchPolicy, cursor string) (BatchResult, error) {
+	s := &LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Retention: config.RetentionConfig{Jobs: map[string]config.RetentionPolicy{"undo": {Mode: "apply", TTL: 24 * time.Hour, BatchSize: 3}}}, Handlers: map[string]LifecycleHandler{"undo": func(ctx context.Context, tx pgx.Tx, at time.Time, p BatchPolicy, cursor string) (BatchResult, error) {
 		if p.Mode == "apply" {
 			return BatchResult{Scanned: 1, Eligible: 1, Deleted: 1, More: cursor == "", NextCursor: "cleanup"}, nil
 		}
@@ -196,8 +198,8 @@ func TestLifecycleAudit(t *testing.T) {
 	now := time.Now().UTC().Truncate(24 * time.Hour).Add(36 * time.Hour)
 	cutoff := now.Add(-720 * time.Hour)
 	ctx := t.Context()
-	s := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now },
-		Retention: RetentionConfig{ApplyEnabled: true, RestoreEnabled: true, Jobs: map[string]RetentionPolicy{"tasks": {Mode: "apply", BatchSize: 5, TTL: 720 * time.Hour}}},
+	s := &LifecycleRunner{Pool: pool, Now: func() time.Time { return now },
+		Retention: config.RetentionConfig{ApplyEnabled: true, RestoreEnabled: true, Jobs: map[string]config.RetentionPolicy{"tasks": {Mode: "apply", BatchSize: 5, TTL: 720 * time.Hour}}},
 		Handlers: map[string]LifecycleHandler{"tasks": func(_ context.Context, _ pgx.Tx, _ time.Time, _ BatchPolicy, cursor string) (BatchResult, error) {
 			return BatchResult{Scanned: 2, Eligible: 1, Deleted: 1, Blocked: 1, More: cursor == "", NextCursor: "private",
 				ByTable: map[string]int64{"task_events": 3}, Reasons: map[string]int64{"focus": 1}}, nil

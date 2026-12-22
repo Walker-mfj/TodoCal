@@ -48,8 +48,16 @@ func SaveSeriesStopUndo(ctx context.Context, db DBTX, userID string, seriesID st
  WHERE user_id=$1 AND id=$2`, userID, seriesID, undo, now)
 }
 
-func ReadSeries(ctx context.Context, db DBTX, userID string, seriesID string, resultID *string, resultRaw *[]byte, resultGroup **string, resultCadence *string, resultIntervalDays *int, resultEndDate **string, resultStoppedAfter **string, resultRevision *int64, resultCreatedAt *time.Time, resultScheduleOffset *int, resultOffset **int, resultDeadlineTime **string) error {
-	return db.QueryRow(ctx, `SELECT id::text,template,group_id::text,cadence,interval_days,end_date::text,stopped_after::text,revision,created_at,schedule_offset_days,deadline_offset,deadline_time FROM recurrence_series WHERE user_id=$1 AND id=$2`, userID, seriesID).Scan(resultID, resultRaw, resultGroup, resultCadence, resultIntervalDays, resultEndDate, resultStoppedAfter, resultRevision, resultCreatedAt, resultScheduleOffset, resultOffset, resultDeadlineTime)
+func ReadSeries(ctx context.Context, db DBTX, userID, seriesID string) (models.Series, error) {
+	var sr models.Series
+	var group *string
+	err := db.QueryRow(ctx, `SELECT id::text,template,group_id::text,cadence,interval_days,end_date::text,stopped_after::text,
+ revision,created_at,schedule_offset_days,deadline_offset,deadline_time,original_cutoff::text,timezone
+ FROM recurrence_series WHERE user_id=$1 AND id=$2`, userID, seriesID).Scan(
+		&sr.ID, &sr.Task, &group, &sr.Cadence, &sr.IntervalDays, &sr.EndDate, &sr.StoppedAfter,
+		&sr.Revision, &sr.CreatedAt, &sr.ScheduleOffset, &sr.Offset, &sr.DeadlineTime, &sr.OriginalCutoff, &sr.Timezone)
+	sr.Task.GroupID = group
+	return sr, err
 }
 
 func ListEditableOccurrences(ctx context.Context, db DBTX, userID string, seriesID string, today string, zone string) ([]models.Task, error) {

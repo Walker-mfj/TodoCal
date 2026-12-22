@@ -67,7 +67,7 @@ apps/web/
 │   │   ├── components/
 │   │   │   ├── HomePage/
 │   │   │   └── OrderedTasks/     Shared by TaskListPanel and CalendarWorkspace
-│   │   └── hooks/                Workspace order and backlog
+│   │   └── hooks/                Panels, draft recovery, navigation, order and backlog
 │   ├── features/
 │   │   ├── auth/
 │   │   ├── tasks/
@@ -76,14 +76,14 @@ apps/web/
 │   │   │   │       ├── index.tsx
 │   │   │   │       ├── index.module.css
 │   │   │   │       └── index.test.tsx
-│   │   │   ├── hooks/            If needed
+│   │   │   ├── hooks/            Task queries, completion, visibility and editor commands
 │   │   │   ├── utils/
 │   │   │   └── types/
-│   │   ├── calendar/
+│   │   ├── calendar/             Range queries, schedule changes and Undo
 │   │   ├── focus/
-│   │   ├── analytics/
+│   │   ├── analytics/            Day and period reports
 │   │   ├── notifications/        Permission UI and hook, device validation, API types
-│   │   └── settings/
+│   │   └── settings/             Workspace save and recovery, auto-hide, sound preview
 │   └── shared/
 │       ├── api/
 │       ├── components/
@@ -172,7 +172,9 @@ apps/api/
     └── localdate/                 Time-zone/calendar-date helpers
 ```
 
-Recurrence is split into `recurrenceCreation`, `recurrenceMaterialization`, `recurrenceEditing` and `recurrenceStopping`; planning uses `planningReport`, `planningSnapshot` and `planningSettlement`. Task validation/lifecycle/events and Focus settlement are separated within the same `services` package. Exported entry points and transaction ownership remain unchanged.
+Recurrence creation, materialization, editing and stopping live in separate files in `services/`. Planning uses `planningReport`, `planningSnapshot` and `planningSettlement`. Task validation, lifecycle, events and Focus settlement also have separate workflows in this package.
+
+For refresh, history, recurrence, notification delivery and restore expiry, follow the service into the corresponding repository for SQL and row mapping. Service code chooses the order of operations. For example, [Refresh](../../apps/api/internal/services/authRefresh.go) locks the session before reading its token through [authRefreshRepository](../../apps/api/internal/repository/authRefreshRepository.go). Infrastructure SQL stays with the code responsible for advisory locks, schedule wakeups, transaction timeouts and database size reporting.
 
 ### Layer responsibilities
 
@@ -197,7 +199,8 @@ router → controllers → services → repository → PostgreSQL
 ### Transaction boundaries
 
 - A service owns the user command transaction. Repositories share that transaction and must never partially commit the command. Preserve receipts, account ownership, optimistic revisions, undo, planning settlement and Focus integrity.
-- [RunLifecycle](../../apps/api/internal/workers/lifecycle.go) owns the transaction for one bounded batch. The handler receives it so data changes, job totals and the cleanup cursor commit together.
+- [LoadRetention](../../apps/api/internal/config/retention.go) reads and validates startup policy. The scheduler delegates lifecycle deadlines and retries to [LifecycleRunner](../../apps/api/internal/workers/lifecycleRunner.go). Its `RunLifecycle` method opens one transaction per page and passes it to the [registered handler](../../apps/api/internal/workers/lifecycle.go).
+- [PurgeTaskPage](../../apps/api/internal/services/taskPurge.go) checks restore policy, locks the account for apply, assesses candidates and calls [task purge SQL](../../apps/api/internal/repository/taskPurge.go). Task changes, canary usage, job totals and the cursor commit together. Dry runs can record progress while leaving business rows untouched.
 - [Measurement.Advance](../../apps/api/internal/repository/lifecycleMeasurement.go) runs after the read-only page transaction commits. Measurements have a separate checkpoint. On the final page the repository opens a short write transaction to remove that checkpoint and publish the result atomically.
 
 **Current implementation detail (verified):** `database.WithTx` locks the account's `settings` row using `SELECT ... FOR UPDATE`. `services.WithTx` can commit bounded catch-up batches before the final user-command transaction. Do not confuse this mechanism with a PostgreSQL advisory lock. Worker and HTTP operations follow the same service-level rules.

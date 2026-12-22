@@ -44,23 +44,6 @@ func followingSeries(ctx context.Context, tx pgx.Tx, user, zone string, now time
 	return sr, nil
 }
 
-func tailTasks(ctx context.Context, tx pgx.Tx, user, id, cutoff string) ([]Task, error) {
-	rows, err := tx.Query(ctx, repository.ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date >= $3::date`)+` ORDER BY original_occurrence_date`, user, id, cutoff)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []Task
-	for rows.Next() {
-		t, e := repository.ScanTask(rows)
-		if e != nil {
-			return nil, e
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
-}
-
 func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time, selected Task, in TaskInput, revision int64, fields map[string]json.RawMessage, endpoints ...*time.Time) (Task, error) {
 	sr, err := followingSeries(ctx, tx, user, zone, now, selected, revision)
 	if err != nil {
@@ -90,7 +73,7 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		return Task{}, err
 	}
 	cutoff := *selected.OriginalOccurrenceDate
-	affected, err := tailTasks(ctx, tx, user, sr.ID, cutoff)
+	affected, err := repository.TailTasks(ctx, tx, user, sr.ID, cutoff)
 	if err != nil {
 		return Task{}, err
 	}
@@ -101,11 +84,11 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		return Task{}, Invalid("This and following cannot move repetitions into the past")
 	}
 	// A protected selected task cannot represent an edit which leaves it unchanged.
-	states, err := tailEditStates(ctx, tx, user, sr.ID, cutoff)
+	states, err := repository.TailEditStates(ctx, tx, user, sr.ID, cutoff)
 	if err != nil {
 		return Task{}, err
 	}
-	if selected.Status == "complete" || states[selected.ID].protected {
+	if selected.Status == "complete" || states[selected.ID].Protected {
 		return Task{}, Invalid("Completed or focused occurrences can only be edited individually")
 	}
 	template := applyFields(sr.Task, in, fields)
@@ -168,7 +151,7 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		}
 	}
 	raw, _ := json.Marshal(template)
-	_, err = tx.Exec(ctx, `INSERT INTO recurrence_series(user_id,id,template,group_id,start_date,cadence,interval_days,end_date,stopped_after,deadline_offset,deadline_time,created_at,schedule_offset_days,original_cutoff,timezone) SELECT user_id,$3,$4,$5,$6,cadence,interval_days,end_date,stopped_after,$7,$8,$9,$10,original_cutoff,timezone FROM recurrence_series WHERE user_id=$1 AND id=$2`, user, sr.ID, newID, raw, template.GroupID, cutoff, deadlineOffset, deadlineTime, now, offset)
+	err = repository.InsertFollowingSeries(ctx, tx, user, sr.ID, newID, raw, template.GroupID, cutoff, deadlineOffset, deadlineTime, now, offset)
 	if err != nil {
 		return Task{}, err
 	}
@@ -178,21 +161,21 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 			d := localdate.Add(*rule.EndDate, -offset)
 			endOriginal = &d
 		}
-		_, err = tx.Exec(ctx, `UPDATE recurrence_series SET cadence=$3,interval_days=$4,end_date=$5 WHERE user_id=$1 AND id=$2`, user, newID, rule.Cadence, rule.IntervalDays, endOriginal)
+		err = repository.UpdateSeriesCadence(ctx, tx, user, newID, rule.Cadence, rule.IntervalDays, endOriginal)
 		if err != nil {
 			return Task{}, err
 		}
 	}
-	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,revision=revision+1,stop_undo=NULL,stop_undo_expires_at=NULL WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff)
+	err = repository.SetSeriesCutoff(ctx, tx, user, sr.ID, &cutoff)
 	if err != nil {
 		return Task{}, err
 	}
 	// Move ownership, not identity. This includes deleted slots and history-bearing tasks.
-	_, err = tx.Exec(ctx, `UPDATE tasks SET series_id=$4,revision=revision+1 WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date >= $3::date`, user, sr.ID, cutoff, newID)
+	err = repository.MoveTailTasks(ctx, tx, user, sr.ID, cutoff, newID)
 	if err != nil {
 		return Task{}, err
 	}
-	_, err = tx.Exec(ctx, `UPDATE recurrence_exceptions SET series_id=$4 WHERE user_id=$1 AND series_id=$2 AND original_occurrence_date >= $3::date`, user, sr.ID, cutoff, newID)
+	err = repository.MoveTailExceptions(ctx, tx, user, sr.ID, cutoff, newID)
 	if err != nil {
 		return Task{}, err
 	}
@@ -209,19 +192,19 @@ func UpdateFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		old.Revision++
 		reparented = append(reparented, taskChange{Before: &before, After: old, Kind: "series_reparented", Zone: zone, At: now, AdjustHistory: true})
 		state := states[old.ID]
-		if old.Status == "complete" || old.ScheduledDate == nil || *old.ScheduledDate < today || state.protected {
+		if old.Status == "complete" || old.ScheduledDate == nil || *old.ScheduledDate < today || state.Protected {
 			continue
 		}
 		matchesRule := localdate.Days(cutoff, *old.OriginalOccurrenceDate)%rule.IntervalDays == 0 &&
 			(rule.EndDate == nil || localdate.Add(*old.OriginalOccurrenceDate, offset) <= *rule.EndDate)
 		if old.DeletedAt != nil {
 			// Only slots excluded by an earlier rule can return automatically.
-			if !changesRule || !matchesRule || state.exception != "rule_excluded" {
+			if !changesRule || !matchesRule || state.Exception != "rule_excluded" {
 				continue
 			}
 			restore = append(restore, old)
 		} else if changesRule && !matchesRule {
-			if state.exception != "moved" {
+			if state.Exception != "moved" {
 				excluded = append(excluded, old)
 			}
 			continue
@@ -326,11 +309,7 @@ func DeleteFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 	if err != nil {
 		return nil, err
 	}
-	undo := tailUndo{Kind: "following", Tasks: map[string]int64{}}
-	err = tx.QueryRow(ctx, `SELECT original_cutoff::text FROM recurrence_series WHERE user_id=$1 AND id=$2`, user, sr.ID).Scan(&undo.PreviousCutoff)
-	if err != nil {
-		return nil, err
-	}
+	undo := tailUndo{Kind: "following", Tasks: map[string]int64{}, PreviousCutoff: sr.OriginalCutoff}
 	for _, t := range tasks {
 		if t.Status == "complete" && !confirmCompleted {
 			return nil, Invalid("Confirm deletion of completed future occurrences; their history will be retained")
@@ -341,8 +320,6 @@ func DeleteFollowing(ctx context.Context, tx pgx.Tx, user, zone string, now time
 		return nil, err
 	}
 	raw, _ := json.Marshal(undo)
-	_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,revision=revision+1,stop_undo=$4,
- stop_undo_expires_at=(SELECT greatest(started_at,$5::timestamptz)+interval '720 hours' FROM restore_policy)
- WHERE user_id=$1 AND id=$2`, user, sr.ID, cutoff, raw, now)
+	err = repository.SaveTailStop(ctx, tx, user, sr.ID, cutoff, raw, now)
 	return map[string]any{"ok": true, "revision": selected.Revision + 1, "seriesId": sr.ID, "seriesRevision": sr.Revision + 1}, err
 }

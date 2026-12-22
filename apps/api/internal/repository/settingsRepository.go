@@ -21,3 +21,9 @@ func UpdateSettings(ctx context.Context, db DBTX, userID string, zone string, ap
 func TimezoneSupported(ctx context.Context, db DBTX, zone string, supported *bool) error {
 	return db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name=$1)`, zone).Scan(supported)
 }
+
+func AccountTimezone(ctx context.Context, db DBTX, user string) (string, error) {
+	var zone string
+	err := db.QueryRow(ctx, `SELECT timezone FROM settings WHERE user_id=$1`, user).Scan(&zone)
+	return zone, err
+}

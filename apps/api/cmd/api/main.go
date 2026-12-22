@@ -65,7 +65,7 @@ func run() error {
 		slog.Info("migrations applied")
 		return nil
 	}
-	retention, err := workers.LoadRetention(os.Getenv)
+	retention, err := config.LoadRetention(os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,8 @@ func run() error {
 		return errors.New("invalid Web Push configuration")
 	}
 	notifications := services.NotificationWorker{Pool: pool, Now: time.Now, Sender: sender, EnforceLateness: true}
-	schedule := &workers.NotificationSchedule{Pool: pool, Now: time.Now, Notifications: notifications, Retention: retention, Handlers: workers.LifecycleHandlers()}
+	lifecycle := &workers.LifecycleRunner{Pool: pool, Now: time.Now, Retention: retention, Handlers: workers.LifecycleHandlers()}
+	schedule := &workers.NotificationSchedule{Pool: pool, Now: time.Now, Notifications: notifications, Lifecycle: lifecycle}
 	scheduler := workers.NewScheduler(schedule)
 	runLeader := func(ctx context.Context) {
 		if enabled {
@@ -85,7 +86,7 @@ func run() error {
 			}
 			statsCtx, cancel := context.WithCancel(ctx)
 			done := make(chan struct{})
-			go func() { defer close(done); schedule.RunLifecycleStats(statsCtx, budget) }()
+			go func() { defer close(done); lifecycle.RunLifecycleStats(statsCtx, budget) }()
 			defer func() { cancel(); <-done }()
 		}
 		scheduler.Run(ctx)

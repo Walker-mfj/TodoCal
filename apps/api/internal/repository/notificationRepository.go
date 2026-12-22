@@ -4,9 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"time"
+
 	"focuscalendar/internal/models"
 	"github.com/jackc/pgx/v5"
-	"time"
 )
 
 func NotificationPreferences(ctx context.Context, tx pgx.Tx, user string) (models.NotificationPreferences, error) {
@@ -46,4 +47,37 @@ func ListPushDevices(ctx context.Context, tx pgx.Tx, user, session string, now t
 		d.EndpointHash = hex.EncodeToString(hash[:])
 		return d, nil
 	})
+}
+
+func RevokeOtherBrowserAccounts(ctx context.Context, db DBTX, browserID, userID string, now time.Time) error {
+	_, err := db.Exec(ctx, `UPDATE push_subscriptions p SET revoked_at=$3 FROM auth_sessions a WHERE p.session_id=a.id AND a.browser_id=$1::uuid AND p.user_id<>$2 AND p.revoked_at IS NULL`, browserID, userID, now)
+	return err
+}
+
+func RebindBrowserSubscriptions(ctx context.Context, db DBTX, id, userID, browserID string) error {
+	_, err := db.Exec(ctx, `UPDATE push_subscriptions p SET session_id=$1 FROM auth_sessions a WHERE p.session_id=a.id AND p.user_id=$2 AND a.browser_id=$3::uuid AND a.revoked_at IS NULL AND p.revoked_at IS NULL`, id, userID, browserID)
+	return err
+}
+
+func CountOtherPushDevices(ctx context.Context, db DBTX, user, endpoint string) (int, error) {
+	var count int
+	err := db.QueryRow(ctx, `SELECT count(*) FROM push_subscriptions s JOIN auth_sessions a ON a.id=s.session_id
+ WHERE s.user_id=$1 AND s.revoked_at IS NULL AND a.revoked_at IS NULL AND s.endpoint<>$2`, user, endpoint).Scan(&count)
+	return count, err
+}
+
+func DeletePushEndpoint(ctx context.Context, db DBTX, endpoint string) error {
+	_, err := db.Exec(ctx, "DELETE FROM push_subscriptions WHERE endpoint=$1", endpoint)
+	return err
+}
+
+func InsertPushSubscription(ctx context.Context, db DBTX, id, user, session string, in models.PushInput, now time.Time) error {
+	_, err := db.Exec(ctx, `INSERT INTO push_subscriptions(id,user_id,session_id,endpoint,p256dh,auth,created_at,device_name)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, id, user, session, in.Endpoint, in.Keys.P256dh, in.Keys.Auth, now, in.DeviceName)
+	return err
+}
+
+func RevokePushDevice(ctx context.Context, db DBTX, id, user string, now time.Time) (bool, error) {
+	tag, err := db.Exec(ctx, "UPDATE push_subscriptions SET revoked_at=$3 WHERE id=$1 AND user_id=$2", id, user, now)
+	return tag.RowsAffected() != 0, err
 }

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"iter"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,14 +35,49 @@ func ReadRetentionTask(ctx context.Context, tx pgx.Tx, user, id string) (Retenti
 	return t, err
 }
 
-func RetentionStopGroups(ctx context.Context, tx pgx.Tx, user string) (pgx.Rows, error) {
-	return tx.Query(ctx, `SELECT stop_undo,stop_undo_expires_at FROM recurrence_series
+type RetentionStopGroup struct {
+	Undo    []byte
+	Expires *time.Time
+}
+
+type RetentionEvent struct {
+	Kind       string
+	At         time.Time
+	Historical bool
+	State      []byte
+}
+
+func RetentionStopGroups(ctx context.Context, tx pgx.Tx, user string) iter.Seq2[RetentionStopGroup, error] {
+	return retentionRows[RetentionStopGroup](ctx, tx, `SELECT stop_undo,stop_undo_expires_at FROM recurrence_series
  WHERE user_id=$1 AND (stop_undo IS NOT NULL OR stop_undo_expires_at IS NOT NULL)`, user)
 }
 
-func RetentionEvents(ctx context.Context, tx pgx.Tx, user, id string) (pgx.Rows, error) {
-	return tx.Query(ctx, `SELECT kind,occurred_at,historical_adjustment,
+func RetentionEvents(ctx context.Context, tx pgx.Tx, user, id string) iter.Seq2[RetentionEvent, error] {
+	return retentionRows[RetentionEvent](ctx, tx, `SELECT kind,occurred_at,historical_adjustment,
  CASE WHEN after_state ?& ARRAY['id','revision','scheduledDate'] THEN after_state END
  FROM task_events
  WHERE user_id=$1 AND task_id=$2`, user, id)
+}
+
+// Stream potentially large histories. A decision can stop the scan early,
+// so release the rows before the next query on the same transaction.
+func retentionRows[T any](ctx context.Context, tx pgx.Tx, query string, args ...any) iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		var zero T
+		rows, err := tx.Query(ctx, query, args...)
+		if err != nil {
+			yield(zero, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			row, err := pgx.RowToStructByPos[T](rows)
+			if !yield(row, err) || err != nil {
+				return
+			}
+		}
+		if err := rows.Err(); err != nil {
+			yield(zero, err)
+		}
+	}
 }

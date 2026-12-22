@@ -7,9 +7,11 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"focuscalendar/internal/database"
-	"github.com/jackc/pgx/v5"
 	"time"
+
+	"focuscalendar/internal/database"
+	"focuscalendar/internal/repository"
+	"github.com/jackc/pgx/v5"
 )
 
 // Refresh rotates credentials while retaining the family identity used for
@@ -21,15 +23,9 @@ func (s *Auth) Refresh(ctx context.Context, token string) (SessionResult, error)
 		return SessionResult{}, err
 	}
 	defer database.Rollback(ctx, tx)
-	var out SessionResult
-	var id string
-	var expires time.Time
-	var revoked, consumed *time.Time
-	var response []byte
+	hash := tokenHash(token)
 	// Lock the family before the token. Concurrent refreshes serialize here.
-	err = tx.QueryRow(ctx, `SELECT a.id::text,u.id::text,u.email,a.refresh_expires_at,a.revoked_at,COALESCE(a.browser_id::text,'')
- FROM auth_sessions a JOIN auth_refresh_tokens t ON t.session_id=a.id JOIN users u ON u.id=a.user_id
- WHERE t.token_hash=$1 FOR UPDATE OF a`, tokenHash(token)).Scan(&id, &out.User.ID, &out.User.Email, &expires, &revoked, &out.BrowserID)
+	family, err := repository.LockRefreshFamily(ctx, tx, hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SessionResult{}, denied
 	}
@@ -37,17 +33,19 @@ func (s *Auth) Refresh(ctx context.Context, token string) (SessionResult, error)
 		return SessionResult{}, err
 	}
 	now := s.Now()
-	if revoked != nil || !expires.After(now) {
+	if family.Revoked != nil || !family.Expires.After(now) {
 		return SessionResult{}, denied
 	}
-	err = tx.QueryRow(ctx, "SELECT consumed_at,retry_response FROM auth_refresh_tokens WHERE token_hash=$1", tokenHash(token)).Scan(&consumed, &response)
+	id := family.ID
+	out := SessionResult{User: family.User, BrowserID: family.BrowserID}
+	consumed, response, err := repository.ReadRefreshToken(ctx, tx, hash)
 	if err != nil {
 		return SessionResult{}, err
 	}
 	// Brief bounded grace supports parallel tabs and retry after a lost response.
 	// Never extend the grace of a consumed token.
 	if consumed != nil && !consumed.Add(30*time.Second).After(now) {
-		_, err = tx.Exec(ctx, "UPDATE auth_sessions SET revoked_at=$2 WHERE id=$1", id, now)
+		_, err = repository.RevokeSession(ctx, tx, now, id, family.User.ID)
 		if err == nil {
 			err = database.Commit(ctx, tx)
 		}
@@ -73,8 +71,7 @@ func (s *Auth) Refresh(ctx context.Context, token string) (SessionResult, error)
 	// Do not rotate the successor while its predecessor's responses may still
 	// be in flight. This window is fixed by the original consumption time;
 	// retries do not extend either the window or the idle expiry.
-	var lastRotation *time.Time
-	err = tx.QueryRow(ctx, "SELECT max(consumed_at) FROM auth_refresh_tokens WHERE session_id=$1", id).Scan(&lastRotation)
+	lastRotation, err := repository.LastRefreshRotation(ctx, tx, id)
 	if err != nil {
 		return SessionResult{}, err
 	}
@@ -93,15 +90,15 @@ func (s *Auth) Refresh(ctx context.Context, token string) (SessionResult, error)
 		return SessionResult{}, err
 	}
 	// Retain consumed hashes for replay detection, but discard old retry payloads.
-	_, err = tx.Exec(ctx, "UPDATE auth_refresh_tokens SET retry_response=NULL WHERE session_id=$1 AND consumed_at<=$2", id, now.Add(-30*time.Second))
+	err = repository.ClearExpiredRefreshResponses(ctx, tx, id, now.Add(-30*time.Second))
 	if err == nil {
-		_, err = tx.Exec(ctx, "UPDATE auth_refresh_tokens SET consumed_at=$2,retry_response=$3 WHERE token_hash=$1", tokenHash(token), now, previousResponse)
+		err = repository.ConsumeRefreshToken(ctx, tx, hash, now, previousResponse)
 	}
 	if err == nil {
-		_, err = tx.Exec(ctx, "INSERT INTO auth_refresh_tokens(token_hash,session_id,retry_response) VALUES($1,$2,$3)", tokenHash(out.Refresh), id, currentResponse)
+		err = repository.InsertRefreshSuccessor(ctx, tx, tokenHash(out.Refresh), id, currentResponse)
 	}
 	if err == nil {
-		_, err = tx.Exec(ctx, `UPDATE auth_sessions SET token_hash=$2,csrf_hash=$3,expires_at=$4,refresh_expires_at=$5 WHERE id=$1`, id, tokenHash(out.Token), tokenHash(out.CSRF), now.Add(time.Hour), now.Add(30*24*time.Hour))
+		err = repository.RotateSession(ctx, tx, id, tokenHash(out.Token), tokenHash(out.CSRF), now.Add(time.Hour), now.Add(30*24*time.Hour))
 	}
 	if err == nil {
 		err = database.Commit(ctx, tx)

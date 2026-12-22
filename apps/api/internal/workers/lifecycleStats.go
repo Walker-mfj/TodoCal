@@ -3,12 +3,13 @@ package workers
 import (
 	"context"
 	"errors"
-	"github.com/jackc/pgx/v5"
 	"log/slog"
 	"time"
 
+	"focuscalendar/internal/config"
 	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/repository"
+	"github.com/jackc/pgx/v5"
 )
 
 func completedRun(job, mode string, r repository.LifecycleRun) {
@@ -17,7 +18,7 @@ func completedRun(job, mode string, r repository.LifecycleRun) {
 	}})
 }
 
-func (s *NotificationSchedule) failedRun(job, mode string, failures int) {
+func (s *LifecycleRunner) failedRun(job, mode string, failures int) {
 	now := s.Now()
 	if raw, ok := s.lastFailure.Load(job); ok && now.Sub(raw.(time.Time)) < time.Minute {
 		return
@@ -28,7 +29,7 @@ func (s *NotificationSchedule) failedRun(job, mode string, failures int) {
 
 // RunLifecycleStats shares the scheduler's leadership context, but never
 // waits on the completion of a worker lane.
-func (s *NotificationSchedule) RunLifecycleStats(ctx context.Context, budget int64) {
+func (s *LifecycleRunner) RunLifecycleStats(ctx context.Context, budget int64) {
 	ticker := time.NewTicker(15 * time.Minute)
 	defer ticker.Stop()
 	for i := 0; ctx.Err() == nil; i++ {
@@ -41,7 +42,7 @@ func (s *NotificationSchedule) RunLifecycleStats(ctx context.Context, budget int
 	}
 }
 
-func (s *NotificationSchedule) reportLifecycle(parent context.Context, hourly bool, budget int64) {
+func (s *LifecycleRunner) reportLifecycle(parent context.Context, hourly bool, budget int64) {
 	now := s.Now().UTC()
 	if hourly || (now.Hour() == 0 && now.Minute() < 15) {
 		day := now.Truncate(24 * time.Hour).Add(-24 * time.Hour)
@@ -174,12 +175,12 @@ func lifecycleHealthMetrics(j repository.LifecycleHealth, now time.Time) map[str
 
 // Each read-only page has a separate snapshot. Keep the cutoff and logical
 // clock fixed across ticks. The result is a rolling estimate under writes.
-func (s *NotificationSchedule) measureLifecycle(parent context.Context, now time.Time, j repository.LifecycleHealth) error {
+func (s *LifecycleRunner) measureLifecycle(parent context.Context, now time.Time, j repository.LifecycleHealth) error {
 	policy := s.Retention.Jobs[j.Job]
 	handler := s.Handlers[j.Job]
 	if j.Job == "outbox" {
 		handler = repository.MeasureOutboxPage
-		policy = RetentionPolicy{BatchSize: 500, TTL: 30 * 24 * time.Hour}
+		policy = config.RetentionPolicy{BatchSize: 500, TTL: 30 * 24 * time.Hour}
 	}
 	if handler == nil || policy.BatchSize <= 0 {
 		return errors.New("invalid measurement policy")

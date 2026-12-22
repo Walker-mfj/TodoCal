@@ -29,7 +29,7 @@ func AssessTask(ctx context.Context, tx pgx.Tx, user, id string, now time.Time) 
 	if t.DeletedAt == nil {
 		return Decision{Reason: "live"}, nil
 	}
-	start, err := RestorePolicyStart(ctx, tx)
+	start, err := repository.RestorePolicyStart(ctx, tx)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -58,26 +58,19 @@ func AssessTask(ctx context.Context, tx pgx.Tx, user, id string, now time.Time) 
 }
 
 func retentionStopReason(ctx context.Context, tx pgx.Tx, user, id string, now time.Time) (string, error) {
-	rows, err := repository.RetentionStopGroups(ctx, tx, user)
-	if err != nil {
-		return "", err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var raw []byte
-		var expires *time.Time
-		if err := rows.Scan(&raw, &expires); err != nil {
+	for group, err := range repository.RetentionStopGroups(ctx, tx, user) {
+		if err != nil {
 			return "", err
 		}
-		members, err := StopUndoTasks(raw)
+		members, err := StopUndoTasks(group.Undo)
 		if err != nil {
 			return "invalid_stop_undo", nil
 		}
-		if _, ok := members[id]; ok && (expires == nil || now.Before(*expires)) {
+		if _, ok := members[id]; ok && (group.Expires == nil || now.Before(*group.Expires)) {
 			return "stop_undo", nil
 		}
 	}
-	return "", rows.Err()
+	return "", nil
 }
 
 // A historical deletion wins at every cutoff. Otherwise only accept a
@@ -89,34 +82,26 @@ func retentionEventReason(ctx context.Context, tx pgx.Tx, user string, t reposit
 	if err != nil {
 		return "invalid_event", nil
 	}
-	rows, err := repository.RetentionEvents(ctx, tx, user, t.ID)
-	if err != nil {
-		return "", err
-	}
-	defer rows.Close()
 	var lastDate string
 	var deleted, historical, visible, seen bool
-	for rows.Next() {
-		var raw []byte
-		var at time.Time
-		var kind string
-		var adjusted bool
-		if err := rows.Scan(&kind, &at, &adjusted, &raw); err != nil {
+	for event, err := range repository.RetentionEvents(ctx, tx, user, t.ID) {
+		if err != nil {
 			return "", err
 		}
+		at := event.At
 		seen = true
 		var state deletionState
-		if !validDeletionState(raw, &state) || state.ID != t.ID || state.Revision < 1 || state.Revision > t.Revision || at.After(*t.DeletedAt) {
+		if !validDeletionState(event.State, &state) || state.ID != t.ID || state.Revision < 1 || state.Revision > t.Revision || at.After(*t.DeletedAt) {
 			return "invalid_event", nil
 		}
 		if state.Revision == t.Revision {
-			if deleted || kind != "deleted" || !at.Equal(*t.DeletedAt) || state.DeletedAt == nil || state.DeletedAt.UnixMicro() != at.UnixMicro() {
+			if deleted || event.Kind != "deleted" || !at.Equal(*t.DeletedAt) || state.DeletedAt == nil || state.DeletedAt.UnixMicro() != at.UnixMicro() {
 				return "invalid_event", nil
 			}
 			if (state.ScheduledDate != nil) != t.Scheduled {
 				return "invalid_event", nil
 			}
-			deleted, historical = true, adjusted
+			deleted, historical = true, event.Historical
 		}
 		if state.ScheduledDate == nil {
 			if state.ScheduledStartAt != nil {
@@ -134,12 +119,9 @@ func retentionEventReason(ctx context.Context, tx pgx.Tx, user string, t reposit
 			lastDate = max(lastDate, start.In(loc).Format(time.DateOnly), start.Add(14*time.Hour).Format(time.DateOnly))
 			date = start.Add(-14 * time.Hour).Truncate(24 * time.Hour)
 		}
-		if kind != "deleted" && t.DeletedAt.After(date.Add(-14*time.Hour)) {
+		if event.Kind != "deleted" && t.DeletedAt.After(date.Add(-14*time.Hour)) {
 			visible = true
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return "", err
 	}
 	if !deleted && (lastDate != "" || t.Scheduled || seen) {
 		return "invalid_event", nil

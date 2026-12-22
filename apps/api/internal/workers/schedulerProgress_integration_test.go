@@ -49,6 +49,28 @@ func progressDB(t *testing.T) (*pgxpool.Pool, func(string, ...any), string) {
 const progressSeriesSQL = `INSERT INTO recurrence_series(user_id,id,template,start_date,cadence,interval_days,created_at)
  VALUES($1,$2,'{"title":"recurring","priority":"medium","startTime":"12:00","endTime":"12:30"}', $3::timestamptz::date,'daily',1,$3)`
 
+func TestUrgentFocusSkipsHistoricalSettlement(t *testing.T) {
+	pool, exec, user := progressDB(t)
+	ctx := t.Context()
+	now := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
+	// More than one settlement page is outstanding for the same account.
+	exec(progressSeriesSQL, user, uuid.NewString(), now.AddDate(0, 0, -90))
+	exec(`INSERT INTO focus_sessions(user_id,id,kind,status,target_seconds,running_since,started_at)
+ VALUES($1,$2,'focus','running',60,$3,$3)`, user, uuid.NewString(), now.Add(-2*time.Minute))
+	schedule := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }}
+	if err := schedule.Run(ctx, Focus); err != nil {
+		t.Fatal(err)
+	}
+	var completed, planned bool
+	err := pool.QueryRow(ctx, `SELECT status='completed' AND ended_at=$2,
+ EXISTS(SELECT 1 FROM tasks WHERE user_id=$1)
+ OR EXISTS(SELECT 1 FROM planning_state WHERE user_id=$1 AND caught_up_through IS NOT NULL)
+ FROM focus_sessions WHERE user_id=$1`, user, now.Add(-time.Minute)).Scan(&completed, &planned)
+	if err != nil || !completed || planned {
+		t.Fatalf("urgent Focus completed=%v planning advanced=%v err=%v", completed, planned, err)
+	}
+}
+
 // Exercise the same View boundary and query used by GET /focus. Its implicit
 // planning materialization must publish only when it actually creates tasks.
 func TestScheduleWakeFromViews(t *testing.T) {

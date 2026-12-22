@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"focuscalendar/internal/repository"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -15,26 +16,8 @@ type deletionState struct {
 	HistoricalAttribution map[string]string `json:"historicalAttribution,omitempty"`
 }
 
-func deletionAttribution(ctx context.Context, tx pgx.Tx, user, task string) (map[string]string, error) {
-	rows, err := tx.Query(ctx, `SELECT p.date::text,COALESCE(p.task_state->>'timezone',s.timezone) FROM daily_plan_entries p JOIN daily_snapshots s ON s.user_id=p.user_id AND s.date=p.date WHERE p.user_id=$1 AND p.task_id=$2`, user, task)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]string{}
-	for rows.Next() {
-		var date, zone string
-		if err = rows.Scan(&date, &zone); err != nil {
-			return nil, err
-		}
-		out[date] = zone
-	}
-	return out, rows.Err()
-}
-
 func restoredAttribution(ctx context.Context, tx pgx.Tx, user string, before Task) (map[string]string, error) {
-	var raw []byte
-	err := tx.QueryRow(ctx, `SELECT after_state FROM task_events WHERE user_id=$1 AND task_id=$2 AND kind='deleted' ORDER BY occurred_at DESC,(after_state->>'revision')::bigint DESC LIMIT 1`, user, before.ID).Scan(&raw)
+	raw, err := repository.LatestDeletionState(ctx, tx, user, before.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

@@ -62,8 +62,8 @@ func UpdateTask(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time
 			return t, err
 		}
 	}
-	var accountZone string
-	if err = tx.QueryRow(ctx, `SELECT timezone FROM settings WHERE user_id=$1`, user).Scan(&accountZone); err != nil {
+	accountZone, err := repository.AccountTimezone(ctx, tx, user)
+	if err != nil {
 		return t, err
 	}
 	return t, Event(ctx, tx, user, accountZone, "updated", now, &old, t)

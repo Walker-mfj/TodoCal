@@ -67,20 +67,20 @@ func (s *Auth) createSession(ctx context.Context, tx pgx.Tx, userID, browserID s
 	refresh := randomToken(32)
 	_, e := repository.InsertSession(ctx, tx, id, userID, tokenHash(token), tokenHash(csrf), s.Now().Add(time.Hour))
 	if e == nil {
-		_, e = tx.Exec(ctx, "UPDATE auth_sessions SET refresh_expires_at=$2,browser_id=NULLIF($3,'')::uuid WHERE id=$1", id, s.Now().Add(30*24*time.Hour), browserID)
+		e = repository.SetSessionRefresh(ctx, tx, id, s.Now().Add(30*24*time.Hour), browserID)
 	}
 	if e == nil {
-		_, e = tx.Exec(ctx, "INSERT INTO auth_refresh_tokens(token_hash,session_id) VALUES($1,$2)", tokenHash(refresh), id)
+		e = repository.InsertRefreshToken(ctx, tx, tokenHash(refresh), id)
 	}
 	if e == nil && browserID != "" {
 		// Account switching ends the previous account's consent on this browser,
 		// even when its credentials already expired. Other browsers are untouched.
-		_, e = tx.Exec(ctx, `UPDATE push_subscriptions p SET revoked_at=$3 FROM auth_sessions a WHERE p.session_id=a.id AND a.browser_id=$1::uuid AND p.user_id<>$2 AND p.revoked_at IS NULL`, browserID, userID, s.Now())
+		e = repository.RevokeOtherBrowserAccounts(ctx, tx, browserID, userID, s.Now())
 	}
 	if e == nil && browserID != "" {
 		// Existing consent follows this browser across reauthentication, but an
 		// explicit logout/revocation must never be undone by login.
-		_, e = tx.Exec(ctx, `UPDATE push_subscriptions p SET session_id=$1 FROM auth_sessions a WHERE p.session_id=a.id AND p.user_id=$2 AND a.browser_id=$3::uuid AND a.revoked_at IS NULL AND p.revoked_at IS NULL`, id, userID, browserID)
+		e = repository.RebindBrowserSubscriptions(ctx, tx, id, userID, browserID)
 	}
 	return token, csrf, refresh, e
 }

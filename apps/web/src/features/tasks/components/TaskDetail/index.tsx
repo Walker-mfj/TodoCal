@@ -42,12 +42,12 @@ import {
 import { taskMutationOptions, type TaskWrite } from "../../utils/taskMutation";
 import { taskSchedule } from "../../../../shared/utils/taskSchedule";
 import { dateLabel, today } from "../../../../shared/utils/dateUtils";
-import { CompletionTimeForm } from "./completionTimeForm";
+import { CompletionTimeForm } from "./CompletionTimeForm";
 import {
   TaskRecurrenceDetails,
   TaskFocusHistory,
   type FocusHistory,
-} from "./taskDetailSections";
+} from "./TaskDetailSections";
 import { type Task, type Group } from "../../../../shared/api/domainTypes";
 import type { components } from "../../../../shared/api/apiTypes.generated";
 

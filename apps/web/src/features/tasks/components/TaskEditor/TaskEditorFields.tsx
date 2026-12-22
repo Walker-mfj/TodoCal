@@ -6,7 +6,7 @@ import { Checkbox } from "../../../../shared/components/Checkbox";
 import { Select } from "../../../../shared/components/Select";
 import { TextArea } from "../../../../shared/components/TextArea";
 import { bindStyles } from "../../../../shared/utils/classNames";
-import styles from "./taskEditorFields.module.css";
+import styles from "./TaskEditorFields.module.css";
 import { priorityLabels } from "../../../../shared/constants/priorityLabels";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
 import type { Draft } from "../../types/taskTypes";

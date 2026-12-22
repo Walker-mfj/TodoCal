@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TimezoneGate } from "./timezoneGate";
+import { TimezoneGate } from "./TimezoneGate";
 const state = vi.hoisted(() => ({
   session: {
     user: { id: "recovery" },

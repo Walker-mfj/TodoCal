@@ -12,7 +12,7 @@ import { ToastProvider } from "../../../shared/components/Toast";
 import { useTaskCompletion } from "../../../features/tasks";
 import { QueryProvider } from "../../../shared/components/QueryProvider";
 import type { Execute } from "../../../shared/api/apiClient";
-import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
+import { WorkspaceCommandNotice } from "./WorkspaceCommandNotice";
 
 function Harness({
   execute,

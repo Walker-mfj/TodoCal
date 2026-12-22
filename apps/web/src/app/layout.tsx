@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Providers } from "./providers";
+import { Providers } from "./Providers";
 import "../shared/styles/tokens.css";
 import "../shared/styles/reset.css";
 import "../shared/styles/globals.css";

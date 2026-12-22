@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useState } from "react";
-import { TimezonePicker } from "./timezonePicker";
+import { TimezonePicker } from "./TimezonePicker";
 
 it("preserves the device identifier for server fallback and searches equivalent aliases", () => {
   const resolved = Intl.DateTimeFormat().resolvedOptions();

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { TimerClock } from "./timerClock";
+import { TimerClock } from "./TimerClock";
 it("keeps confirmation text but stops its indicator after settlement fails, restarting only for retry", () => {
   const props = {
     seconds: 0,

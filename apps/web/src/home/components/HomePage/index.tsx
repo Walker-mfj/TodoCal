@@ -37,7 +37,7 @@ import { useToday } from "../../../shared/hooks/useToday";
 import { useDayRollover } from "../../hooks/useDayRollover";
 import { useWorkspacePanels } from "../../hooks/useWorkspacePanels";
 import { WorkspaceSidebar } from "../WorkspaceSidebar";
-import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
+import { WorkspaceCommandNotice } from "./WorkspaceCommandNotice";
 import { WorkspaceLayout, WorkspaceMain } from "../WorkspaceLayout";
 import { WorkspaceHeading } from "../WorkspaceHeading";
 import { TaskFilters } from "../TaskFilters";
@@ -52,7 +52,7 @@ import { CalendarWorkspace } from "../CalendarWorkspace";
 import { useBacklog } from "../../hooks/useBacklog";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { useTaskFilters } from "../../hooks/useTaskFilters";
-import { TimezoneGate } from "./timezoneGate";
+import { TimezoneGate } from "./TimezoneGate";
 
 export default function HomePage() {
   const { session, loading } = useSession();

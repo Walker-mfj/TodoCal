@@ -1,0 +1,54 @@
+name: Merge bot updates
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+       startsWith(github.event.workflow_run.head_branch, 'renovate/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      contents: write
+      actions: write
+    steps:
+      # This privileged workflow never checks out or runs code from the PR.
+      - name: Merge the tested revision and start main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # workflow_run.pull_requests can be empty. Check the live PR instead.
+          pulls=$(gh api --method GET "repos/$GH_REPO/pulls" \
+            -f state=open -f base=main -f head="$GITHUB_REPOSITORY_OWNER:$HEAD_BRANCH")
+          number=$(jq -r --arg repo "$GH_REPO" --arg branch "$HEAD_BRANCH" --arg sha "$HEAD_SHA" '
+            .[] | select(.draft == false and .head.repo.full_name == $repo and
+              .head.sha == $sha and .head.ref == $branch and
+              ((.user.login == "dependabot[bot]" and ($branch | startswith("dependabot/"))) or
+               (.user.login == "renovate[bot]" and ($branch | startswith("renovate/")))))
+            | .number' <<< "$pulls")
+          if [[ ! $number =~ ^[0-9]+$ ]]; then
+            echo "No matching open, non-draft bot PR at the tested commit."
+            exit 0
+          fi
+
+          # GitHub enforces branch rules and rejects a changed head SHA.
+          gh api --method PUT "repos/$GH_REPO/pulls/$number/merge" \
+            -f sha="$HEAD_SHA" -f merge_method=squash | jq -e '.merged == true'
+          # GITHUB_TOKEN pushes do not trigger CI. Deployment awaits this run.
+          gh workflow run ci.yml --ref main

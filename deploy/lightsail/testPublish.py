@@ -6,6 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
+from releaseImpact import classify
+
 SCRIPT = Path(__file__).resolve().with_name("publish.sh")
 DIGEST = "sha256:"+"e"*64
 
@@ -72,6 +74,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
         folder = self.ROOT / ".github/workflows"
         return ((folder / "deployBackend.yml").read_text(),
                 (folder / "deployFrontend.yml").read_text())
+
+    def test_classification_and_final_image_gate(self):
+        for path in ("go.mod", "go.sum", "start.sh", "internal/database/migrate.go",
+                     "internal/database/migrations/000039_auth_attempt_expiry.up.sql"):
+            self.assertIn("offline maintenance", classify(["apps/api/" + path]))
+        self.assertIn("Blue-green", classify(["apps/api/internal/controllers/auth.go"]))
+        script = SCRIPT.read_text()
+        self.assertLess(script.index("docker build"), script.index("smokeImage.py"))
+        self.assertLess(script.index("smokeImage.py"), script.index("docker push"))
+        _, frontend = self.workflows()
+        self.assertLess(frontend.index("release.mjs retain"), frontend.index("wrangler deploy"))
+        self.assertLess(frontend.index("wrangler deploy"), frontend.index("release.mjs verify"))
 
     def test_frontend_requires_successful_ci_and_confirmed_delivery(self):
         backend, frontend = self.workflows()

@@ -125,6 +125,8 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimit'
+        '503':
+          $ref: '#/components/responses/Busy'
         default:
           $ref: '#/components/responses/Error'
   /auth/login:
@@ -146,6 +148,8 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimit'
+        '503':
+          $ref: '#/components/responses/Busy'
         default:
           $ref: '#/components/responses/Error'
   /auth/refresh:
@@ -252,6 +256,8 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/OK'
+        '503':
+          $ref: '#/components/responses/Busy'
         default:
           $ref: '#/components/responses/Error'
   /tasks:
@@ -2080,6 +2086,16 @@ components:
               ok:
                 type: boolean
                 const: true
+    Busy:
+      description: Temporary overload (auth_busy) or request deadline (request_timeout). Wait before retrying. Check the current session after an uncertain auth response.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/APIError'
     RateLimit:
       description: Authentication limit reached (10/email, 60/IP within 15 minutes)
       headers:
@@ -2093,7 +2109,7 @@ components:
     Error:
       description: Error envelope. 401 missing/expired session or invalid credentials;
         403 Origin/CSRF; 409 duplicate account; 415 content type; 422 validation;
-        429 rate limit; 500 internal failure.
+        429 rate limit; 500 internal failure; 503 request_timeout. Retry an uncertain domain mutation with its original Idempotency-Key, URL and body.
       content:
         application/json:
           schema:

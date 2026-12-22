@@ -46,6 +46,7 @@ docker build --platform linux/amd64 \
   --label "io.todocal.migrations=$fingerprint" \
   --build-arg "GIT_COMMIT=$TESTED_SHA" \
   -t "$image:sha-$TESTED_SHA" apps/api
+python3 deploy/lightsail/smokeImage.py "$image:sha-$TESTED_SHA"
 if ! is_current; then
   echo "Main advanced during build."
   exit 0

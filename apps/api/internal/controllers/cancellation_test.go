@@ -75,6 +75,10 @@ func TestIncomingCancellationOutcome(t *testing.T) {
 			if got["outcome"] != tc.want {
 				t.Fatalf("outcome: %v", got)
 			}
+			expected := 500
+			if tc.name == "deadline" || tc.name == "postgres timeout" {
+				expected = 503
+			}
 			if tc.want == "canceled" {
 				if got["level"] == "ERROR" || got["error_category"] != "request_cancelled" || w.Body.Len() != 0 {
 					t.Fatalf("cancellation became error: %v %s", got, w.Body.String())
@@ -85,7 +89,7 @@ func TestIncomingCancellationOutcome(t *testing.T) {
 				if tc.started && got["status_code"] != float64(202) {
 					t.Fatal(got)
 				}
-			} else if w.Code != 500 || got["level"] != "ERROR" {
+			} else if w.Code != expected || got["level"] != "ERROR" {
 				t.Fatalf("failure hidden: %v", got)
 			}
 		})

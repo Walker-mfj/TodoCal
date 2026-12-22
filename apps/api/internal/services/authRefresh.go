@@ -18,11 +18,11 @@ import (
 // revocation. Consumed hashes remain available to detect replay of any ancestor.
 func (s *Auth) Refresh(ctx context.Context, token string) (SessionResult, error) {
 	denied := &Fault{Code: "unauthenticated", Message: "Please sign in"}
-	tx, err := s.Pool.Begin(ctx)
+	tx, cleanup, err := database.Begin(ctx, s.Pool)
 	if err != nil {
 		return SessionResult{}, err
 	}
-	defer database.Rollback(ctx, tx)
+	defer cleanup()
 	hash := tokenHash(token)
 	// Lock the family before the token. Concurrent refreshes serialize here.
 	family, err := repository.LockRefreshFamily(ctx, tx, hash)

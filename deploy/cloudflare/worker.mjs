@@ -1,4 +1,5 @@
 // Static Next.js frontend and a same-origin, authenticated API proxy.
+import { securityHeaders } from './security.mjs';
 import { deploymentRequest } from './deployRoute.mjs';
 import { maintenanceEnabled } from './maintenance.mjs';
 
@@ -21,7 +22,20 @@ function readiness(ready, method, retryAfter) {
 
 export default {
   async fetch(request, env) {
+    const response = await route(request, env);
+    const result = new Response(response.body, response);
+    for (const [key, value] of Object.entries(securityHeaders)) result.headers.set(key, value);
+    return result;
+  },
+};
+
+async function route(request, env) {
     const incoming = new URL(request.url);
+    if (incoming.pathname === '/api/csp-report') {
+      // Count violations via the Worker route, never forward or log report URLs.
+      await request.body?.cancel();
+      return new Response(null, {status:204, headers:{'Cache-Control':'no-store'}});
+    }
     if (!incoming.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     if (incoming.pathname === '/api/internal/deploy') return deploymentRequest(request, env);
@@ -83,5 +97,4 @@ export default {
     } catch {
       return unavailable('Service is temporarily unavailable. Please try again shortly.', '10');
     }
-  },
-};
+}

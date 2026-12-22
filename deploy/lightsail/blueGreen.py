@@ -234,12 +234,17 @@ def handoff(ops, slot, current, target, loaded, compatible, keep_hold=False):
         if not compatible:
             # Schema changes are intentionally offline. The old
             # API/scheduler is stopped before backup and explicit migration.
+            offline_start = time.monotonic()
             stop(ops, slot)
+            backup_start = time.monotonic()
             ops.command(str(ops.ROOT / "backup.sh"), "frequent", timeout=1800)
+            ops.log(f"Offline backup seconds={time.monotonic()-backup_start:.3f}")
             ops.command("docker", "tag", loaded["id"], slot_image(target))
             migration_started = True
+            migration_start = time.monotonic()
             compose(ops, "run", "--rm", "--no-deps", "--entrypoint",
                     "/usr/local/bin/todocal-api", slot_service(target), "-migrate", timeout=180)
+            ops.log(f"Migration seconds={time.monotonic()-migration_start:.3f}")
         start(ops, target, loaded["id"])
         proxy_switch_started = True
         switch(ops, target)
@@ -247,6 +252,8 @@ def handoff(ops, slot, current, target, loaded, compatible, keep_hold=False):
             stop(ops, slot)
         if not ready(ops, "api", wait=30):
             raise DeploymentError("Proxy readiness failed after handoff")
+        if not compatible:
+            ops.log(f"Writer stop to proxy readiness seconds={time.monotonic()-offline_start:.3f}")
         if not keep_hold:
             # Pin the previous healthy image only after the forward handoff
             # completed. Even a failed candidate that overwrites a slot tag

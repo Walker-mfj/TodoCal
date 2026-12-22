@@ -37,3 +37,17 @@ func TestLifecycleExporter(t *testing.T) {
 		t.Fatal("queue or budget not bounded")
 	}
 }
+
+func TestSchedulerHealthSurvivesExportAndDropsIdentifiers(t *testing.T) {
+	s := &logSender{queue: make(chan []byte, 1), budget: dailyBudget{limit: 3}}
+	event := []byte(`{"event":"scheduler_health","environment":"staging","job":"dispatch","outcome":"stalled","stalled":1,"retry":2,"sent":5,"task_id":"private","endpoint":"private"}`)
+	s.enqueue(event)
+	s.enqueue(event)
+	if s.lifecycleDropped.Load() != 1 || s.queueDropped.Load() != 1 {
+		t.Fatal("missing drop signal")
+	}
+	got := string(<-s.queue)
+	if strings.Contains(got, "private") || !strings.Contains(got, `"stalled":1`) || !strings.Contains(got, `"retry":2`) || !strings.Contains(got, `"sent":5`) {
+		t.Fatal(got)
+	}
+}

@@ -52,11 +52,13 @@ function workspace(
     recurring = false,
     visibilityRequest,
     dayReady = Promise.resolve(),
+    backlog,
   }: {
     finalized?: boolean;
     recurring?: boolean;
     visibilityRequest?: (path: string, request: RequestInit) => Response;
     dayReady?: Promise<void>;
+    backlog?: (path: string, request: RequestInit) => Promise<unknown>;
   } = {},
 ) {
   const dayReads: string[] = [];
@@ -115,6 +117,8 @@ function workspace(
       };
     } else if (path.startsWith("/calendar?"))
       value = { days: [], overlappingHistory: [], tasks: [], warnings: [] };
+    else if (backlog && path.startsWith("/tasks?view=unscheduled"))
+      value = await backlog(path, init ?? {});
     else if (path === "/tasks/one") value = await currentTask();
     else if (path === "/series/recurring")
       value = {
@@ -388,4 +392,51 @@ it.each([
   expect(first![0]).toBe("/tasks/one/" + route);
   expect(new Headers(first![1].headers).get("Idempotency-Key")).toBeTruthy();
   expect(second).toEqual(first);
+});
+
+it("keeps the Calendar badge warm but stops range and backlog reads after leaving Calendar", async () => {
+  const app = workspace(vi.fn());
+  await screen.findByRole("button", { name: "Open calendar day" });
+  const reads = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) =>
+        /calendar\?|tasks\?view=unscheduled/.test(
+          url instanceof Request ? url.url : String(url),
+        ),
+      );
+  await waitFor(() => expect(reads()).toHaveLength(2));
+  fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+  await act(async () => {
+    await app.client.invalidateQueries({ queryKey: ["first"] });
+  });
+  expect(reads()).toHaveLength(2);
+});
+
+it("aborts additional UUID pages when leaving an open backlog for Settings", async () => {
+  localStorage.setItem("focus:first:task-order", JSON.stringify(["z"]));
+  const next = Promise.withResolvers<unknown>();
+  let signal: AbortSignal | null | undefined;
+  const backlog = vi.fn(async (path: string, request: RequestInit) => {
+    if (!path.includes("cursor=")) return { items: [], nextCursor: "a" };
+    signal = request.signal;
+    return next.promise;
+  });
+  try {
+    const app = workspace(vi.fn(), { backlog });
+    await screen.findByRole("button", { name: "Open calendar day" });
+    fireEvent.click(await screen.findByText(/Without a date/));
+    await waitFor(() => expect(signal?.aborted).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await waitFor(() => expect(signal?.aborted).toBe(true));
+    await act(async () => {
+      next.resolve({ items: [], nextCursor: "b" });
+      await app.client.invalidateQueries({
+        queryKey: ["first", "unscheduled"],
+      });
+    });
+    expect(backlog).toHaveBeenCalledTimes(2);
+  } finally {
+    localStorage.removeItem("focus:first:task-order");
+  }
 });

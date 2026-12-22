@@ -22,6 +22,7 @@ type NotificationSchedule struct {
 	Lifecycle     *LifecycleRunner
 	focusTurn     accountTurn
 	horizonTurn   accountTurn
+	dispatch      dispatchCounts
 }
 
 func (s *NotificationSchedule) Next(ctx context.Context) (Deadlines, error) {
@@ -47,7 +48,9 @@ func (s *NotificationSchedule) Run(ctx context.Context, job Job) error {
 	case Focus:
 		return s.settleFocus(ctx)
 	case Dispatch:
-		_, err := s.Notifications.Run(ctx, 3)
+		worker := s.Notifications
+		worker.OnOutcome = s.dispatch.record
+		_, err := worker.Run(ctx, 3)
 		return err
 	case Horizon:
 		return s.extendHorizon(ctx)

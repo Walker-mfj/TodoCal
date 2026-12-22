@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -17,6 +18,7 @@ import (
 	"focuscalendar/internal/monitoring"
 	"focuscalendar/internal/router"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -84,6 +86,12 @@ func internal(w http.ResponseWriter, err error) {
 	}
 	if observed, ok := w.(interface{ ResponseStarted() bool }); ok && observed.ResponseStarted() {
 		panic(http.ErrAbortHandler)
+	}
+	var pg *pgconn.PgError
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &pg) && (pg.Code == "55P03" || pg.Code == "57014")) {
+		w.Header().Set("Retry-After", "1")
+		fail(w, http.StatusServiceUnavailable, "request_timeout", "Request timed out. Retry with the same command.")
+		return
 	}
 	fail(w, 500, "internal", "Something went wrong. Please try again.")
 }

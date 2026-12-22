@@ -1,8 +1,11 @@
 package router
 
 import (
-	"focuscalendar/internal/diagnostics"
+	"context"
 	"net/http"
+	"time"
+
+	"focuscalendar/internal/diagnostics"
 )
 
 type Endpoints interface {
@@ -51,12 +54,27 @@ type Endpoints interface {
 	Ready(http.ResponseWriter, *http.Request)
 }
 
+func budget(pattern string) time.Duration {
+	switch pattern {
+	case "GET /readyz", "GET /healthz":
+		return 2 * time.Second
+	case "GET /api/v1/reports/period", "GET /api/v1/reports/days/{date}", "GET /api/v1/calendar":
+		return 22 * time.Second
+	case "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/password":
+		return 8 * time.Second
+	default:
+		return 12 * time.Second
+	}
+}
+
 func New(s Endpoints) http.Handler {
 	mux := http.NewServeMux()
 	handle := func(pattern string, handler http.HandlerFunc) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			diagnostics.SetRoute(r.Context(), pattern)
-			handler(w, r)
+			ctx, cancel := context.WithTimeout(r.Context(), budget(pattern))
+			defer cancel()
+			handler(w, r.WithContext(ctx))
 		})
 	}
 	handle("PATCH /api/v1/settings/workspace", s.EditWorkspaceSettings)

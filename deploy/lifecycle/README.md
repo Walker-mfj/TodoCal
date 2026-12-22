@@ -1,5 +1,17 @@
 # TodoCal – Data lifecycle
 
+## Acceptance update · 2026-12-22
+
+Team 622845, source 2832226, environment production. Over the 24 hours
+ending 09:11 UTC the metric query found 96 samples of lc_health_signal
+per series, most recently at 09:00 UTC. Undo, sessions, tasks and outbox
+were in apply mode. Receipts were off. Production logs independently had
+97 observations per job in the window ending 09:03 UTC. Dashboard 1238092
+returned no chart alerts and the team returned no escalation policies.
+No TodoCal staging source or isolated recipient was available. The previous
+record below is historical. See the [release checks](../releaseChecks.md)
+for the local drill and the outstanding delivery check.
+
 ## Acceptance record · 2026-12-13
 
 Team `622845`, Go source `todocal-api-production` (`2832226`). Keep dashboard
@@ -49,7 +61,7 @@ replenish the day's spend. Check `automatic_day`, `canary_limit` and
 `canary_used` with [the audit](audit.sql).
 
 Before release verify a restorable backup and plan for the
-[offline migration](../lightsail/blueGreen.md#schema-changes) through 000038.
+[offline migration](../lightsail/blueGreen.md#schema-changes) through 000039.
 Review the [measured Focus latency impact](performance.md).
 No production deletion or policy publication occurred when preparing the PR.
 
@@ -164,7 +176,7 @@ jobs, one database and eleven tables. Teardown cleared the daily rows.
 
 ## Verify a deployment
 
-1. Migrate through 000038 before this scheduler. Check deployed release,
+1. Migrate through 000039 before this scheduler. Check deployed release,
    `APP_ENV`, `OBSERVABILITY_ENABLED=true` and
    `OBSERVABILITY_LOG_EXPORT_ENABLED=true` in each active API slot. Compare
    `BETTER_STACK_LOG_ENDPOINT` and `BETTER_STACK_LOG_TOKEN` privately with

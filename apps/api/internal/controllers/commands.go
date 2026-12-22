@@ -24,6 +24,9 @@ func domainError(w http.ResponseWriter, err error) {
 			status = 409
 		case "unauthenticated", "credentials":
 			status = 401
+		case "auth_busy":
+			status = http.StatusServiceUnavailable
+			w.Header().Set("Retry-After", "2")
 		case "rate_limit":
 			status = 429
 			w.Header().Set("Retry-After", "900")

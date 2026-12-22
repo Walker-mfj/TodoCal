@@ -22,6 +22,7 @@ type NotificationWorker struct {
 	Sender PushSender
 	// The embedded scheduler enables bounded lateness for background delivery.
 	EnforceLateness bool
+	OnOutcome       func(string)
 }
 
 // Run queues only currently valid schedules and revalidates immediately before each
@@ -72,6 +73,9 @@ func (w NotificationWorker) deliver(ctx context.Context, now time.Time) (bool, b
 		err := repository.FinishNotification(ctx, tx, claim.ID, now, outcome)
 		if err == nil {
 			err = tx.Commit(ctx)
+		}
+		if err == nil && w.OnOutcome != nil {
+			w.OnOutcome(outcome)
 		}
 		return outcome == "sent", true, err
 	}
@@ -129,6 +133,9 @@ func (w NotificationWorker) deliver(ctx context.Context, now time.Time) (bool, b
 	e = repository.RetryNotification(ctx, tx, claim.ID, attempts, next)
 	if e == nil {
 		e = tx.Commit(ctx)
+	}
+	if e == nil && w.OnOutcome != nil {
+		w.OnOutcome("retry")
 	}
 	return false, true, e
 }

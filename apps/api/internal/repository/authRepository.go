@@ -13,6 +13,22 @@ func IncrementAuthAttempts(ctx context.Context, db DBTX, key string, now time.Ti
 	return db.QueryRow(ctx, `INSERT INTO auth_attempts(key,attempts,window_start) VALUES($1,1,$2) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN auth_attempts.window_start < $2::timestamptz-interval '15 minutes' THEN 1 ELSE auth_attempts.attempts+1 END, window_start=CASE WHEN auth_attempts.window_start < $2::timestamptz-interval '15 minutes' THEN $2 ELSE auth_attempts.window_start END RETURNING attempts`, key, now).Scan(resultCount)
 }
 
+// Keep a full extra window for skew. Skip in-flight increments, lock and
+// recheck candidates in the same statement. Never return bucket identifiers.
+func ExpireAttempts(ctx context.Context, db DBTX, now time.Time) (int64, error) {
+	tag, err := db.Exec(ctx, `WITH expired AS (
+ SELECT key FROM auth_attempts WHERE window_start < $1
+ ORDER BY window_start,key LIMIT 500 FOR UPDATE SKIP LOCKED)
+ DELETE FROM auth_attempts a USING expired e WHERE a.key=e.key AND a.window_start < $1`, now.Add(-30*time.Minute))
+	return tag.RowsAffected(), err
+}
+
+func OldestAttempt(ctx context.Context, db DBTX) (*time.Time, error) {
+	var oldest *time.Time
+	err := db.QueryRow(ctx, "SELECT min(window_start) FROM auth_attempts").Scan(&oldest)
+	return oldest, err
+}
+
 func InsertSession(ctx context.Context, db DBTX, sessionID string, userID string, tokenHash string, csrfHash string, expiresAt time.Time) (pgconn.CommandTag, error) {
 	return db.Exec(ctx, `INSERT INTO auth_sessions(id,user_id,token_hash,csrf_hash,expires_at) VALUES($1,$2,$3,$4,$5)`, sessionID, userID, tokenHash, csrfHash, expiresAt)
 }
@@ -33,12 +49,12 @@ func LockPasswordHash(ctx context.Context, db DBTX, userID string, resultCurrent
 	return db.QueryRow(ctx, "SELECT password_hash FROM users WHERE id=$1 FOR UPDATE", userID).Scan(resultCurrentHash)
 }
 
-func LockAccountPassword(ctx context.Context, db DBTX, userID string, resultHash *string) error {
-	return db.QueryRow(ctx, "SELECT password_hash FROM users WHERE id=$1 FOR UPDATE", userID).Scan(resultHash)
+func ReadPasswordHash(ctx context.Context, db DBTX, userID string, resultHash *string) error {
+	return db.QueryRow(ctx, "SELECT password_hash FROM users WHERE id=$1", userID).Scan(resultHash)
 }
 
 func ValidateSession(ctx context.Context, db DBTX, sessionID string, now time.Time, resultValid *bool) error {
-	return db.QueryRow(ctx, "SELECT revoked_at IS NULL AND expires_at>$2 FROM auth_sessions WHERE id=$1", sessionID, now).Scan(resultValid)
+	return db.QueryRow(ctx, "SELECT revoked_at IS NULL AND expires_at>$2 FROM auth_sessions WHERE id=$1 FOR UPDATE", sessionID, now).Scan(resultValid)
 }
 
 func UpdatePasswordHash(ctx context.Context, db DBTX, hash string, userID string) (pgconn.CommandTag, error) {

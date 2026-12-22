@@ -4,6 +4,8 @@ Production: https://todocal.digitalhome.workers.dev. Local development uses the 
 
 ## Architecture
 
+See the [release checks and measured limits](releaseChecks.md) for request budgets, scheduler alerts, artifact checks and frontend rollback.
+
 See [production architecture and end-to-end flows](../docs/architecture/productionArchitecture.md) for the combined topology, request handling, CI/CD, signed deployment events, Blue-Green, migrations, rollback, Web Push and monitoring. This guide covers production configuration and operations.
 
 ## Production configuration

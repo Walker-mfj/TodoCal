@@ -13,6 +13,8 @@ type LifecycleSummary struct {
 }
 
 var lifecycleMetrics = map[string][]string{
+	"auth_expiry":        {"deleted", "failures", "oldest_age_seconds"},
+	"scheduler_health":   {"last_success_unix", "due_unix", "lag_seconds", "start_lag_seconds", "failures", "completed", "retry", "sent", "expired", "failed", "canceled", "quiet_hours", "stalled", "reconciliation_stale"},
 	"lifecycle_daily":    {"day_start_unix", "deleted_today"},
 	"lifecycle_run":      {"scanned", "eligible", "deleted", "blocked", "duration_ms", "batch_count", "failures"},
 	"lifecycle_health":   {"budget_exhausted", "measurement_failures", "measurement_stale", "measurement_in_progress", "paused", "last_success_unix", "success_age_seconds", "deleted_today", "consecutive_failures", "backlog", "blocked", "eligible", "growth_days", "measurement_age_seconds", "response_bytes", "oldest_age_seconds"},
@@ -20,11 +22,11 @@ var lifecycleMetrics = map[string][]string{
 }
 
 var lifecycleLabels = map[string][]string{
-	"job":         {"undo", "sessions", "receipts", "tasks", "outbox"},
+	"job":         {"focus", "dispatch", "horizon", "undo", "sessions", "receipts", "tasks", "outbox"},
 	"mode":        {"off", "dry_run", "apply"},
-	"outcome":     {"completed", "failed"},
+	"outcome":     {"completed", "failed", "idle", "future", "running", "retry", "stalled", "unknown", "due"},
 	"reason":      {"batch_error"},
-	"table_name":  {"tasks", "task_events", "schedule_undos", "mutation_receipts", "auth_sessions", "auth_refresh_tokens", "notification_outbox", "focus_sessions", "daily_snapshots", "daily_plan_entries", "recurrence_exceptions"},
+	"table_name":  {"auth_attempts", "push_subscriptions", "tasks", "task_events", "schedule_undos", "mutation_receipts", "auth_sessions", "auth_refresh_tokens", "notification_outbox", "focus_sessions", "daily_snapshots", "daily_plan_entries", "recurrence_exceptions"},
 	"environment": {"production", "staging", "development"},
 }
 

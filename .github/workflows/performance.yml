@@ -41,7 +41,7 @@ jobs:
       CANDIDATE: ${{ inputs.candidate }}
       PERF_LATENCY_MODE: ${{ inputs.latency_mode }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Validate bounded inputs
@@ -56,10 +56,10 @@ jobs:
             benchmark|k6-smoke|k6-read|k6-mixed) echo "CANDIDATE=$GITHUB_SHA" >> "$GITHUB_ENV" ;;
             *) exit 2 ;;
           esac
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
@@ -91,7 +91,7 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: node tests/performance/ci.mjs report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "${CANDIDATE:-$GITHUB_SHA}" --baseline "$BASELINE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: performance-${{ github.run_id }}-${{ github.run_attempt }}

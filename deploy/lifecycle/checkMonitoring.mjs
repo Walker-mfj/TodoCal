@@ -28,7 +28,8 @@ for (const event of events) {
 }
 // Fresh databases have no last_autovacuum until the first automatic vacuum.
 const tables = events.filter(e => e.event === "lifecycle_postgres" && e.table_name);
-assert.equal(new Set(tables.map(e => e.table_name)).size, 11);
+assert.equal(new Set(tables.map(e => e.table_name)).size, 13);
+for (const name of ["auth_attempts", "push_subscriptions"]) assert(tables.some(t => t.table_name === name));
 for (const table of tables) {
   if (table.autovacuum_count > 0) assert("last_autovacuum_unix" in table, table.table_name);
 }

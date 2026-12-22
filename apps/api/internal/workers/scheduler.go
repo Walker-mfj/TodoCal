@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"sync"
 	"time"
+
+	"focuscalendar/internal/diagnostics"
 )
 
 type Job int
@@ -32,10 +34,11 @@ type Scheduler struct {
 	backend              ScheduleBackend
 	wake                 chan struct{}
 	reconcile, retryBase time.Duration
+	report               func(diagnostics.LifecycleSummary)
 }
 
 func NewScheduler(backend ScheduleBackend) *Scheduler {
-	return &Scheduler{backend: backend, wake: make(chan struct{}, 1), reconcile: 15 * time.Minute, retryBase: time.Second}
+	return &Scheduler{report: diagnostics.RecordLifecycle, backend: backend, wake: make(chan struct{}, 1), reconcile: 15 * time.Minute, retryBase: time.Second}
 }
 func (s *Scheduler) Wake() {
 	select {
@@ -57,6 +60,10 @@ func (s *Scheduler) Run(ctx context.Context) {
 	results := make(chan jobResult, jobCount)
 	timer := time.NewTimer(0)
 	defer timer.Stop()
+	healthTick := time.NewTicker(time.Minute)
+	defer healthTick.Stop()
+	var health [jobCount]laneHealth
+	var lastQuery time.Time
 	var due Deadlines
 	var busy [jobCount]bool
 	var retryAt Deadlines
@@ -77,6 +84,10 @@ func (s *Scheduler) Run(ctx context.Context) {
 				slog.Warn("notification scheduler operation failed", "operation", "next_due", "attempt", queryFailures)
 			} else {
 				due = next
+				lastQuery = time.Now()
+				for j := Focus; j <= Horizon; j++ {
+					health[j].reconcile(lastQuery, next[j])
+				}
 				refresh = false
 				queryFailures = 0
 				queryRetry = time.Time{}
@@ -88,6 +99,9 @@ func (s *Scheduler) Run(ctx context.Context) {
 				continue
 			}
 			busy[j] = true
+			if j <= Horizon && !health[j].due.IsZero() {
+				health[j].startLag = max(0, now.Sub(health[j].due))
+			}
 			wg.Add(1)
 			go func(job Job) {
 				defer wg.Done()
@@ -126,18 +140,31 @@ func (s *Scheduler) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case at := <-healthTick.C:
+			for j := Focus; j <= Horizon; j++ {
+				h := &health[j]
+				event := h.summary(j, at, lastQuery, retryAt[j], busy[j])
+				if backend, ok := s.backend.(*NotificationSchedule); ok && j == Dispatch {
+					backend.dispatch.drain(event.Metrics)
+				}
+				s.report(event)
+				h.completed, h.failed = 0, 0
+			}
 		case <-s.wake:
 			refresh = true
 		case result := <-results:
 			j := result.job
 			busy[j] = false
 			if result.err != nil {
+				health[j].failed++
 				failures[j]++
 				retryAt[j] = time.Now().Add(s.backoff(failures[j]))
 				// Retain work even if a concurrent query no longer reports this deadline.
 				due[j] = time.Now()
 				slog.Warn("notification scheduler operation failed", "lane", int(j), "attempt", failures[j])
 			} else {
+				health[j].completed++
+				health[j].lastSuccess = time.Now()
 				failures[j] = 0
 				retryAt[j] = time.Time{}
 				due[j] = time.Time{}

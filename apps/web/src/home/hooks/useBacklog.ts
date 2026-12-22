@@ -6,12 +6,14 @@ import { useTaskOrder } from "./useTaskOrder";
 type Page = { items: Task[]; nextCursor: string | null };
 const path = "/tasks?view=unscheduled&status=incomplete";
 
-export function useBacklog(open: boolean) {
+export function useBacklog(enabled: boolean, open: boolean) {
   const { session, read } = useSession();
   const owner = session!.user.id;
-  const first = useOwnedQuery<Page>("unscheduled", `${path}&limit=20`);
+  const first = useOwnedQuery<Page>("unscheduled", `${path}&limit=20`, enabled);
   const order = useTaskOrder(owner);
-  const cursor = first.data?.nextCursor;
+  // Detach from a paginating query when its consumer disappears. This also
+  // aborts an in-flight page before it can start another cursor request.
+  const cursor = enabled && open ? first.data?.nextCursor : undefined;
   const visible = new Set(first.data?.items.map((task) => task.id));
   // The API pages by UUID. A locally positioned task can fall beyond page one.
   const missing = order.filter(
@@ -19,12 +21,13 @@ export function useBacklog(open: boolean) {
   );
   const extra = useQuery({
     queryKey: [owner, "unscheduled", cursor, missing],
-    enabled: open && missing.length > 0,
+    enabled: enabled && open && missing.length > 0,
     queryFn: async ({ signal }) => {
       const wanted = new Set(missing);
       const matches: Task[] = [];
       let next = cursor;
       while (next && wanted.size) {
+        signal.throwIfAborted();
         const page: Page = await read<Page>(
           `${path}&limit=100&cursor=${encodeURIComponent(next)}`,
           { owner, signal },

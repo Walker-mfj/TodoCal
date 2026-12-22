@@ -44,11 +44,11 @@ jobs:
       previousBaseline: ${{ steps.plan.outputs.previousBaseline }}
       schemaReset: ${{ steps.plan.outputs.schemaReset }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - name: Read recent suite history
@@ -60,7 +60,7 @@ jobs:
       - name: Select changed workloads and immutable revisions
         id: plan
         run: node tests/performance/ci.mjs plan --history .local/performance/history.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: performance-plan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -81,14 +81,14 @@ jobs:
       BASELINE: ${{ needs.plan.outputs.baseline }}
       PERF_LATENCY_MODE: advisory
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: ${{ needs.plan.outputs.candidate }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
@@ -126,7 +126,7 @@ jobs:
           EXPERIMENT: ${{ matrix.experiment }}
           JOB_STATUS: ${{ job.status }}
         run: node tests/performance/ci.mjs report --experiment "$EXPERIMENT" --status "$JOB_STATUS" --candidate "$CANDIDATE" --baseline "$BASELINE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: performance-${{ matrix.experiment }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -142,7 +142,7 @@ jobs:
     outputs:
       eligible: ${{ steps.policy.outputs.eligible }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Identify successful measurement attempts
         id: evidence
         env:
@@ -151,11 +151,11 @@ jobs:
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" |
             jq -er --argjson attempt "$GITHUB_RUN_ATTEMPT" -f tests/performance/measurement-attempts.jq >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: performance-controlled-${{ github.run_id }}-${{ steps.evidence.outputs.controlled }}
           path: controlled
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: performance-k6-${{ github.run_id }}-${{ steps.evidence.outputs.k6 }}
           path: k6
@@ -165,6 +165,13 @@ jobs:
           BASELINE: ${{ needs.plan.outputs.baseline }}
           SCHEMA_RESET: ${{ needs.plan.outputs.schemaReset }}
         run: node tests/performance/promotion.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: performance-ratios-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ratios.json
+          retention-days: 30
+          if-no-files-found: error
 
   promote:
     needs: [plan, evaluate]
@@ -179,7 +186,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Advance measured baseline
@@ -199,10 +206,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - name: Notify Slack of schema reset

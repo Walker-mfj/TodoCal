@@ -3,10 +3,14 @@ import { useMemo } from "react";
 import type { CalendarRange } from "../../../shared/api/domainTypes";
 import { useOwnedQuery } from "../../auth";
 
-export function useCalendarRange({ from, to }: { from: string; to: string }) {
+export function useCalendarRange(
+  { from, to }: { from: string; to: string },
+  enabled: boolean,
+) {
   const calendar = useOwnedQuery<CalendarRange>(
     "calendar",
     `/calendar?from=${from}&to=${to}`,
+    enabled,
   );
   const calendarDays = useMemo(
     () => [

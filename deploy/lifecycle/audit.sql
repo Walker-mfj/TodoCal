@@ -41,8 +41,17 @@ SELECT relname AS table_name, pg_total_relation_size(relid) AS table_bytes,
        last_autovacuum, autovacuum_count
 FROM pg_stat_user_tables
 WHERE schemaname = current_schema() AND relname IN
-  ('auth_sessions', 'auth_refresh_tokens', 'tasks', 'task_events',
+  ('auth_attempts', 'push_subscriptions', 'auth_sessions', 'auth_refresh_tokens', 'tasks', 'task_events',
    'schedule_undos', 'mutation_receipts', 'recurrence_exceptions',
    'daily_snapshots', 'daily_plan_entries', 'focus_sessions', 'notification_outbox')
 ORDER BY relname;
+-- Size/age only. Legacy receipts have no deletion horizon.
+SELECT count(*) AS receipts, min(created_at) AS oldest_receipt,
+       sum(octet_length(response_body)) AS response_bytes FROM mutation_receipts;
+SELECT min(window_start) AS oldest_bucket, count(*) FILTER
+       (WHERE window_start < now() - interval '30 min') AS expired FROM auth_attempts;
+SELECT count(DISTINCT session_id) AS push_linked_sessions,
+       count(DISTINCT session_id) FILTER (WHERE revoked_at IS NOT NULL) AS with_revoked_reference
+FROM push_subscriptions;
+SELECT wal_bytes,stats_reset FROM pg_stat_wal;
 ROLLBACK;

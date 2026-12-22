@@ -47,7 +47,7 @@ sequenceDiagram
 
 ## Notes
 
-- The per-user advisory lock serializes commands within one account; different accounts still run fully in parallel.
+- A settings-row lock (SELECT FOR UPDATE) serializes settlement and commands within an account. Different accounts lock different rows. Catch-up commits at most 31 days per batch under one request deadline. After a timeout or lost response, retry the exact key, URL and body so a committed receipt wins.
 - `Settle` runs *before* business logic. `WithTx` may **commit separate 31-day catch-up batches** and retry until settled, then run the user command + its idempotency receipt together in the final transaction. Thus a failed command does not necessarily roll back earlier successful history catch-up batches.
 - The receipt is written **in the same transaction** as the business change: either both commit or neither does — there is no state of "executed but no receipt".
 - Reads go through `View`: they take the per-account lock and run Settle without receipts. Authentication occurs at the request boundary; unlike `Execute`, `View` does **not** itself call `ValidateOwnedSession` inside its transaction. A separate requirement would be needed for strict in-transaction revocation checks on reads.

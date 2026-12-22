@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { benchmarkSamples, expectedCases, loadRows, median } from './ci.mjs';
 import { thresholds } from './k6/thresholds.mjs';
 
@@ -8,6 +8,8 @@ const samples = side => benchmarkSamples(`controlled/ci-controlled/${side}.txt`,
 const baseline = samples('baseline');
 const candidate = samples('candidate');
 let eligible = true;
+const ratiosByCase = {};
+const overBudget = [];
 let improved = false;
 const lines = [`## Baseline decision for ${process.env.CANDIDATE} against ${process.env.BASELINE}`, '',
   '| Case | Median ratio | Pairs within 1.10 |', '|---|---:|---:|'];
@@ -19,15 +21,23 @@ for (const family of families) {
     const score = median(ratios);
     const within = ratios.filter(value => value <= 1.10).length;
     scores.push(score);
+    ratiosByCase[name] = { ratios, median: score, within };
+    if (score > 1.05 || within < 5) overBudget.push(name);
     eligible &&= score <= 1.05 && within >= 5;
     lines.push(`| ${name} | ${score.toFixed(4)} | ${within}/6 |`);
   }
   const mean = Math.exp(scores.reduce((sum, score) => sum + Math.log(score), 0) / scores.length);
+  if (mean > 1 + Number.EPSILON) overBudget.push(family + ' geometric mean');
   improved ||= mean <= 0.95 + Number.EPSILON;
   eligible &&= mean <= 1 + Number.EPSILON;
   lines.push(`| **${family} geometric mean** | ${mean.toFixed(4)} | |`);
 }
 const reset = process.env.SCHEMA_RESET === 'true';
+const review = overBudget.length > 0;
+lines.unshift(reset ? '# SCHEMA RESET · absolute k6 gate only' : '# Ordinary comparison · relative budgets apply', '',
+  review ? '**Relative regression advisory. Review ' + overBudget.join(', ') + '.**' : 'Relative budgets met.', '');
+if (review) console.log('::warning title=Performance review required::Relative budgets exceeded for ' + overBudget.join(', '));
+writeFileSync('ratios.json', JSON.stringify({ reset, candidate: process.env.CANDIDATE, baseline: process.env.BASELINE, overBudget, ratiosByCase }, null, 2));
 // A reset pins the schema commit, never the later candidate whose ratios are shown above.
 if (reset) lines.push('', 'Schema reset: ratios are informational. Keep changes after the schema commit out of the new baseline.');
 eligible = reset || (eligible && improved);

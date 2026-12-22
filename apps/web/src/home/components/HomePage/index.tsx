@@ -136,7 +136,8 @@ function AccountWorkspace() {
   const { panel, openPanel, closePanel, setPage } = panels;
   const report = usePeriodReport(period, periodDate, page === "progress");
   const { calendar, calendarDays } = useCalendarRange(
-    page === "progress" ? { from: reportFrom, to: reportTo } : range,
+    range,
+    page === "calendar",
   );
   const groups = useTaskGroups();
   const todayReport = useDayReport(
@@ -151,7 +152,7 @@ function AccountWorkspace() {
   });
   const [calendarDragTask, setCalendarDragTask] = useState<Task | null>(null);
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
-  const unscheduled = useBacklog(unscheduledOpen);
+  const unscheduled = useBacklog(page === "calendar", unscheduledOpen);
   const autoHide = useAutoHideSettings({
     owner,
     settings: account.settings,

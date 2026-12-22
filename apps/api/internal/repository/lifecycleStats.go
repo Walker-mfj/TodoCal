@@ -148,7 +148,7 @@ type TableHealth struct {
 func PostgresTables(ctx context.Context, db DBTX) ([]TableHealth, error) {
 	rows, err := db.Query(ctx, `SELECT relname,pg_total_relation_size(relid),n_dead_tup,n_live_tup,last_autovacuum,autovacuum_count
  FROM pg_stat_user_tables WHERE schemaname=current_schema() AND relname IN
- ('tasks','task_events','schedule_undos','mutation_receipts','auth_sessions','auth_refresh_tokens','notification_outbox','focus_sessions','daily_snapshots','daily_plan_entries','recurrence_exceptions')`)
+ ('auth_attempts','push_subscriptions','tasks','task_events','schedule_undos','mutation_receipts','auth_sessions','auth_refresh_tokens','notification_outbox','focus_sessions','daily_snapshots','daily_plan_entries','recurrence_exceptions')`)
 	if err != nil {
 		return nil, err
 	}

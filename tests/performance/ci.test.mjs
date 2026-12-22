@@ -58,6 +58,12 @@ test('promotion requires a family improvement and complete passing HTTP evidence
   writeSamples('candidate', 100);
   assert.equal(decide(), 'eligible=false');
   assert.equal(decide(true), 'eligible=true');
+  writeSamples('candidate', 120);
+  assert.equal(decide(true), 'eligible=true');
+  assert.match(readFileSync(join(root, 'summary'), 'utf8'), /SCHEMA RESET[\s\S]*Relative regression advisory/);
+  const advisory = JSON.parse(readFileSync(join(root, 'ratios.json')));
+  assert.ok(advisory.reset && advisory.overBudget.length > 0);
+  assert.equal(decide(), 'eligible=false');
   const mixed = join(root, 'k6/ci-mixed/summary.json');
   const slow = JSON.parse(readFileSync(mixed));
   slow.metrics['http_req_duration{phase:workload}']['p(95)'] = 3000;

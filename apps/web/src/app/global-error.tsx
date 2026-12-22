@@ -1,8 +1,5 @@
 "use client";
-import { Button } from "../shared/components/Button";
-
-import { useEffect } from "react";
-import { captureException } from "@sentry/browser";
+import { ErrorRecovery } from "./ErrorRecovery";
 export default function GlobalError({
   error,
   reset,
@@ -10,14 +7,11 @@ export default function GlobalError({
   error: Error;
   reset: () => void;
 }) {
-  useEffect(() => {
-    captureException(error);
-  }, [error]);
   return (
     <html lang="en">
       <body>
         <h1>Unable to open TodoCal</h1>
-        <Button onClick={reset}>Try again</Button>
+        <ErrorRecovery error={error} reset={reset} />
       </body>
     </html>
   );

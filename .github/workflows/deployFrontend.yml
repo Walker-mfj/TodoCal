@@ -24,7 +24,7 @@ jobs:
       name: production
       url: https://todocal.digitalhome.workers.dev
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tested_sha }}
           persist-credentials: false
@@ -35,7 +35,7 @@ jobs:
         run: |
           [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$(git rev-parse HEAD)" == "$TESTED_SHA" ]]
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
           cache: npm
@@ -52,6 +52,15 @@ jobs:
         run: npm test --prefix deploy/cloudflare
       - name: Build frontend and prepare private source maps
         run: npm run build --prefix deploy/cloudflare
+      - name: Archive the current export without maps or inherited chunks
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-export-${{ inputs.tested_sha }}-${{ github.run_attempt }}
+          path: apps/web/out/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve the previous two static dependency sets
+        run: node deploy/cloudflare/release.mjs retain
       - name: Check types
         run: npm run typecheck --prefix apps/web
       - name: Validate deployment credentials
@@ -89,4 +98,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: 8cf9e69ea0ad681889782c541601c0d1
       - name: Check deployed website
         if: steps.publish.outputs.published == 'true'
-        run: curl --fail --silent --show-error --retry 3 --max-time 30 https://todocal.digitalhome.workers.dev/ | grep -q TodoCal
+        run: node deploy/cloudflare/release.mjs verify

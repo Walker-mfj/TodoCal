@@ -45,6 +45,14 @@ type State = {
   refresh: () => Promise<void>;
   publishSettings: (owner: string, settings: Session["settings"]) => void;
 };
+function notificationChange(path: string) {
+  return (
+    path === "/notifications/preferences" ||
+    path === "/notifications/subscriptions" ||
+    path.startsWith("/notifications/subscriptions/")
+  );
+}
+
 const Context = createContext<State | null>(null);
 import type { Execute } from "../../../../shared/api/apiClient";
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -126,6 +134,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
     return scope.refreshing;
   }, [clear, publishSession]);
+  const refreshQueries = useCallback(
+    async (scope: typeof current.current, affected: QueryFilters) => {
+      // React Query can otherwise reuse an initial GET taken before the write.
+      await client.cancelQueries({
+        ...affected,
+        predicate: (query) =>
+          query.state.data === undefined &&
+          query.state.fetchStatus !== "idle" &&
+          (affected.predicate?.(query) ?? true),
+      });
+      if (scope === current.current) await client.invalidateQueries(affected);
+    },
+    [client],
+  );
   useEffect(() => {
     handleBackgroundTask(refresh());
     const tick = () => {
@@ -134,7 +156,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     const offline = () => setConnected(false);
     const online = () => {
-      handleBackgroundTask(refresh().then(() => client.invalidateQueries()));
+      const scope = current.current;
+      handleBackgroundTask(
+        refresh().then(async () => {
+          if (scope === current.current && scope.session)
+            await refreshQueries(scope, { queryKey: [scope.session.user.id] });
+        }),
+      );
     };
     window.addEventListener("focus", tick);
     window.addEventListener("online", online);
@@ -143,6 +171,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel("focus-calendar");
       channel.current.onmessage = (event) => {
+        const scope = current.current;
+        if (
+          event.data?.type === "notifications" &&
+          scope.session &&
+          event.data.owner === scope.session.user.id
+        ) {
+          handleBackgroundTask(
+            refreshQueries(scope, {
+              queryKey: [scope.session.user.id, "notifications"],
+            }),
+          );
+          return;
+        }
         if (
           event.data?.type === "logout" &&
           typeof event.data.owner === "string"
@@ -161,7 +202,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       channel.current?.close();
       channel.current = null;
     };
-  }, [refresh, client, clear]);
+  }, [refresh, refreshQueries, clear]);
   const request: Execute = useCallback(
     async <T,>(path: string, options: RequestOptions = {}) => {
       const scope = current.current;
@@ -220,7 +261,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           else if (
             !(e instanceof ApiError) ||
             e.status === 502 ||
-            e.status === 503 ||
+            (e.status === 503 &&
+              e.code !== "request_timeout" &&
+              e.code !== "auth_busy") ||
             e.status === 504
           )
             setConnected(false);
@@ -235,8 +278,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!navigator.onLine || !connected) throw new TypeError("Offline");
       const scope = current.current;
       const owner = scope.session?.user.id;
+      const notifications = notificationChange(path);
       const affected = {
-        queryKey: [owner],
+        queryKey: notifications ? [owner, "notifications"] : [owner],
         predicate: (query) =>
           !(
             options.backgroundInvalidation &&
@@ -244,18 +288,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             query.queryKey[1] === "notifications"
           ),
       } satisfies QueryFilters;
-      const refreshAfterCommit = async () => {
-        // invalidateQueries can reuse an in-flight *initial* GET. Its snapshot
-        // may predate this write, even when it resolves after the response.
-        await client.cancelQueries({
-          ...affected,
-          predicate: (query) =>
-            query.state.data === undefined &&
-            query.state.fetchStatus !== "idle" &&
-            affected.predicate(query),
-        });
-        if (scope === current.current) await client.invalidateQueries(affected);
-      };
+      const refreshAfterCommit = () => refreshQueries(scope, affected);
       try {
         const result = await request<T>(path, options);
         if (scope !== current.current)
@@ -263,7 +296,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (options.backgroundInvalidation)
           handleBackgroundTask(refreshAfterCommit());
         else await refreshAfterCommit();
-        if (scope === current.current) channel.current?.postMessage("changed");
+        if (scope === current.current)
+          channel.current?.postMessage(
+            notifications ? { type: "notifications", owner } : "changed",
+          );
         return result;
       } catch (error) {
         if (
@@ -272,7 +308,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           error.status === 409
         ) {
           const update = Promise.all([
-            client.invalidateQueries({ queryKey: [owner] }),
+            refreshQueries(
+              scope,
+              notifications ? affected : { queryKey: [owner] },
+            ),
             refresh(),
           ]);
           if (options.backgroundInvalidation) handleBackgroundTask(update);
@@ -281,7 +320,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     },
-    [request, connected, client, refresh],
+    [request, connected, refreshQueries, refresh],
   );
   const authenticate = async (
     email: string,

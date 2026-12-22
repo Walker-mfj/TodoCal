@@ -1170,6 +1170,16 @@ export interface components {
         };
       };
     };
+    /** @description Temporary overload (auth_busy) or request deadline (request_timeout). Wait before retrying. Check the current session after an uncertain auth response. */
+    Busy: {
+      headers: {
+        "Retry-After"?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        "application/json": components["schemas"]["APIError"];
+      };
+    };
     /** @description Authentication limit reached (10/email, 60/IP within 15 minutes) */
     RateLimit: {
       headers: {
@@ -1180,7 +1190,7 @@ export interface components {
         "application/json": components["schemas"]["APIError"];
       };
     };
-    /** @description Error envelope. 401 missing/expired session or invalid credentials; 403 Origin/CSRF; 409 duplicate account; 415 content type; 422 validation; 429 rate limit; 500 internal failure. */
+    /** @description Error envelope. 401 missing/expired session or invalid credentials; 403 Origin/CSRF; 409 duplicate account; 415 content type; 422 validation; 429 rate limit; 500 internal failure; 503 request_timeout. Retry an uncertain domain mutation with its original Idempotency-Key, URL and body. */
     Error: {
       headers: {
         [name: string]: unknown;
@@ -1334,6 +1344,7 @@ export interface operations {
       409: components["responses"]["Error"];
       422: components["responses"]["Error"];
       429: components["responses"]["RateLimit"];
+      503: components["responses"]["Busy"];
       default: components["responses"]["Error"];
     };
   };
@@ -1353,6 +1364,7 @@ export interface operations {
       200: components["responses"]["Session"];
       401: components["responses"]["Error"];
       429: components["responses"]["RateLimit"];
+      503: components["responses"]["Busy"];
       default: components["responses"]["Error"];
     };
   };
@@ -1460,6 +1472,7 @@ export interface operations {
     };
     responses: {
       200: components["responses"]["OK"];
+      503: components["responses"]["Busy"];
       default: components["responses"]["Error"];
     };
   };

@@ -288,6 +288,7 @@ it("invalidates the absent device list after a same-account renewal replays the 
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
+  client.setQueryData(["a", "calendar"], { days: [] });
   let subscriptions = [device];
   let token = "original";
   let finish!: () => void;
@@ -377,6 +378,7 @@ it("invalidates the absent device list after a same-account renewal replays the 
       true,
     ),
   );
+  expect(client.getQueryState(["a", "calendar"])?.isInvalidated).toBe(false);
   expect(loadDevices).toHaveBeenCalledTimes(1);
   view.rerender(<Editor />);
   expect(await screen.findByText("No devices enabled.")).toBeVisible();

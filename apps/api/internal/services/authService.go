@@ -3,12 +3,12 @@ package services
 import (
 	"context"
 	"errors"
-	"focuscalendar/internal/database"
-	"focuscalendar/internal/diagnostics"
 	"net/mail"
 	"strings"
 	"time"
 
+	"focuscalendar/internal/database"
+	"focuscalendar/internal/diagnostics"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/repository"
 
@@ -102,12 +102,18 @@ func (s *Auth) Register(ctx context.Context, in Credentials, ip string) (Session
 		return SessionResult{}, err
 	}
 	in.Timezone = zone
-	hash := hashPassword(in.Password)
-	tx, e := s.Pool.Begin(ctx)
+	var hash string
+	if err := passwordWork.run(ctx, func() error {
+		hash = hashPassword(in.Password)
+		return nil
+	}); err != nil {
+		return SessionResult{}, err
+	}
+	tx, cleanup, e := database.Begin(ctx, s.Pool)
 	if e != nil {
 		return SessionResult{}, e
 	}
-	defer database.Rollback(ctx, tx)
+	defer cleanup()
 	u := User{ID: uuid.NewString(), Email: email}
 	_, e = repository.InsertAccount(ctx, tx, u.ID, u.Email, hash)
 	if e != nil {
@@ -144,18 +150,22 @@ func (s *Auth) Login(ctx context.Context, in Credentials, ip string) (SessionRes
 	if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 		return SessionResult{}, e
 	}
-	if errors.Is(e, pgx.ErrNoRows) {
-		hashPassword("timing-only-dummy-password")
-		return SessionResult{}, &Fault{Code: "credentials", Message: "Email or password is incorrect"}
+	missing := errors.Is(e, pgx.ErrNoRows)
+	if err := passwordWork.run(ctx, func() error {
+		if missing {
+			hashPassword("timing-only-dummy-password")
+		} else if validPassword(in.Password) && verifyPassword(hash, in.Password) {
+			return nil
+		}
+		return &Fault{Code: "credentials", Message: "Email or password is incorrect"}
+	}); err != nil {
+		return SessionResult{}, err
 	}
-	if !validPassword(in.Password) || !verifyPassword(hash, in.Password) {
-		return SessionResult{}, &Fault{Code: "credentials", Message: "Email or password is incorrect"}
-	}
-	tx, e := s.Pool.Begin(ctx)
+	tx, cleanup, e := database.Begin(ctx, s.Pool)
 	if e != nil {
 		return SessionResult{}, e
 	}
-	defer database.Rollback(ctx, tx)
+	defer cleanup()
 	// Recheck under the same row lock used by password changes.
 	var currentHash string
 	e = repository.LockPasswordHash(ctx, tx, u.ID, &currentHash)
@@ -183,18 +193,35 @@ func (s *Auth) Password(ctx context.Context, p Principal, in PasswordInput, ip s
 	} else if limited {
 		return &Fault{Code: "rate_limit", Message: "Too many attempts. Please try again later."}
 	}
-	tx, e := s.Pool.Begin(ctx)
+	var hash, replacement string
+	if err := repository.ReadPasswordHash(ctx, s.Pool, p.ID, &hash); err != nil {
+		return err
+	}
+	denied := &Fault{Code: "credentials", Message: "Current password is incorrect"}
+	if err := passwordWork.run(ctx, func() error {
+		if !verifyPassword(hash, in.OldPassword) {
+			return denied
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		replacement = hashPassword(in.NewPassword)
+		return nil
+	}); err != nil {
+		return err
+	}
+	tx, cleanup, e := database.Begin(ctx, s.Pool)
 	if e != nil {
 		return e
 	}
-	defer database.Rollback(ctx, tx)
-	var hash string
-	e = repository.LockAccountPassword(ctx, tx, p.ID, &hash)
+	defer cleanup()
+	var current string
+	e = repository.LockPasswordHash(ctx, tx, p.ID, &current)
 	if e != nil {
 		return e
 	}
-	if !verifyPassword(hash, in.OldPassword) {
-		return &Fault{Code: "credentials", Message: "Current password is incorrect"}
+	if current != hash {
+		return denied
 	}
 	// A password change must still own a valid session after acquiring the lock.
 	var valid bool
@@ -205,7 +232,7 @@ func (s *Auth) Password(ctx context.Context, p Principal, in PasswordInput, ip s
 	if !valid {
 		return &Fault{Code: "unauthenticated", Message: "Please sign in"}
 	}
-	_, e = repository.UpdatePasswordHash(ctx, tx, hashPassword(in.NewPassword), p.ID)
+	_, e = repository.UpdatePasswordHash(ctx, tx, replacement, p.ID)
 	if e == nil {
 		_, e = repository.RevokeOtherSessions(ctx, tx, s.Now(), p.ID, p.SessionID)
 	}

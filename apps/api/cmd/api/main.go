@@ -79,6 +79,10 @@ func run() error {
 	schedule := &workers.NotificationSchedule{Pool: pool, Now: time.Now, Notifications: notifications, Lifecycle: lifecycle}
 	scheduler := workers.NewScheduler(schedule)
 	runLeader := func(ctx context.Context) {
+		expiryCtx, stopExpiry := context.WithCancel(ctx)
+		expiryDone := make(chan struct{})
+		go func() { defer close(expiryDone); workers.RunAuthExpiry(expiryCtx, pool) }()
+		defer func() { stopExpiry(); <-expiryDone }()
 		if enabled {
 			budget, err := strconv.ParseInt(os.Getenv("OBSERVABILITY_DATABASE_BUDGET_BYTES"), 10, 64)
 			if err != nil {

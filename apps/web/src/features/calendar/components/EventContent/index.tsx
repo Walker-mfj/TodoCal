@@ -9,9 +9,7 @@ import { useConfirm } from "../../../../shared/components/AppDialog";
 import { Pause, Play, Repeat2 } from "lucide-react";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import type { Task } from "../../../../shared/api/domainTypes";
-import { taskFocusPlan } from "../../../../shared/utils/taskSchedule";
-import type { FocusView } from "../../../focus";
-import { useRemaining } from "../../../focus";
+import { taskFocusPlan, useRemaining, type FocusView } from "../../../focus";
 
 type CardTask = Task & {
   focusMinutes?: number | null;

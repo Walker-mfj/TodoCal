@@ -1,5 +1,17 @@
 import { it, expect } from "vitest";
 import { completionRatio, progressLevel } from "./progress";
+
+it("classifies progress without treating no-plan as failure", () => {
+  expect([null, 0, 20, 50, 80, 100].map(progressLevel)).toEqual([
+    "empty",
+    "zero",
+    "starting",
+    "building",
+    "strong",
+    "complete",
+  ]);
+});
+
 it("uses exact counts at color thresholds and reserves full completion for all tasks", () => {
   expect(
     progressLevel(

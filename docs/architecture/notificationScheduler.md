@@ -11,8 +11,8 @@ with the API. There is no enable flag, jobs HTTP endpoint, separate worker
 executable or Cloudflare Cron. Cloudflare serves static assets and proxies API
 requests. Deployment configuration is in the [runbook](../../deploy/README.md).
 
-The coordinator in `internal/workers/scheduler.go` owns one timer and four
-independent lanes, with at most one operation in flight per lane:
+The coordinator in `internal/workers/scheduler.go` owns one timer and five
+independent lanes. Each lane runs at most one operation at a time.
 
 | Lane | Work |
 |---|---|
@@ -20,6 +20,13 @@ independent lanes, with at most one operation in flight per lane:
 | Dispatch | Discover eligible events and deliver/retry durable outbox entries |
 | Horizon | Materialize recurring reminder occurrences with durable per-series progress |
 | Cleanup | Remove terminal outbox rows older than 30 days, at most 500 per batch |
+| Lifecycle | Delegate one bounded retention page to the lifecycle runner |
+
+[NotificationSchedule](../../apps/api/internal/workers/notificationSchedule.go)
+keeps independent account cursors for Focus and Horizon. The urgent Focus lane
+calls only `SettleFocus` under the account lock. Horizon locks settings before
+[AdvanceReminderHorizon](../../apps/api/internal/services/reminderHorizon.go)
+locks the queue row. Occurrences and the series cursor commit together.
 
 The timer is rearmed immediately after handing work to a lane, without waiting
 for slow delivery to finish. Completion triggers a new deadline query. Startup
@@ -39,7 +46,9 @@ retry timers and must not wait for reconciliation.
 
 | Operation | Budget |
 |---|---|
-| Full `NotificationSchedule.Next()`, including Focus, Horizon, cleanup and notification candidates | 2 seconds |
+| Full `NotificationSchedule.Next()`, including the lifecycle deadline probe | 2 seconds |
+| Lifecycle deadline probe within `Next()` | 250 ms |
+| Lifecycle lane invocation including failure bookkeeping | 6 seconds |
 | Each Focus, Horizon or cleanup lane invocation | 2 seconds |
 | Dispatch lane invocation | 20 seconds |
 | Individual push provider request | 5 seconds |
@@ -114,8 +123,10 @@ that are too late. Pending outbox retries are not deleted by terminal cleanup.
 
 ## Data lifecycle
 
-The host leader also schedules one lifecycle page per invocation. The
-lifecycle_jobs row lock precedes account settings and task locks. A page
+The host leader uses [LifecycleRunner](../../apps/api/internal/workers/lifecycleRunner.go)
+for retention jobs, retry state and reporting. The runner locks the
+`lifecycle_jobs` row before [PurgeTaskPage](../../apps/api/internal/services/taskPurge.go)
+locks account settings and tasks in apply mode. A page
 has a five-second context and a 250 ms lock timeout inside its transaction.
 The cursor, fixed cutoff, canary cost, daily counters and business changes
 commit together. A partial scan resumes after one second, a complete one
@@ -128,5 +139,5 @@ The reporting loop and its delivery status do not gate cleanup.
 The existing terminal outbox cleanup keeps its own deadline. Under the
 same leadership context a separate reporting loop emits health and takes
 read-only measurements, including for paused canaries. Use the
-[release and recovery procedure](../../deploy/data-lifecycle.md) and
-[SQL audit](../../deploy/lifecycle-audit.sql) before changing modes.
+[release and recovery procedure](../../deploy/lifecycle/README.md) and
+[SQL audit](../../deploy/lifecycle/audit.sql) before changing modes.

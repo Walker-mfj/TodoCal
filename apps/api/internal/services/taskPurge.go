@@ -1,4 +1,4 @@
-package workers
+package services
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"focuscalendar/internal/repository"
-	"focuscalendar/internal/services"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -16,15 +15,18 @@ type taskCursor struct {
 	Last   repository.PurgeKey
 }
 
-func cleanupTasks(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolicy, cursor string) (BatchResult, error) {
-	r := BatchResult{ByTable: map[string]int64{}, Reasons: map[string]int64{}}
+// PurgeTaskPage evaluates one bounded page. The lifecycle runner commits
+// mutations and the returned cursor together. In dry run, business rows stay
+// read-only and the runner can still record progress.
+func PurgeTaskPage(ctx context.Context, tx pgx.Tx, now time.Time, p repository.BatchPolicy, cursor string) (repository.BatchResult, error) {
+	r := repository.BatchResult{ByTable: map[string]int64{}, Reasons: map[string]int64{}}
 	limit := min(p.BatchSize, 25)
 	if limit <= 0 {
 		return r, nil
 	}
 	apply := p.Mode == "apply"
 	if apply {
-		start, err := services.RestorePolicyStart(ctx, tx)
+		start, err := repository.RestorePolicyStart(ctx, tx)
 		if err != nil {
 			return r, err
 		}
@@ -66,7 +68,7 @@ func cleanupTasks(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolicy, 
 			return r, err
 		}
 	}
-	// Each retired group consumes a canary slot via BatchResult.CanaryCost.
+	// Each retired group consumes a canary slot via repository.BatchResult.CanaryCost.
 	// Keep these pages out of task counters and daily estimates.
 	if pos.Groups {
 		scanned := 0
@@ -75,7 +77,7 @@ func cleanupTasks(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolicy, 
 				break
 			}
 			if !busy {
-				retired, e := services.RetireStopUndo(ctx, tx, k.User.String(), k.ID.String(), cutoff)
+				retired, e := RetireStopUndo(ctx, tx, k.User.String(), k.ID.String(), cutoff)
 				if e != nil {
 					return r, e
 				}
@@ -135,7 +137,7 @@ func cleanupTasks(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolicy, 
 		if reason == "unsettled" && apply {
 			// A catch-up page performs one bounded settlement only. Reassess
 			// this candidate on a later traversal, after that commit.
-			if _, err = services.Settle(ctx, tx, user, zone, now); err != nil {
+			if _, err = Settle(ctx, tx, user, zone, now); err != nil {
 				return r, err
 			}
 			break
@@ -147,7 +149,7 @@ func cleanupTasks(ctx context.Context, tx pgx.Tx, now time.Time, p BatchPolicy, 
 	return r, nil
 }
 
-func resumeTasks(r BatchResult, pos taskCursor) (BatchResult, error) {
+func resumeTasks(r repository.BatchResult, pos taskCursor) (repository.BatchResult, error) {
 	raw, err := json.Marshal(pos)
 	if err != nil {
 		return r, err
@@ -157,25 +159,25 @@ func resumeTasks(r BatchResult, pos taskCursor) (BatchResult, error) {
 	return r, nil
 }
 
-func assessCandidate(ctx context.Context, tx pgx.Tx, k repository.PurgeKey, now time.Time, apply bool) (repository.PurgeChildren, services.Decision, error) {
+func assessCandidate(ctx context.Context, tx pgx.Tx, k repository.PurgeKey, now time.Time, apply bool) (repository.PurgeChildren, Decision, error) {
 	var c repository.PurgeChildren
 	if apply {
 		err := repository.LockPurgeTask(ctx, tx, k)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return c, services.Decision{Reason: "changed"}, nil
+			return c, Decision{Reason: "changed"}, nil
 		}
 		if err != nil {
-			return c, services.Decision{}, err
+			return c, Decision{}, err
 		}
 	}
 	user, id := k.User.String(), k.ID.String()
 	c, err := repository.CountPurgeChildren(ctx, tx, user, id)
 	if err != nil {
-		return c, services.Decision{}, err
+		return c, Decision{}, err
 	}
 	if c.Total() > repository.PurgeChildLimit {
-		return c, services.Decision{Reason: "oversized"}, nil
+		return c, Decision{Reason: "oversized"}, nil
 	}
-	d, err := services.AssessTask(ctx, tx, user, id, now)
+	d, err := AssessTask(ctx, tx, user, id, now)
 	return c, d, err
 }

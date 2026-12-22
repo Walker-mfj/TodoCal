@@ -58,7 +58,7 @@ func TestTaskRetentionSeries(t *testing.T) {
 	if err = Materialize(ctx, tx, user, "UTC", date, "2030-03-31", at); err != nil {
 		t.Fatal(err)
 	}
-	tasks, err := tailTasks(ctx, tx, user, sr.ID, date)
+	tasks, err := repository.TailTasks(ctx, tx, user, sr.ID, date)
 	if err != nil || len(tasks) != 1 {
 		t.Fatalf("occurrences %d %v", len(tasks), err)
 	}

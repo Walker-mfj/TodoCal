@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Opt-in only. See deploy/lifecycle-performance.md for the two migration versions.
+// Opt-in only. See deploy/lifecycle/performance.md for the two migration versions.
 func TestLifecycleProfile(t *testing.T) {
 	if os.Getenv("LIFECYCLE_PROFILE") != "1" {
 		t.Skip("local profiling only")
@@ -93,7 +93,7 @@ func TestLifecycleProfile(t *testing.T) {
 				for range 6 {
 					now := time.Now()
 					err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-						r, e := cleanupTasks(ctx, tx, now, BatchPolicy{Mode: "apply", TTL: 720 * time.Hour, Cutoff: now.Add(-720 * time.Hour), BatchSize: 25, TaskScope: "unscheduled"}, "")
+						r, e := services.PurgeTaskPage(ctx, tx, now, BatchPolicy{Mode: "apply", TTL: 720 * time.Hour, Cutoff: now.Add(-720 * time.Hour), BatchSize: 25, TaskScope: "unscheduled"}, "")
 						if e == nil && r.Deleted != 25 {
 							t.Errorf("page %+v", r)
 						}

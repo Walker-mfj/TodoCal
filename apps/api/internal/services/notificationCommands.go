@@ -66,8 +66,7 @@ func SubscribePushCommand(ctx context.Context, tx pgx.Tx, p Principal, zone stri
 	if _, e = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", in.Endpoint); e != nil {
 		return nil, 0, e
 	}
-	var count int
-	e = tx.QueryRow(ctx, "SELECT count(*) FROM push_subscriptions s JOIN auth_sessions a ON a.id=s.session_id WHERE s.user_id=$1 AND s.revoked_at IS NULL AND a.revoked_at IS NULL AND s.endpoint<>$2", p.ID, in.Endpoint).Scan(&count)
+	count, e := repository.CountOtherPushDevices(ctx, tx, p.ID, in.Endpoint)
 	if e != nil {
 		return nil, 0, e
 	}
@@ -80,11 +79,11 @@ func SubscribePushCommand(ctx context.Context, tx pgx.Tx, p Principal, zone stri
 	id := uuid.NewString()
 	// A browser endpoint can move to its new account/session only through an explicit
 	// subscription command. Fresh consent resets its creation time and cancels old work.
-	_, e = tx.Exec(ctx, "DELETE FROM push_subscriptions WHERE endpoint=$1", in.Endpoint)
+	e = repository.DeletePushEndpoint(ctx, tx, in.Endpoint)
 	if e != nil {
 		return nil, 0, e
 	}
-	_, e = tx.Exec(ctx, `INSERT INTO push_subscriptions(id,user_id,session_id,endpoint,p256dh,auth,created_at,device_name) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, id, p.ID, p.SessionID, in.Endpoint, in.Keys.P256dh, in.Keys.Auth, now, in.DeviceName)
+	e = repository.InsertPushSubscription(ctx, tx, id, p.ID, p.SessionID, in, now)
 	return map[string]string{"id": id}, models.Created, e
 }
 func RevokePushCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, models.Outcome, error) {
@@ -94,11 +93,11 @@ func RevokePushCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string,
 	if e := input.Empty(); e != nil {
 		return nil, 0, e
 	}
-	result, e := tx.Exec(ctx, "UPDATE push_subscriptions SET revoked_at=$3 WHERE id=$1 AND user_id=$2", params.ID, p.ID, now)
+	revoked, e := repository.RevokePushDevice(ctx, tx, params.ID, p.ID, now)
 	if e != nil {
 		return nil, 0, e
 	}
-	if result.RowsAffected() == 0 {
+	if !revoked {
 		return nil, 0, &Fault{Code: "not_found", Message: "Device not found"}
 	}
 	return map[string]bool{"ok": true}, models.Updated, nil

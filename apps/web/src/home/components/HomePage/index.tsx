@@ -1,49 +1,41 @@
 "use client";
-import { LoadingIndicator } from "../../../shared/components/LoadingIndicator";
-import { Button } from "../../../shared/components/Button";
-
-import { ToastProvider, ToastNotice } from "../../../shared/components/Toast";
-import type { CalendarDraft } from "../../../features/calendar";
-import { useConfirm } from "../../../shared/components/AppDialog";
-import { sessionStore } from "../../../shared/utils/sessionStorage";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { DateTime } from "luxon";
-import { useDayReport, type PeriodReport } from "../../../features/analytics";
-import { useFocus } from "../../../features/focus";
-import { FloatingFocus } from "../../../features/focus";
-import { TimerPanel, TimerRecoveryActions } from "../../../features/focus";
-import { useSession } from "../../../features/auth";
-import { ownedQueryOptions, useOwnedQuery } from "../../../features/auth";
-import { AuthScreen } from "../../../features/auth";
-import { TaskEditor } from "../../../features/tasks";
-import { RecoveryToast, type RecoveryItem } from "../../../features/tasks";
-import { TaskDetail } from "../../../features/tasks";
-import { Groups } from "../../../features/tasks";
-import { SettingsForm } from "../../../features/settings";
-import { DailyProgress, Calendar } from "../../../features/calendar";
+import { useDayReport, usePeriodReport } from "../../../features/analytics";
+import { AuthScreen, useSession } from "../../../features/auth";
+import {
+  Calendar,
+  DailyProgress,
+  ScheduleScopeDialog,
+  UndoToast,
+  useCalendarRange,
+  useSchedule,
+} from "../../../features/calendar";
+import {
+  FloatingFocus,
+  TimerPanel,
+  TimerRecoveryActions,
+  useFocus,
+} from "../../../features/focus";
+import { SettingsForm, useAutoHideSettings } from "../../../features/settings";
+import {
+  Groups,
+  RecoveryToast,
+  TaskDetail,
+  TaskEditor,
+  useTaskCompletion,
+  useTaskGroups,
+  useTaskList,
+  type RecoveryItem,
+} from "../../../features/tasks";
+import { errorMessage } from "../../../shared/api/apiClient";
+import type { Task } from "../../../shared/api/domainTypes";
+import { Button } from "../../../shared/components/Button";
+import { LoadingIndicator } from "../../../shared/components/LoadingIndicator";
+import { ToastProvider, ToastNotice } from "../../../shared/components/Toast";
 import { useToday } from "../../../shared/hooks/useToday";
 import { useDayRollover } from "../../hooks/useDayRollover";
-import { type Draft } from "../../../features/tasks";
-import {
-  type Task,
-  type Group,
-  type Settings,
-  type CalendarRange,
-} from "../../../shared/api/domainTypes";
-import {
-  errorMessage,
-  isDefinitiveRejection,
-} from "../../../shared/api/apiClient";
-import { useSchedule } from "../../../features/calendar";
-import { ScheduleScopeDialog } from "../../../features/calendar";
-import { UndoToast } from "../../../features/calendar";
-import {
-  isCancelledError,
-  useMutation,
-  useQueryClient,
-  useIsMutating,
-} from "@tanstack/react-query";
-import { taskMutationOptions, type TaskWrite } from "../../../features/tasks";
+import { useWorkspacePanels } from "../../hooks/useWorkspacePanels";
 import { WorkspaceSidebar } from "../WorkspaceSidebar";
 import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
 import { WorkspaceLayout, WorkspaceMain } from "../WorkspaceLayout";
@@ -61,16 +53,7 @@ import { useBacklog } from "../../hooks/useBacklog";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceNavigation";
 import { useTaskFilters } from "../../hooks/useTaskFilters";
 import { TimezoneGate } from "./timezoneGate";
-type Panel =
-  | { type: "new"; seed?: Partial<Draft> }
-  | {
-      type: "edit" | "detail";
-      task: Task;
-      historical?: boolean;
-      seed?: Partial<Draft>;
-    }
-  | { type: "day"; date: string }
-  | null;
+
 export default function HomePage() {
   const { session, loading } = useSession();
   if (loading || !session) return <AuthScreen />;
@@ -83,13 +66,6 @@ export default function HomePage() {
   );
 }
 function AccountWorkspace() {
-  const confirm = useConfirm();
-  const [settingsDirty, setSettingsDirty] = useState(false);
-  const [draftPreview, setDraftPreview] = useState<CalendarDraft | null>(null);
-  const [editorState, setEditorState] = useState({
-    dirty: false,
-    blocked: false,
-  });
   const {
     session,
     connected,
@@ -100,6 +76,7 @@ function AccountWorkspace() {
     logout,
   } = useSession();
   const account = session!;
+  const owner = account.user.id;
   const focus = useFocus();
   const {
     page,
@@ -108,27 +85,11 @@ function AccountWorkspace() {
     setShowFocus,
     sidebarCollapsed,
     toggleSidebar,
-  } = useWorkspaceNavigation(account.user.id);
+  } = useWorkspaceNavigation(owner);
   const [focusHidden, setFocusHidden] = useState(false);
   const [focusTask, setFocusTask] = useState<Task | null>(null);
   const date = useToday(account.settings.timezone);
-  useDayRollover(account.user.id, date);
-  const [panel, updatePanel] = useState<Panel>(() =>
-    sessionStore.getItem(`focus:draft:${account.user.id}:new`)
-      ? { type: "new" }
-      : null,
-  );
-  const pendingTaskRead = useRef<Promise<Task> | null>(null);
-  const setPanel = useCallback((next: Panel) => {
-    pendingTaskRead.current = null;
-    updatePanel(next);
-  }, []);
-  useEffect(
-    () => () => {
-      pendingTaskRead.current = null;
-    },
-    [],
-  );
+  useDayRollover(owner, date);
   const [message, setMessage] = useState("");
   const {
     search,
@@ -147,16 +108,6 @@ function AccountWorkspace() {
     clearTaskFilters,
     hasTaskFilters,
   } = useTaskFilters();
-  const editingTaskId = panel?.type === "edit" ? panel.task.id : undefined;
-  const onDraftChange = useCallback(
-    (draft: Draft) => {
-      setDraftPreview({
-        draft,
-        ...(editingTaskId && { taskId: editingTaskId }),
-      });
-    },
-    [editingTaskId],
-  );
   const [recovery, setRecovery] = useState<RecoveryItem | null>(null);
   const [saveNotice, setSaveNotice] = useState("");
   const [range, setRange] = useState(() => ({
@@ -165,233 +116,70 @@ function AccountWorkspace() {
   }));
   const [period, setPeriod] = useState<"week" | "month">("week"),
     [periodDate, setPeriodDate] = useState(date);
-  const [selectedReportDate, setSelectedReportDate] = useState<string>();
   const periodStart = DateTime.fromISO(periodDate).startOf(period);
   const reportFrom = periodStart.toISODate()!,
     reportTo = periodStart
       .plus(period === "week" ? { weeks: 1 } : { months: 1 })
       .toISODate()!;
-  const report = useOwnedQuery<PeriodReport>(
-    "period",
-    `/reports/period?period=${period}&date=${periodDate}`,
-    page === "progress",
+
+  const panels = useWorkspacePanels({
+    owner,
+    read,
+    page,
+    updatePage,
+    setGroup,
+    reportFrom,
+    reportTo,
+    setMessage,
+    setSaveNotice,
+  });
+  const { panel, openPanel, closePanel, setPage } = panels;
+  const report = usePeriodReport(period, periodDate, page === "progress");
+  const { calendar, calendarDays } = useCalendarRange(
+    page === "progress" ? { from: reportFrom, to: reportTo } : range,
   );
-  if (
-    selectedReportDate &&
-    (selectedReportDate < reportFrom || selectedReportDate >= reportTo)
-  )
-    setSelectedReportDate(reportFrom);
-  if (
-    page === "progress" &&
-    panel?.type === "day" &&
-    (panel.date < reportFrom || panel.date >= reportTo)
-  )
-    updatePanel({ type: "day", date: reportFrom });
-  const calendar = useOwnedQuery<CalendarRange>(
-    "calendar",
-    `/calendar?from=${page === "progress" ? reportFrom : range.from}&to=${page === "progress" ? reportTo : range.to}`,
-  );
-  const calendarDays = useMemo(
-    () => [
-      ...(calendar.data?.days ?? []),
-      ...(calendar.data?.overlappingHistory ?? []),
-    ],
-    [calendar.data?.days, calendar.data?.overlappingHistory],
-  );
-  const groups = useOwnedQuery<{ items: Group[] }>("groups", "/groups");
+  const groups = useTaskGroups();
   const todayReport = useDayReport(
     page === "tasks" || page === "calendar" ? date : null,
   );
   const day = useDayReport(panel?.type === "day" ? panel.date : null);
-  const tasks = useOwnedQuery<{ items: Task[]; nextCursor: string | null }>(
-    "tasks",
-    `/tasks?${params}`,
-    page === "tasks",
-    account.settings.autoHideRecurring ? 60_000 : false,
-  );
-  const checkForTasks =
-    page === "tasks" &&
-    hasTaskFilters &&
-    tasks.data?.items.length === 0 &&
-    !tasks.error;
-  const anyTask = useOwnedQuery<{ items: Task[] }>(
-    "tasks",
-    "/tasks?limit=1",
-    checkForTasks,
-  );
+  const { tasks, checkingEmpty, filteredEmpty } = useTaskList({
+    params,
+    enabled: page === "tasks",
+    hasTaskFilters,
+    autoHideRecurring: !!account.settings.autoHideRecurring,
+  });
   const [calendarDragTask, setCalendarDragTask] = useState<Task | null>(null);
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
   const unscheduled = useBacklog(unscheduledOpen);
-  const client = useQueryClient();
-  const autoHide = useMutation({
-    mutationFn: (checked: boolean) =>
-      execute<Settings>("/settings", {
-        method: "PATCH",
-        body: {
-          autoHideRecurring: checked,
-          expectedRevision: account.settings.revision,
-        },
-        key: crypto.randomUUID(),
-        owner: account.user.id,
-      }),
-    onSuccess: (saved) => publishSettings(account.user.id, saved),
-    onError: (error) => setMessage(errorMessage(error)),
-  });
-  const taskWriteOptions = taskMutationOptions(
-    account.user.id,
-    "workspace",
+  const autoHide = useAutoHideSettings({
+    owner,
+    settings: account.settings,
     execute,
-  );
-  const taskMutation = useMutation(taskWriteOptions);
-  const writingTask =
-    useIsMutating({ mutationKey: taskWriteOptions.mutationKey }) > 0;
-  const unconfirmed =
-    taskMutation.isError && !isDefinitiveRejection(taskMutation.error);
-  const scheduling = useSchedule((key) =>
-    confirmBacklogPlacement(account.user.id, key),
-  );
+    publishSettings,
+    onError: setMessage,
+  });
+  const taskActions = useTaskCompletion({
+    owner,
+    connected,
+    execute,
+    onCompleted(task) {
+      closePanel();
+      if (page === "tasks" && task?.status === "complete")
+        setRecovery({
+          kind: "completion",
+          id: task.id,
+          revision: task.revision,
+        });
+    },
+  });
+  const scheduling = useSchedule((key) => confirmBacklogPlacement(owner, key));
   const setRangeStable = useCallback(
     (from: string, to: string) =>
       setRange((r) => (r.from === from && r.to === to ? r : { from, to })),
     [],
   );
-  const open = async (next: Panel) => {
-    pendingTaskRead.current = null;
-    if (
-      (panel?.type === "edit" || panel?.type === "new") &&
-      editorState.dirty
-    ) {
-      if (
-        !(await confirm("Unsaved changes will be discarded.", {
-          title: "Discard unsaved changes?",
-          confirmLabel: "Discard changes",
-          destructive: true,
-          cancelLabel: "Keep editing",
-        }))
-      )
-        return;
-    }
-    if (panel?.type === "new" || panel?.type === "edit") {
-      sessionStore.removeItem(
-        `focus:draft:${account.user.id}:${panel.type === "edit" ? panel.task.id : "new"}`,
-      );
-      setEditorState({ dirty: false, blocked: false });
-    }
-    if (next?.type === "day") setSelectedReportDate(next.date);
-    setDraftPreview(null);
-    setPanel(next);
-    setSaveNotice("");
-    setMessage("");
-  };
-  const openPanel = (next: Panel) => {
-    open(next).catch((e) => setMessage(errorMessage(e)));
-  };
-  const navigate = async (next: string, groupId?: string) => {
-    if (
-      next !== page &&
-      page === "settings" &&
-      settingsDirty &&
-      !(await confirm("Leaving Settings will discard your unsaved changes.", {
-        title: "Leave without saving?",
-        confirmLabel: "Discard and leave",
-        cancelLabel: "Keep editing",
-        destructive: true,
-      }))
-    )
-      return;
-    if (groupId !== undefined) setGroup(groupId);
-    if (next === page) return;
-    // Drafts remain recoverable, but editors belong to the page where they opened.
-    setPanel(null);
-    setDraftPreview(null);
-    setEditorState({ dirty: false, blocked: false });
-    updatePage(next);
-  };
-  const setPage = (next: string, groupId?: string) => {
-    navigate(next, groupId).catch((e) => setMessage(errorMessage(e)));
-  };
-  const submitTaskWrite = (write: TaskWrite) => {
-    if (
-      !connected ||
-      client.isMutating({ mutationKey: taskWriteOptions.mutationKey })
-    )
-      return;
-    return taskMutation
-      .mutateAsync(write, {
-        onSuccess: (result) => {
-          if (!write.path.endsWith("/completion")) return;
-          setPanel(null);
-          const task = result as Task;
-          if (page === "tasks" && task?.status === "complete")
-            setRecovery({
-              kind: "completion",
-              id: task.id,
-              revision: task.revision,
-            });
-        },
-      })
-      .catch(() => {
-        // WorkspaceCommandNotice renders the mutation error and explicit retry.
-      });
-  };
-  const complete = (task: Task) => {
-    if (unconfirmed) return;
-    return submitTaskWrite({
-      path: `/tasks/${task.id}/completion`,
-      method: "POST",
-      body: {
-        complete: task.status !== "complete",
-        expectedRevision: task.revision,
-      },
-      key: crypto.randomUUID(),
-    });
-  };
-  const openCurrent = async (
-    id: string,
-    type: "edit" | "detail" = "detail",
-  ) => {
-    const fetchTask = () =>
-      client.fetchQuery({
-        ...ownedQueryOptions<Task>(
-          account.user.id,
-          "task",
-          `/tasks/${id}`,
-          read,
-        ),
-        staleTime: 0,
-      });
-    const request = fetchTask();
-    pendingTaskRead.current = request;
-    try {
-      let attempt = request;
-      let task: Task;
-      for (;;) {
-        try {
-          task = await attempt;
-          break;
-        } catch (error) {
-          if (pendingTaskRead.current !== request) return;
-          if (!isCancelledError(error)) throw error;
-          attempt = fetchTask();
-        }
-      }
-      if (pendingTaskRead.current === request) await open({ type, task });
-    } catch (e) {
-      if (pendingTaskRead.current === request) setMessage(errorMessage(e));
-    } finally {
-      if (pendingTaskRead.current === request) pendingTaskRead.current = null;
-    }
-  };
-  const restoredDrafts =
-    typeof window === "undefined"
-      ? []
-      : sessionStore
-          .keys()
-          .filter(
-            (k) =>
-              k.startsWith(`focus:draft:${account.user.id}:`) &&
-              !k.endsWith(":new"),
-          );
+  const taskActionsDisabled = taskActions.blocked || scheduling.blocked;
   const allGroups = groups.data?.items || [];
   return (
     <WorkspaceLayout sidebarCollapsed={sidebarCollapsed}>
@@ -408,22 +196,14 @@ function AccountWorkspace() {
         focusHidden={focusHidden}
         onToggleFocus={() => setFocusHidden((hidden) => !hidden)}
         onSignOut={async () => {
-          if (
-            (settingsDirty || editorState.dirty || restoredDrafts.length > 0) &&
-            !(await confirm("Sign out and discard your saved drafts?", {
-              title: "Sign out?",
-              confirmLabel: "Sign out",
-              destructive: true,
-            }))
-          )
-            return;
+          if (!(await panels.confirmSignOut())) return;
           await logout().catch((e) => setMessage(errorMessage(e)));
         }}
       />
       <WorkspaceMain page={page}>
         {recovery && (
           <RecoveryToast
-            owner={account.user.id}
+            owner={owner}
             key={`${recovery.kind}:${recovery.id}:${recovery.revision}`}
             item={recovery}
             execute={execute}
@@ -529,46 +309,15 @@ function AccountWorkspace() {
         )}
         <WorkspaceCommandNotice
           message={message}
-          mutation={taskMutation}
+          notice={taskActions.notice}
           connected={connected}
-          onRetry={() => {
-            if (!unconfirmed) return;
-            return submitTaskWrite({ ...taskMutation.variables, retry: true });
-          }}
-          onDismiss={() => {
-            setMessage("");
-            if (taskMutation.isError && !unconfirmed) taskMutation.reset();
-          }}
+          onDismiss={() => setMessage("")}
         />
-        {restoredDrafts.length > 0 && !panel && (
+        {panels.hasSavedDraft && !panel && (
           <ToastNotice duration={0}>
             You have a saved task draft.
-            <Button
-              onClick={() => {
-                const id = restoredDrafts[0]?.split(":").pop();
-                if (!id) return;
-                return openCurrent(id, "edit");
-              }}
-            >
-              Resume draft
-            </Button>
-            <Button
-              onClick={async () => {
-                pendingTaskRead.current = null;
-                if (
-                  await confirm("Discard saved task drafts?", {
-                    title: "Discard drafts?",
-                    confirmLabel: "Discard drafts",
-                    destructive: true,
-                  })
-                ) {
-                  restoredDrafts.forEach((k) => sessionStore.removeItem(k));
-                  setSaveNotice("Drafts discarded.");
-                }
-              }}
-            >
-              Discard
-            </Button>
+            <Button onClick={panels.resumeDraft}>Resume draft</Button>
+            <Button onClick={panels.discardDrafts}>Discard</Button>
           </ToastNotice>
         )}
         {(page === "calendar" || page === "tasks") && (
@@ -594,7 +343,7 @@ function AccountWorkspace() {
         )}
         {page === "calendar" && (
           <CalendarWorkspace
-            owner={account.user.id}
+            owner={owner}
             zone={account.settings.timezone}
             calendar={calendar}
             unscheduled={unscheduled}
@@ -602,10 +351,8 @@ function AccountWorkspace() {
             unscheduledOpen={unscheduledOpen}
             setUnscheduledOpen={setUnscheduledOpen}
             allGroups={allGroups}
-            taskActionsDisabled={
-              !connected || writingTask || unconfirmed || scheduling.blocked
-            }
-            complete={complete}
+            taskActionsDisabled={taskActionsDisabled}
+            complete={taskActions.complete}
             onTask={(task) => {
               setUnscheduledOpen(false);
               openPanel({ type: "detail", task });
@@ -632,15 +379,9 @@ function AccountWorkspace() {
               }}
               defaultFocusMinutes={account.settings.focusMinutes}
               onOpenFocus={() => setShowFocus(true)}
-              draftDisabled={editorState.blocked}
+              draftDisabled={panels.draftBlocked}
               onDay={(date) => openPanel({ type: "day", date })}
-              draftPreview={
-                (panel?.type === "new" && !draftPreview?.taskId) ||
-                (panel?.type === "edit" &&
-                  panel.task.id === draftPreview?.taskId)
-                  ? draftPreview
-                  : null
-              }
+              draftPreview={panels.draftPreview}
               days={calendarDays}
               tasks={calendar.data?.tasks}
               groups={allGroups}
@@ -650,17 +391,7 @@ function AccountWorkspace() {
               onTask={(task, historical) =>
                 openPanel({ type: "detail", task, historical })
               }
-              onCreate={(seed) => {
-                if (panel?.type === "new" || panel?.type === "edit") {
-                  if (editorState.blocked) {
-                    setMessage(
-                      "Confirm the pending save before changing its schedule.",
-                    );
-                    return;
-                  }
-                  setPanel({ ...panel, seed });
-                } else openPanel({ type: "new", seed });
-              }}
+              onCreate={panels.scheduleDraft}
               disabled={
                 !connected ||
                 !!calendar.error ||
@@ -676,7 +407,7 @@ function AccountWorkspace() {
                     ? undefined
                     : (key) =>
                         prepareBacklogPlacement(
-                          account.user.id,
+                          owner,
                           key,
                           unscheduled.data?.items ?? [],
                           task,
@@ -690,34 +421,20 @@ function AccountWorkspace() {
         )}
         {page === "tasks" && (
           <TaskListPanel
-            owner={account.user.id}
-            autoHideRecurring={
-              autoHide.isPending
-                ? autoHide.variables
-                : !!account.settings.autoHideRecurring
-            }
-            savingAutoHide={autoHide.isPending}
-            onAutoHideChange={autoHide.mutate}
-            filteredEmpty={hasTaskFilters && anyTask.data?.items.length !== 0}
-            checkingEmpty={checkForTasks && anyTask.isPending}
-            setListVisibility={async (task, hide) => {
-              if (unconfirmed) return;
-              await submitTaskWrite({
-                path: `/tasks/${task.id}/${hide && task.canHideOverdue ? "overdue" : "visibility"}/${hide ? "hide" : "show"}`,
-                method: "POST",
-                body: {},
-                key: crypto.randomUUID(),
-              });
-            }}
+            owner={owner}
+            autoHideRecurring={autoHide.checked}
+            savingAutoHide={autoHide.saving}
+            onAutoHideChange={autoHide.save}
+            filteredEmpty={filteredEmpty}
+            checkingEmpty={checkingEmpty}
+            setListVisibility={taskActions.setListVisibility}
             onClearFilters={clearTaskFilters}
             status={status}
             tasks={tasks}
             zone={account.settings.timezone}
             allGroups={allGroups}
-            disabled={
-              !connected || writingTask || unconfirmed || scheduling.blocked
-            }
-            complete={complete}
+            disabled={taskActionsDisabled}
+            complete={taskActions.complete}
             onOpen={(task) => openPanel({ type: "detail", task })}
             onCreate={() => openPanel({ type: "new" })}
             view={view}
@@ -735,14 +452,14 @@ function AccountWorkspace() {
             setPeriod={setPeriod}
             periodDate={periodDate}
             setPeriodDate={setPeriodDate}
-            selectedReportDate={selectedReportDate}
+            selectedReportDate={panels.selectedReportDate}
             date={date}
             onDay={(date) => openPanel({ type: "day", date })}
           />
         )}
         {page === "groups" && (
           <Groups
-            owner={account.user.id}
+            owner={owner}
             groups={groups.data?.items}
             loading={
               groups.data === undefined
@@ -758,18 +475,16 @@ function AccountWorkspace() {
           />
         )}
         {page === "settings" && (
-          <>
-            <SettingsForm
-              onDirtyChange={setSettingsDirty}
-              key={account.user.id}
-              owner={account.user.id}
-              settings={account.settings}
-              read={read}
-              execute={execute}
-              publishSettings={publishSettings}
-              disabled={!connected}
-            />
-          </>
+          <SettingsForm
+            onDirtyChange={panels.setSettingsDirty}
+            key={owner}
+            owner={owner}
+            settings={account.settings}
+            read={read}
+            execute={execute}
+            publishSettings={publishSettings}
+            disabled={!connected}
+          />
         )}
         <FloatingFocus
           hidden={focusHidden}
@@ -781,23 +496,18 @@ function AccountWorkspace() {
         <TaskEditor
           defaultFocusMinutes={account.settings.focusMinutes}
           key={panel.type === "edit" ? panel.task.id : "new"}
-          onStateChange={setEditorState}
-          onDraftChange={page === "calendar" ? onDraftChange : undefined}
-          owner={account.user.id}
+          onStateChange={panels.setEditorState}
+          onDraftChange={page === "calendar" ? panels.onDraftChange : undefined}
+          owner={owner}
           zone={account.settings.timezone}
           groups={allGroups}
           task={panel.type === "edit" ? panel.task : undefined}
           seed={panel.seed}
           disabled={!connected}
           execute={execute}
-          onClose={() => {
-            setDraftPreview(null);
-            setPanel(null);
-          }}
+          onClose={closePanel}
           onSaved={(created) => {
-            setDraftPreview(null);
-            setEditorState({ dirty: false, blocked: false });
-            setPanel(null);
+            closePanel();
             if (!created) return;
             if (page === "calendar" && !created.scheduledDate)
               setUnscheduledOpen(true);
@@ -810,7 +520,7 @@ function AccountWorkspace() {
         />
       ) : panel?.type === "detail" ? (
         <TaskDetail
-          owner={account.user.id}
+          owner={owner}
           defaultFocusMinutes={account.settings.focusMinutes}
           key={panel.task.id + String(panel.historical)}
           task={panel.task}
@@ -818,19 +528,17 @@ function AccountWorkspace() {
           zone={account.settings.timezone}
           groups={allGroups}
           execute={execute}
-          disabled={
-            !connected || writingTask || unconfirmed || scheduling.blocked
-          }
-          onClose={() => setPanel(null)}
-          onEdit={() => openCurrent(panel.task.id, "edit")}
-          onCurrent={() => openCurrent(panel.task.id)}
-          onComplete={complete}
+          disabled={taskActionsDisabled}
+          onClose={closePanel}
+          onEdit={() => panels.openCurrent(panel.task.id, "edit")}
+          onCurrent={() => panels.openCurrent(panel.task.id)}
+          onComplete={taskActions.complete}
           onFocus={() => {
             setFocusTask(panel.task);
             setShowFocus(true);
           }}
           onDeleted={(task) => {
-            setPanel(null);
+            closePanel();
             setRecovery({
               kind: "task",
               id: task.id,
@@ -838,7 +546,7 @@ function AccountWorkspace() {
             });
           }}
           onStopped={(id, revision) => {
-            setPanel(null);
+            closePanel();
             setRecovery({ kind: "series", id, revision });
           }}
         />
@@ -847,7 +555,7 @@ function AccountWorkspace() {
           day={day}
           selectedDate={panel.date}
           date={date}
-          onClose={() => setPanel(null)}
+          onClose={closePanel}
           onTask={(task, historical) =>
             openPanel({ type: "detail", task, historical })
           }

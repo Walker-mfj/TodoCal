@@ -7,9 +7,9 @@ import {
 } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ApiError } from "../../../shared/api/apiClient";
+import { Button } from "../../../shared/components/Button";
 import { ToastProvider } from "../../../shared/components/Toast";
-import { useMutation } from "@tanstack/react-query";
-import { taskMutationOptions } from "../../../features/tasks";
+import { useTaskCompletion } from "../../../features/tasks";
 import { QueryProvider } from "../../../shared/components/QueryProvider";
 import type { Execute } from "../../../shared/api/apiClient";
 import { WorkspaceCommandNotice } from "./workspaceCommandNotice";
@@ -21,34 +21,23 @@ function Harness({
   execute: Execute;
   onSuccess?: () => void;
 }) {
-  const mutation = useMutation(
-    taskMutationOptions("owner", "completion", execute),
-  );
+  const { complete, notice } = useTaskCompletion({
+    owner: "owner",
+    execute,
+    connected: true,
+    onCompleted: () => onSuccess?.(),
+  });
   return (
     <ToastProvider>
-      <button
-        onClick={() =>
-          mutation.mutate({
-            path: "/tasks/a/completion",
-            method: "POST",
-            body: { complete: true },
-            key: crypto.randomUUID(),
-          })
-        }
+      <Button
+        onClick={() => complete({ id: "a", status: "incomplete", revision: 7 })}
       >
         Complete task
-      </button>
+      </Button>
       <WorkspaceCommandNotice
         message=""
-        mutation={mutation}
+        notice={notice}
         connected
-        onRetry={() => {
-          if (mutation.variables)
-            mutation.mutate(
-              { ...mutation.variables, retry: true },
-              onSuccess ? { onSuccess } : undefined,
-            );
-        }}
         onDismiss={() => {}}
       />
     </ToastProvider>
@@ -88,6 +77,12 @@ it.each([true, false])(
     expect(pendingButton).toHaveAttribute("aria-busy", "true");
     expect(pendingButton.querySelector("svg")).not.toBeNull();
     expect(screen.queryByText("Original failure")).toBeNull();
+    expect(execute).toHaveBeenCalledWith("/tasks/a/completion", {
+      owner: "owner",
+      method: "POST",
+      body: { complete: true, expectedRevision: 7 },
+      key: expect.any(String),
+    });
     expect(execute.mock.calls[1]).toEqual(execute.mock.calls[0]);
     await act(async () => settle());
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());

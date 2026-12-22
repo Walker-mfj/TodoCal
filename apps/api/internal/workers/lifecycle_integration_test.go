@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"focuscalendar/internal/config"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -29,12 +30,13 @@ func TestLifecycleDurablePages(t *testing.T) {
 		r.Eligible = r.Scanned - r.Blocked
 		return
 	}
-	newSchedule := func() *NotificationSchedule {
-		return &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{Jobs: map[string]RetentionPolicy{"undo": {Mode: "dry_run", TTL: 24 * time.Hour, BatchSize: 500}}}, Handlers: map[string]LifecycleHandler{"undo": handler}}
+	newRunner := func() *LifecycleRunner {
+		return &LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Retention: config.RetentionConfig{Jobs: map[string]config.RetentionPolicy{"undo": {Mode: "dry_run", TTL: 24 * time.Hour, BatchSize: 500}}}, Handlers: map[string]LifecycleHandler{"undo": handler}}
 	}
-	run := func(s *NotificationSchedule) {
+	run := func(s *LifecycleRunner) {
 		t.Helper()
-		if err := s.Run(ctx, Lifecycle); err != nil {
+		schedule := &NotificationSchedule{Pool: pool, Now: s.Now, Lifecycle: s}
+		if err := schedule.Run(ctx, Lifecycle); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,27 +47,29 @@ func TestLifecycleDurablePages(t *testing.T) {
 			t.Fatal(sql, err)
 		}
 	}
-	run(newSchedule())
+	run(newRunner())
 	check("cursor='500' AND blocked=500 AND last_success_at IS NULL")
-	if due := newSchedule().nextLifecycle(ctx); !due.Equal(now.Add(time.Second)) {
-		t.Error("resume deadline", due)
+	schedule := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Lifecycle: newRunner()}
+	deadlines, err := schedule.Next(ctx)
+	if err != nil || !deadlines[Lifecycle].Equal(now.Add(time.Second)) {
+		t.Error("resume deadline", deadlines[Lifecycle], err)
 	}
 	now = now.Add(time.Second)
-	run(newSchedule())
+	run(newRunner())
 	check("cursor='' AND scanned=501 AND eligible=1 AND blocked=500 AND last_success_at IS NOT NULL AND (SELECT count(*) FROM lifecycle_fixture)=501")
-	if due := newSchedule().nextLifecycle(ctx); !due.Equal(now.Add(24 * time.Hour)) {
+	if due := newRunner().nextLifecycle(ctx); !due.Equal(now.Add(24 * time.Hour)) {
 		t.Error("completed deadline", due)
 	}
-	s := newSchedule()
+	s := newRunner()
 	s.Retention.ApplyEnabled = true
 	s.Retention.UndoPublished = true
-	s.Retention.Jobs["undo"] = RetentionPolicy{Mode: "apply", BatchSize: 500, TTL: 24 * time.Hour}
+	s.Retention.Jobs["undo"] = config.RetentionPolicy{Mode: "apply", BatchSize: 500, TTL: 24 * time.Hour}
 	exec("UPDATE lifecycle_jobs SET canary_limit=1 WHERE job='undo'")
 	s.Handlers["undo"] = func(ctx context.Context, tx pgx.Tx, _ time.Time, p BatchPolicy, _ string) (BatchResult, error) {
 		if p.BatchSize != 1 {
 			t.Fatal(p)
 		}
-		standby := newSchedule()
+		standby := newRunner()
 		standby.Retention = s.Retention
 		standby.Handlers = map[string]LifecycleHandler{"undo": func(context.Context, pgx.Tx, time.Time, BatchPolicy, string) (BatchResult, error) {
 			t.Fatal("claimed the active job twice")
@@ -105,7 +109,7 @@ func TestLifecycleRollbackAndFairness(t *testing.T) {
 	defer exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=0")
 	now := time.Now().UTC().Add(time.Hour)
 	ctx := t.Context()
-	cfg, err := LoadRetention(func(k string) string {
+	cfg, err := config.LoadRetention(func(k string) string {
 		return map[string]string{"RETENTION_UNDO_MODE": "apply", "RETENTION_UNDO_PUBLISHED": "true", "RETENTION_APPLY_ENABLED": "true", "RETENTION_SESSIONS_MODE": "dry_run"}[k]
 	})
 	if err != nil {
@@ -120,7 +124,7 @@ func TestLifecycleRollbackAndFairness(t *testing.T) {
 		cancel()
 		return BatchResult{}, errors.New("injected")
 	}
-	s := &NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: cfg, Handlers: map[string]LifecycleHandler{"undo": failed}}
+	s := &LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Retention: cfg, Handlers: map[string]LifecycleHandler{"undo": failed}}
 	_ = s.RunLifecycle(cancelCtx)
 	check := func(n int) {
 		t.Helper()
@@ -168,7 +172,7 @@ func TestLifecycleResumeLongerTTL(t *testing.T) {
 			exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=2 WHERE job=$1", job)
 			defer exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=0 WHERE job=$1", job)
 			for _, duration := range []time.Duration{ttl, ttl + 24*time.Hour} {
-				s := NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{ApplyEnabled: true, UndoPublished: true, Jobs: map[string]RetentionPolicy{job: {Mode: "apply", TTL: duration, BatchSize: 1}}}, Handlers: LifecycleHandlers()}
+				s := LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Retention: config.RetentionConfig{ApplyEnabled: true, UndoPublished: true, Jobs: map[string]config.RetentionPolicy{job: {Mode: "apply", TTL: duration, BatchSize: 1}}}, Handlers: LifecycleHandlers()}
 				if err := s.RunLifecycle(t.Context()); err != nil {
 					t.Fatal(err)
 				}

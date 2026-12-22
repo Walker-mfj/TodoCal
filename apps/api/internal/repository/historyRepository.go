@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"focuscalendar/internal/models"
-
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -39,4 +39,63 @@ func RestoreTask(ctx context.Context, db DBTX, userID string, taskID string, now
 
 func DeleteTaskDeletionException(ctx context.Context, db DBTX, userID string, taskID string) (pgconn.CommandTag, error) {
 	return db.Exec(ctx, `DELETE FROM recurrence_exceptions WHERE user_id=$1 AND task_id=$2 AND reason='deleted'`, userID, taskID)
+}
+
+func TaskPlanDates(ctx context.Context, db DBTX, user, task string) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT date::text
+ FROM daily_plan_entries WHERE user_id=$1 AND task_id=$2`, user, task)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+func SnapshotTaskZone(ctx context.Context, db DBTX, user, date, task string) (string, error) {
+	var zone string
+	err := db.QueryRow(ctx, `SELECT COALESCE((SELECT task_state->>'timezone'
+ FROM daily_plan_entries WHERE user_id=$1 AND date=$2 AND task_id=$3),timezone)
+ FROM daily_snapshots WHERE user_id=$1 AND date=$2`, user, date, task).Scan(&zone)
+	return zone, err
+}
+
+func DeletionAttribution(ctx context.Context, db DBTX, user, task string) (map[string]string, error) {
+	rows, err := db.Query(ctx, `SELECT p.date::text,COALESCE(p.task_state->>'timezone',s.timezone)
+ FROM daily_plan_entries p JOIN daily_snapshots s ON s.user_id=p.user_id AND s.date=p.date
+ WHERE p.user_id=$1 AND p.task_id=$2`, user, task)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var date, zone string
+		if err = rows.Scan(&date, &zone); err != nil {
+			return nil, err
+		}
+		out[date] = zone
+	}
+	return out, rows.Err()
+}
+
+func LatestDeletionState(ctx context.Context, db DBTX, user, task string) ([]byte, error) {
+	var raw []byte
+	err := db.QueryRow(ctx, `SELECT after_state FROM task_events
+ WHERE user_id=$1 AND task_id=$2 AND kind='deleted'
+ ORDER BY occurred_at DESC,(after_state->>'revision')::bigint DESC LIMIT 1`, user, task).Scan(&raw)
+	return raw, err
+}
+
+func LatestPlanAttribution(ctx context.Context, db DBTX, user, task string) (zone, date string, err error) {
+	err = db.QueryRow(ctx, `SELECT COALESCE(p.task_state->>'timezone',s.timezone),p.date::text
+ FROM daily_plan_entries p JOIN daily_snapshots s ON s.user_id=p.user_id AND s.date=p.date
+ WHERE p.user_id=$1 AND p.task_id=$2 ORDER BY p.date DESC LIMIT 1`, user, task).Scan(&zone, &date)
+	return zone, date, err
+}
+
+func LatestDeletionZone(ctx context.Context, db DBTX, user, task string) (string, error) {
+	var zone string
+	err := db.QueryRow(ctx, `SELECT timezone FROM task_events
+ WHERE user_id=$1 AND task_id=$2 AND kind='deleted'
+ ORDER BY occurred_at DESC,(after_state->>'revision')::bigint DESC LIMIT 1`, user, task).Scan(&zone)
+	return zone, err
 }

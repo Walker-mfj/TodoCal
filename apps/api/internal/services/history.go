@@ -27,23 +27,13 @@ func refreshHistorical(ctx context.Context, tx pgx.Tx, user, zone string, now ti
 	}
 	// An edit in another display zone must update the task's original snapshot,
 	// not silently remove its contribution or move historical day attribution.
-	rows, e := tx.Query(ctx, `SELECT date::text FROM daily_plan_entries WHERE user_id=$1 AND task_id=$2`, user, after.ID)
-	if e != nil {
-		return e
+	planDates, err := repository.TaskPlanDates(ctx, tx, user, after.ID)
+	if err != nil {
+		return err
 	}
-	for rows.Next() {
-		var date string
-		if e = rows.Scan(&date); e != nil {
-			rows.Close()
-			return e
-		}
+	for _, date := range planDates {
 		dates[date] = true
 		attributed[date] = true
-	}
-	e = rows.Err()
-	rows.Close()
-	if e != nil {
-		return e
 	}
 	// Only journaled task attribution can reopen a same-day historical entry.
 	for date := range restored {
@@ -70,8 +60,8 @@ func refreshHistorical(ctx context.Context, tx pgx.Tx, user, zone string, now ti
 		if err != nil {
 			return err
 		}
-		snapshotZone := zone
-		if err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT task_state->>'timezone' FROM daily_plan_entries WHERE user_id=$1 AND date=$2 AND task_id=$3),timezone) FROM daily_snapshots WHERE user_id=$1 AND date=$2`, user, date, after.ID).Scan(&snapshotZone); err != nil {
+		snapshotZone, err := repository.SnapshotTaskZone(ctx, tx, user, date, after.ID)
+		if err != nil {
 			return err
 		}
 		if savedZone, ok := restored[date]; ok {
@@ -114,7 +104,7 @@ func RestoreTask(ctx context.Context, tx pgx.Tx, user, zone, id string, now time
 	if err != nil {
 		return Task{}, err
 	}
-	start, err := RestorePolicyStart(ctx, tx)
+	start, err := repository.RestorePolicyStart(ctx, tx)
 	if err != nil {
 		return Task{}, err
 	}

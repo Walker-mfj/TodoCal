@@ -428,82 +428,89 @@ it("saves settings and notification drafts together in one command", async () =>
   ).not.toBeInTheDocument();
 });
 
-it("previews without saving and stops playback explicitly", async () => {
-  const stops: ReturnType<typeof vi.fn>[] = [];
-  const pendingResume = Promise.withResolvers<void>();
-  const resume = vi
-    .fn()
-    .mockReturnValueOnce(pendingResume.promise)
-    .mockResolvedValue(undefined);
-  class PreviewContext {
-    currentTime = 0;
-    destination = {};
-    resume = resume;
-    close = vi.fn().mockResolvedValue(undefined);
-    createOscillator() {
-      const stop = vi.fn();
-      stops.push(stop);
-      return {
-        connect: vi.fn(),
-        disconnect: vi.fn(),
-        frequency: { value: 0 },
-        start: vi.fn(),
-        stop,
-        onended: null,
-      };
+it.each(["stop", "switch account"] as const)(
+  "stops the preview without saving on %s",
+  async (action) => {
+    const stops: ReturnType<typeof vi.fn>[] = [];
+    const close = vi.fn().mockResolvedValue(undefined);
+    class PreviewContext {
+      currentTime = 0;
+      destination = {};
+      resume = vi.fn().mockResolvedValue(undefined);
+      close = close;
+      createOscillator() {
+        const stop = vi.fn();
+        stops.push(stop);
+        return {
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          frequency: { value: 0 },
+          start: vi.fn(),
+          stop,
+          onended: null,
+        };
+      }
+      createGain() {
+        return {
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          gain: {
+            setValueAtTime: vi.fn(),
+            linearRampToValueAtTime: vi.fn(),
+            exponentialRampToValueAtTime: vi.fn(),
+          },
+        };
+      }
     }
-    createGain() {
-      return {
-        connect: vi.fn(),
-        disconnect: vi.fn(),
-        gain: {
-          setValueAtTime: vi.fn(),
-          linearRampToValueAtTime: vi.fn(),
-          exponentialRampToValueAtTime: vi.fn(),
-        },
-      };
+    vi.stubGlobal("AudioContext", PreviewContext);
+    const execute = vi.fn();
+    try {
+      // Cached notifications keep the editor mounted unless account identity changes.
+      const client = testClient();
+      client.setQueryData(notificationQueryKey("other-preview"), notifications);
+      const editor = (owner: string) => (
+        <WorkspaceSettingsForm
+          owner={owner}
+          settings={settings}
+          read={read}
+          execute={execute}
+          publishSettings={vi.fn()}
+          disabled={false}
+        />
+      );
+      const view = render(editor("stop-preview"), client);
+      await openSections();
+      const previewButton = await screen.findByRole("button", {
+        name: "Preview sound",
+      });
+      await waitFor(() => expect(previewButton).toBeEnabled());
+      fireEvent.change(screen.getByLabelText("Sound volume"), {
+        target: { value: "60" },
+      });
+      fireEvent.click(previewButton);
+      const stop = await screen.findByRole("button", { name: "Stop preview" });
+      if (action === "stop") {
+        fireEvent.click(stop);
+        expect(close).not.toHaveBeenCalled();
+      } else {
+        view.rerender(editor("other-preview"));
+        await openSections();
+        expect(close).toHaveBeenCalledOnce();
+        expect(screen.getByLabelText("Sound volume")).toHaveValue("75");
+      }
+      expect(stops.length).toBeGreaterThan(0);
+      expect(stops.every((stop) => stop.mock.calls.length === 2)).toBe(true);
+      expect(
+        screen.getByRole("button", { name: "Preview sound" }),
+      ).toBeVisible();
+      expect(execute).not.toHaveBeenCalled();
+      view.unmount();
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
     }
-  }
-  vi.stubGlobal("AudioContext", PreviewContext);
-  const execute = vi.fn();
-  try {
-    const view = render(
-      <SettingsForm
-        owner="stop-preview"
-        settings={settings}
-        read={read}
-        execute={execute}
-        publishSettings={vi.fn()}
-        disabled={false}
-      />,
-    );
-    await openSections();
-    const previewButton = await screen.findByRole("button", {
-      name: "Preview sound",
-    });
-    await waitFor(() => expect(previewButton).toBeEnabled());
-    fireEvent.click(previewButton);
-    fireEvent.change(screen.getByLabelText("Sound volume"), {
-      target: { value: "60" },
-    });
-    await act(async () => {
-      pendingResume.resolve();
-      await pendingResume.promise;
-    });
-    expect(stops).toHaveLength(0);
-    fireEvent.click(previewButton);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Stop preview" }),
-    );
-    expect(stops.length).toBeGreaterThan(0);
-    expect(stops.every((stop) => stop.mock.calls.length === 2)).toBe(true);
-    expect(screen.getByRole("button", { name: "Preview sound" })).toBeVisible();
-    expect(execute).not.toHaveBeenCalled();
-    view.unmount();
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
+  },
+);
 
 it("reloads revoked devices on return without replacing unsaved preferences", async () => {
   const device = {

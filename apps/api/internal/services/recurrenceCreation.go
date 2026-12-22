@@ -111,21 +111,13 @@ func GetSeries(ctx context.Context, tx pgx.Tx, user, id string) (Series, error) 
 	if err != nil {
 		return out, Missing()
 	}
-	var raw []byte
-	var group *string
-	err = repository.ReadSeries(ctx, tx, user, parsed.String(), &out.ID, &raw, &group, &out.Cadence, &out.IntervalDays, &out.EndDate, &out.StoppedAfter, &out.Revision, &out.CreatedAt, &out.ScheduleOffset, &out.Offset, &out.DeadlineTime)
+	out, err = repository.ReadSeries(ctx, tx, user, parsed.String())
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, Missing()
 	}
 	if err != nil {
 		return out, err
 	}
-	err = tx.QueryRow(ctx, `SELECT original_cutoff::text,timezone FROM recurrence_series WHERE user_id=$1 AND id=$2`, user, out.ID).Scan(&out.OriginalCutoff, &out.Timezone)
-	if err != nil {
-		return out, err
-	}
-	err = json.Unmarshal(raw, &out.Task)
-	out.Task.GroupID = group
 	if out.EndDate != nil {
 		end := localdate.Add(*out.EndDate, out.ScheduleOffset)
 		out.EndDate = &end

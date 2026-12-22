@@ -3,11 +3,13 @@ package workers
 import (
 	"bytes"
 	"encoding/json"
-	"focuscalendar/internal/diagnostics"
 	"log/slog"
 	"strings"
 	"testing"
 	"time"
+
+	"focuscalendar/internal/config"
+	"focuscalendar/internal/diagnostics"
 )
 
 func TestLifecycleReceiptMeasurement(t *testing.T) {
@@ -19,13 +21,13 @@ func TestLifecycleReceiptMeasurement(t *testing.T) {
 	for i, age := range []time.Duration{192 * time.Hour, 192 * time.Hour, 168 * time.Hour, 168*time.Hour - time.Microsecond} {
 		exec("INSERT INTO mutation_receipts VALUES ($1,$2,'hash',201,'secret',$3)", user, "private-key-value-"+string(rune('a'+i)), now.Add(-age))
 	}
-	cfg, err := LoadRetention(func(k string) string {
+	cfg, err := config.LoadRetention(func(k string) string {
 		return map[string]string{"RETENTION_RECEIPTS_MODE": "dry_run", "RETENTION_BATCH_SIZE": "1"}[k]
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: cfg, Handlers: LifecycleHandlers()}
+	s := LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Retention: cfg, Handlers: LifecycleHandlers()}
 	if s.Handlers["receipts"] == nil {
 		t.Fatal("missing measurement handler")
 	}

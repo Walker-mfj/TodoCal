@@ -34,6 +34,11 @@ jobs:
       - name: Verify E2E runner lifecycle
         run: python3 ../../scripts/testE2eRunner.py
       - run: npm ci
+      - name: Verify generated OpenAPI types
+        run: |
+          git ls-files --error-unmatch -- src/shared/api/apiTypes.generated.ts
+          npm run generate:api
+          git diff --exit-code -- src/shared/api/apiTypes.generated.ts
       - run: npm run format:check
       - run: npm run lint
       - run: npm run test:quality-tools

@@ -21,7 +21,7 @@ func recordTaskEvent(ctx context.Context, tx pgx.Tx, user, zone, kind string, no
 	var attribution map[string]string
 	var attributionErr error
 	if kind == "deleted" {
-		attribution, attributionErr = deletionAttribution(ctx, tx, user, after.ID)
+		attribution, attributionErr = repository.DeletionAttribution(ctx, tx, user, after.ID)
 	} else if kind == "restored" && before != nil && sameScheduledStart(*before, after) {
 		attribution, attributionErr = restoredAttribution(ctx, tx, user, *before)
 	}
@@ -29,8 +29,7 @@ func recordTaskEvent(ctx context.Context, tx pgx.Tx, user, zone, kind string, no
 		return attributionErr
 	}
 	if before != nil {
-		var savedZone, savedDate string
-		e := tx.QueryRow(ctx, `SELECT COALESCE(p.task_state->>'timezone',s.timezone),p.date::text FROM daily_plan_entries p JOIN daily_snapshots s ON s.user_id=p.user_id AND s.date=p.date WHERE p.user_id=$1 AND p.task_id=$2 ORDER BY p.date DESC LIMIT 1`, user, after.ID).Scan(&savedZone, &savedDate)
+		savedZone, savedDate, e := repository.LatestPlanAttribution(ctx, tx, user, after.ID)
 		if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 			return e
 		}
@@ -42,7 +41,7 @@ func recordTaskEvent(ctx context.Context, tx pgx.Tx, user, zone, kind string, no
 		} else if before.DeletedAt != nil && sameScheduledStart(*before, after) {
 			// A deletion removed its plan entry, but the journal still records
 			// that entry's original zone for a later restore.
-			e = tx.QueryRow(ctx, `SELECT timezone FROM task_events WHERE user_id=$1 AND task_id=$2 AND kind='deleted' ORDER BY occurred_at DESC,(after_state->>'revision')::bigint DESC LIMIT 1`, user, after.ID).Scan(&savedZone)
+			savedZone, e = repository.LatestDeletionZone(ctx, tx, user, after.ID)
 			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 				return e
 			}

@@ -2,12 +2,15 @@ package workers
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
 
+	"focuscalendar/internal/config"
 	"focuscalendar/internal/repository"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestLifecycleResumeMeasurement(t *testing.T) {
@@ -50,8 +53,8 @@ func TestLifecycleResumeMeasurement(t *testing.T) {
 		}
 		return BatchResult{Scanned: 2, Eligible: 2}, nil
 	}
-	worker := func() *NotificationSchedule {
-		return &NotificationSchedule{Pool: pool, Retention: RetentionConfig{Jobs: map[string]RetentionPolicy{"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 2}}}, Handlers: map[string]LifecycleHandler{"tasks": handler}}
+	worker := func() *LifecycleRunner {
+		return &LifecycleRunner{Pool: pool, Retention: config.RetentionConfig{Jobs: map[string]config.RetentionPolicy{"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 2}}}, Handlers: map[string]LifecycleHandler{"tasks": handler}}
 	}
 	if err := worker().measureLifecycle(ctx, start, health()); err == nil {
 		t.Fatal("expected timeout")
@@ -106,7 +109,7 @@ func TestLifecycleLargeMeasurement(t *testing.T) {
  SELECT $1,md5(i::text)::uuid,'fixture',now()-interval '90 days',now()-interval '60 days',now()-interval '60 days' FROM generate_series(1,10000) i`, user)
 	for tick := 0; tick < 30; tick++ {
 		now := start.Add(time.Duration(tick) * 15 * time.Minute)
-		s := NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Handlers: LifecycleHandlers(), Retention: RetentionConfig{Jobs: map[string]RetentionPolicy{"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 25}}}}
+		s := LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Handlers: LifecycleHandlers(), Retention: config.RetentionConfig{Jobs: map[string]config.RetentionPolicy{"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 25}}}}
 		before := time.Now()
 		s.reportLifecycle(t.Context(), false, 0)
 		var done, partial, failures, remaining int
@@ -158,6 +161,17 @@ func TestLifecycleMeasurementFencing(t *testing.T) {
 	}
 	if err := oldLeader.Advance(ctx, pool, j, BatchResult{Eligible: 99}); err == nil {
 		t.Fatal("stale page published")
+	}
+	// A negative backlog fails the daily row's CHECK after checkpoint removal.
+	// A new runner must still see the last committed page and its counters.
+	failed := first
+	err = failed.Advance(ctx, pool, j, BatchResult{Eligible: -6})
+	var violation *pgconn.PgError
+	if !errors.As(err, &violation) || violation.Code != "23514" || violation.TableName != "lifecycle_daily" {
+		t.Fatalf("expected a daily publication constraint failure, got %v", err)
+	}
+	if resumed := begin(720 * time.Hour); resumed.Cursor != "partial" || resumed.Eligible != 5 || resumed.Version != first.Version {
+		t.Fatalf("failed publication lost the checkpoint: %+v", resumed)
 	}
 	now = now.Add(time.Hour)
 	reset := begin(800 * time.Hour)

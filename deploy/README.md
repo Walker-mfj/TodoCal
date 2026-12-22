@@ -26,6 +26,7 @@ For the one-time flag migration, deploy the new Worker only during normal operat
 
 - [Lightsail deployment and rollback](lightsail/README.md), [event delivery and fresh installation](lightsail/eventDeployment.md), [Blue-Green setup and recovery](lightsail/blueGreen.md).
 - [Monitoring and source maps](monitoring.md).
+- [Data retention, lifecycle alerts and recovery](lifecycle/README.md).
 
 A single Deploy production workflow starts only after successful trusted main CI. It serializes backend delivery and frontend publication for the same tested commit. Frontend is a reusable workflow, not an independent push or manual-dispatch trigger. It requires successful exact-digest backend delivery (including a verified already-installed digest), checks out the CI-tested SHA, runs locked dependencies, tests, build/typecheck, private source map upload and deployment binding configuration, rechecks public API readiness and current main before Wrangler publication, then checks the website. If delivery is disabled, fails or has no digest, frontend is not published. Do not deploy manually without both bindings: a bare Wrangler deploy can remove TODOCAL_DEPLOY.
 

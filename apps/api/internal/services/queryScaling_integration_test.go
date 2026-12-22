@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"focuscalendar/internal/repository"
 	"testing"
 
 	"focuscalendar/internal/diagnostics"
@@ -69,7 +70,7 @@ func TestOccurrenceAndReportQueryBudgets(t *testing.T) {
 			sr, err := CreateSeries(ctx, tx, user, "UTC", now, SeriesInput{Task: in, Cadence: "daily"})
 			must(err)
 			measure("Materialize", 4, func(c context.Context) error { return Materialize(c, tx, user, "UTC", date, end, now) })
-			list, err := tailTasks(ctx, tx, user, sr.ID, date)
+			list, err := repository.TailTasks(ctx, tx, user, sr.ID, date)
 			must(err)
 			if len(list) != n {
 				t.Fatal(len(list))

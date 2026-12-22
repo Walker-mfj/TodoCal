@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"focuscalendar/internal/repository"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -15,13 +16,6 @@ func RestoreDeadline(deletedAt, policyStart time.Time) time.Time {
 		deletedAt = policyStart
 	}
 	return deletedAt.UTC().Add(720 * time.Hour)
-}
-
-// RestorePolicyStart returns nil until explicit publication.
-func RestorePolicyStart(ctx context.Context, tx pgx.Tx) (*time.Time, error) {
-	var start *time.Time
-	err := tx.QueryRow(ctx, "SELECT (SELECT started_at FROM restore_policy)").Scan(&start)
-	return start, err
 }
 
 // StopUndoTasks validates the legacy revision map and the following envelope.
@@ -64,11 +58,7 @@ func decodeStopUndo(raw []byte) (tailUndo, bool) {
 // RetireStopUndo processes one candidate under the caller's settings lock.
 // Scan by series, independently of task candidates, to include empty groups.
 func RetireStopUndo(ctx context.Context, tx pgx.Tx, user, seriesID string, now time.Time) (bool, error) {
-	var raw []byte
-	err := tx.QueryRow(ctx, `SELECT stop_undo FROM recurrence_series
- WHERE user_id=$1 AND id=$2 AND stop_undo_expires_at <= $3
- AND EXISTS (SELECT 1 FROM restore_policy WHERE started_at + interval '720 hours' <= $3)
- FOR UPDATE SKIP LOCKED`, user, seriesID, now).Scan(&raw)
+	raw, err := repository.LockExpiredStopUndo(ctx, tx, user, seriesID, now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -78,6 +68,5 @@ func RetireStopUndo(ctx context.Context, tx pgx.Tx, user, seriesID string, now t
 	if _, valid := decodeStopUndo(raw); !valid {
 		return false, nil
 	}
-	tag, err := tx.Exec(ctx, `UPDATE recurrence_series SET stop_undo=NULL,stop_undo_expires_at=NULL WHERE user_id=$1 AND id=$2`, user, seriesID)
-	return tag.RowsAffected() == 1, err
+	return repository.ClearExpiredStopUndo(ctx, tx, user, seriesID)
 }

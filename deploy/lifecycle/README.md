@@ -46,11 +46,11 @@ daily allowance. Unused allowance does not carry forward. A full scan
 schedules the next run in 24 hours. A paused partial scan can resume
 at the next UTC midnight. A restart or toggling off and on does not
 replenish the day's spend. Check `automatic_day`, `canary_limit` and
-`canary_used` with [the audit](lifecycle-audit.sql).
+`canary_used` with [the audit](audit.sql).
 
 Before release verify a restorable backup and plan for the
-[offline migration](lightsail/blueGreen.md#schema-changes) through 000038.
-Review the [measured Focus latency impact](lifecycle-performance.md).
+[offline migration](../lightsail/blueGreen.md#schema-changes) through 000038.
+Review the [measured Focus latency impact](performance.md).
 No production deletion or policy publication occurred when preparing the PR.
 
 ### Overrides
@@ -101,7 +101,7 @@ Concurrent writes can change counts between snapshots.
 
 ### Handoff evidence
 
-Save the [audit](lifecycle-audit.sql) with revision, UTC interval, TTL,
+Save the [audit](audit.sql) with revision, UTC interval, TTL,
 mode, scope, next run, last success, paused status and budget. Include
 observed due-to-start lag, HTTP p95 and blocked/scanned ratio per job.
 Daily last_cutoff is the most recent page cutoff for a new job. The
@@ -117,13 +117,13 @@ per day plus daily replays (up to nine series per tick at hourly and UTC
 rollover reporting), runs, failures and restarts. Record actual ingested
 bytes, remaining free allowance, process restarts, drop deltas, retention
 and incident links. Leave alerts pending if delivery or free coverage
-cannot be verified. The [process quota](monitoring.md#data-lifecycle)
+cannot be verified. The [process quota](../monitoring.md#data-lifecycle)
 cannot guarantee the account bill.
 
 ### Local recovery evidence · 2026-12-13
 
 With no competing tests, run `GOFLAGS='-run=TestLifecycle' make test-integration`
-then `sh scripts/lifecycleRecovery.sh` against disposable local Compose.
+then `sh deploy/lifecycle/rehearseRecovery.sh` against disposable local Compose.
 The race-enabled tests passed, including scheduler reconstruction between
 pages, canary replay, cascade accounting, rejected audit labels and lost
 exports (queue, budget, cancelled send). The synthetic drill dumped two
@@ -143,18 +143,23 @@ The integration script resets test schemas. Run it when other tests are idle.
 ```sh
 log=$(mktemp)
 GOFLAGS='-run=TestLifecycleTelemetry -v' make test-integration > "$log" &&
-node scripts/lifecycleMonitoring.mjs --check "$log" &&
-docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U focus -d focus_scheduler_test < deploy/lifecycle-audit.sql
+node deploy/lifecycle/checkMonitoring.mjs --check "$log" &&
+docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U focus -d focus_scheduler_test < deploy/lifecycle/audit.sql
 ```
 
-Verified against [TestLifecycleTelemetry](../apps/api/internal/workers/lifecycleStats_integration_test.go)
+The checker runs the portable part of [jobAlerts.sql](jobAlerts.sql) in SQLite
+with pre-merged samples. The provider-specific aggregation still needs live
+verification. A newly created table may have no last autovacuum timestamp
+while its autovacuum count is zero.
+
+Verified against [TestLifecycleTelemetry](../../apps/api/internal/workers/lifecycleStats_integration_test.go)
 stdout and the scheduler test DB. The fixture uses a simulated clock and
 staging logger with export disabled. Two dry-run Undo pages scanned four
 rows. SQL inside the test confirmed two blocked rows before measurement.
 Health showed two eligible, two blocked, backlog four, growth three and zero
 deletes. The previous day's total was zero. Tasks was paused in apply mode,
 receipts off. The fixture uses a 1 GiB database budget only for arithmetic.
-Never copy it to production. The [audit](lifecycle-audit.sql) returned five
+Never copy it to production. The [audit](audit.sql) returned five
 jobs, one database and eleven tables. Teardown cleared the daily rows.
 
 ## Verify a deployment
@@ -164,7 +169,7 @@ jobs, one database and eleven tables. Teardown cleared the daily rows.
    `OBSERVABILITY_LOG_EXPORT_ENABLED=true` in each active API slot. Compare
    `BETTER_STACK_LOG_ENDPOINT` and `BETTER_STACK_LOG_TOKEN` privately with
    the intended Telemetry source. Record only match/mismatch. Use the
-   [existing exporter](monitoring.md#stage-2-exporters-opt-in).
+   [existing exporter](../monitoring.md#stage-2-exporters-opt-in).
 2. In isolated staging with a registered handler, set `RETENTION_UNDO_MODE=dry_run`,
    keep apply disabled and verify scheduler leadership. After mode sync,
    search the staging LOGS source in Live tail separately for
@@ -187,7 +192,7 @@ jobs, one database and eleven tables. Teardown cleared the daily rows.
 
 ## Metric and dashboard contract
 
-The [offline manifest](lifecycle-monitoring.json) defines event-to-gauge
+The [offline manifest](monitoring.json) defines event-to-gauge
 mapping, chart order and proposed thresholds. It performs no provisioning.
 Inspect the source template, fields and metrics schema first. Reuse matching
 definitions and create only missing ones via
@@ -290,46 +295,15 @@ instead of three. Both flags also omit their corresponding metric when
 suppressed. For measurement failure and staleness, filter only disabled
 jobs and ambiguous modes. Continue checking measurement health even
 during manual pauses. Distinguish partial scan progress from failure using
-[the SQL audit](lifecycle-audit.sql). A progress cursor is private.
+[the SQL audit](audit.sql). A progress cursor is private.
 
-
-
-This example applies the guard **after** choosing the latest job state
+The [job alert query](jobAlerts.sql) applies the guard **after** choosing the latest job state
 in each time bucket. Use the same pattern for `lc_success_age_seconds`
 and `lc_growth_days`. Never filter out off or paused rows before selecting
 the current mode. For the status table retain all states, display the
 latest stamp, elapsed seconds since that stamp and measurement age.
 Join optional fields by stamp and series via conditional merges in the
 same scan. Return NULL when absent, including before first success.
-
-```sql
-WITH samples AS (
-  SELECT {{time}} AS time, dt AS stamp, label('lc_series') AS series,
-         splitByChar('/', assumeNotNull(series))[1] AS job,
-         splitByChar('/', assumeNotNull(series))[2] AS mode,
-         maxMergeIf(value_max, name = 'lc_consecutive_failures') AS failures,
-         maxMergeIf(value_max, name = 'lc_paused') AS paused,
-         uniqExact(name) AS present
-  FROM {{source}}
-  WHERE dt BETWEEN {{start_time}} AND {{end_time}}
-    AND name IN ('lc_health_signal','lc_paused','lc_consecutive_failures')
-  GROUP BY time, stamp, series
-  HAVING countIf(name = 'lc_health_signal') > 0
-),
-ranked AS (
-  SELECT *, max(stamp) OVER (PARTITION BY time, job) AS latest
-  FROM samples
-),
-current_modes AS (
-  SELECT *, count(*) OVER (PARTITION BY time, job) AS mode_count
-  FROM ranked WHERE stamp = latest
-)
-SELECT time, series, failures AS "Consecutive failures"
-FROM current_modes
-WHERE mode_count = 1 AND present = 3 AND paused = 0
-  AND mode IN ('apply','dry_run')
-ORDER BY time
-```
 
 Verify series and bucket alignment through a mode change. If two modes
 share the latest native timestamp, hold the alert until a distinct sample.
@@ -367,7 +341,7 @@ expiry. API uptime and backup heartbeats cannot substitute. Leave other
 missing observations unknown. Check that sparse buckets do not close
 ongoing incidents. Without a verified `OBSERVABILITY_DATABASE_BUDGET_BYTES`
 use agreed absolute byte thresholds or leave capacity alerts pending.
-Database size alone cannot measure [disk utilization](lightsail/resourceAlerts.md).
+Database size alone cannot measure [disk utilization](../lightsail/resourceAlerts.md).
 
 Use a test-only team or verified isolated notification policy. Check email,
 Slack and other integrations before enabling any drill. If isolation cannot
@@ -397,7 +371,7 @@ Set the affected `RETENTION_<JOB>_MODE=off` in every instance and redeploy.
 For a suspected integrity issue switch all new apply modes off together
 with `RETENTION_APPLY_ENABLED=false`. Leaving any apply mode configured
 with the master switch off fails startup. Drain the old leader through
-the [host handoff](lightsail/blueGreen.md#normal-deployment-and-rollback),
+the [host handoff](../lightsail/blueGreen.md#normal-deployment-and-rollback),
 respect any hold and verify no stale standby remains. Check in-flight
 transactions and verify the next health tick against SQL. Outbox has its
 own maintenance schedule. Preserve observations and isolate the affected

@@ -23,10 +23,3 @@ func notificationCanSend(kind string, due time.Time, leadMinutes int, now time.T
 	}
 	return !now.After(notificationSendCutoff(kind, due, leadMinutes))
 }
-
-// Shared by enqueue and NextDue. Join alias p is notification_preferences.
-// Using the same predicate keeps expired candidates from spinning the timer.
-const notificationCandidateWindow = ` AND c.due_at >= $1::timestamptz - CASE c.kind
- WHEN 'task_start' THEN interval '10 minutes'
- WHEN 'deadline' THEN interval '15 minutes' ELSE interval '5 minutes' END
- AND (c.kind <> 'task_lead' OR c.due_at + make_interval(mins=>p.lead_minutes) > $1)`

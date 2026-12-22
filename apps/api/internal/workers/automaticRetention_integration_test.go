@@ -3,6 +3,8 @@ package workers
 import (
 	"testing"
 	"time"
+
+	"focuscalendar/internal/config"
 )
 
 func TestLifecycleProductionDefaults(t *testing.T) {
@@ -13,14 +15,14 @@ func TestLifecycleProductionDefaults(t *testing.T) {
 	defer exec(reset)
 	now := time.Now().UTC().Truncate(24 * time.Hour).Add(36 * time.Hour)
 	env := map[string]string{"APP_ENV": "production", "SCHEDULER_LOCK_PATH": "/run/todocal-scheduler/leader.lock"}
-	start := func() *NotificationSchedule {
-		c, err := LoadRetention(func(k string) string { return env[k] })
+	start := func() *LifecycleRunner {
+		c, err := config.LoadRetention(func(k string) string { return env[k] })
 		if err != nil {
 			t.Fatal(err)
 		}
-		return &NotificationSchedule{Retention: c, Pool: pool, Handlers: LifecycleHandlers(), Now: func() time.Time { return now }}
+		return &LifecycleRunner{Retention: c, Pool: pool, Handlers: LifecycleHandlers(), Now: func() time.Time { return now }}
 	}
-	run := func(s *NotificationSchedule) {
+	run := func(s *LifecycleRunner) {
 		t.Helper()
 		for range 12 {
 			at := s.nextLifecycle(ctx)

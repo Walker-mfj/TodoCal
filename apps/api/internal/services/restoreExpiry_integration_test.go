@@ -89,7 +89,7 @@ func TestRestoreExpiryStop(t *testing.T) {
 				}
 			}
 			if kind == "following" {
-				tasks, e := tailTasks(ctx, tx, user, sr.ID, date)
+				tasks, e := repository.TailTasks(ctx, tx, user, sr.ID, date)
 				if e != nil || len(tasks) != 2 {
 					t.Fatalf("tail %d %v", len(tasks), e)
 				}

@@ -11,7 +11,7 @@ import {
 } from "react";
 import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
-import { OrderedTasks } from "../TaskListPanel/orderedTasks";
+import { OrderedTasks } from "../OrderedTasks";
 import { ToastNotice } from "../../../shared/components/Toast";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type {

@@ -95,7 +95,7 @@ func RestoreStop(ctx context.Context, tx pgx.Tx, user, zone, id string, now time
 		return sr, err
 	}
 	if envelope.Kind == "following" {
-		_, err = tx.Exec(ctx, `UPDATE recurrence_series SET original_cutoff=$3,stop_undo=NULL,stop_undo_expires_at=NULL,revision=revision+1 WHERE user_id=$1 AND id=$2`, user, sr.ID, envelope.PreviousCutoff)
+		err = repository.SetSeriesCutoff(ctx, tx, user, sr.ID, envelope.PreviousCutoff)
 	} else {
 		_, err = repository.ClearSeriesStop(ctx, tx, user, sr.ID)
 	}

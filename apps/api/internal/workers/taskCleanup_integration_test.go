@@ -1,6 +1,7 @@
 package workers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"focuscalendar/internal/config"
 	"focuscalendar/internal/database"
 	"focuscalendar/internal/services"
 	"github.com/google/uuid"
@@ -294,7 +296,7 @@ func TestLifecycleTaskBoundaries(t *testing.T) {
 		t.Helper()
 		if e := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 			var err error
-			r, err = cleanupTasks(ctx, tx, now, p, cursor)
+			r, err = services.PurgeTaskPage(ctx, tx, now, p, cursor)
 			return err
 		}); e != nil {
 			t.Fatal(e)
@@ -322,7 +324,7 @@ func TestLifecycleTaskBoundaries(t *testing.T) {
  SELECT user_id,gen_random_uuid(),id,'focus','ended',60,created_at,created_at FROM
  (SELECT * FROM tasks WHERE deleted_at IS NOT NULL ORDER BY id LIMIT 2) t CROSS JOIN generate_series(1,251)`)
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		r, e := cleanupTasks(ctx, tx, now, p, "")
+		r, e := services.PurgeTaskPage(ctx, tx, now, p, "")
 		if e != nil {
 			return e
 		}
@@ -362,7 +364,7 @@ func TestLifecycleTaskStopCanary(t *testing.T) {
 	defer exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=0,task_scope='unscheduled' WHERE job='tasks'")
 	check := func(used, groups, deleted int) {
 		t.Helper()
-		s := NotificationSchedule{Pool: pool, Now: func() time.Time { return now }, Retention: RetentionConfig{ApplyEnabled: true, RestoreEnabled: true, Jobs: map[string]RetentionPolicy{"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 2}}}, Handlers: LifecycleHandlers()}
+		s := LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Retention: config.RetentionConfig{ApplyEnabled: true, RestoreEnabled: true, Jobs: map[string]config.RetentionPolicy{"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 2}}}, Handlers: LifecycleHandlers()}
 		if err := s.RunLifecycle(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -391,4 +393,51 @@ func TestLifecycleTaskStopCanary(t *testing.T) {
 	exec("UPDATE lifecycle_jobs SET canary_limit=5 WHERE job='tasks'")
 	check(4, 1, 0)
 	check(5, 1, 1)
+}
+
+// A handler can fail after a successful DELETE. The next runner must retry
+// the same task with its original allowance and checkpoint.
+func TestLifecycleTaskPurgeRollbackAndRetry(t *testing.T) {
+	pool, exec, user := progressDB(t)
+	ctx := t.Context()
+	now := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+	old := now.Add(-721 * time.Hour)
+	exec("TRUNCATE restore_policy")
+	defer exec("TRUNCATE restore_policy")
+	exec("INSERT INTO restore_policy(started_at) VALUES($1)", old)
+	exec("INSERT INTO tasks(user_id,id,title,created_at,updated_at,deleted_at) VALUES($1,gen_random_uuid(),'old',$2,$2,$2)", user, old)
+	exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=1,task_scope='unscheduled' WHERE job='tasks'")
+	defer exec("UPDATE lifecycle_jobs SET mode='off',canary_used=0,canary_limit=0 WHERE job='tasks'")
+	newRunner := func() *LifecycleRunner {
+		return &LifecycleRunner{Pool: pool, Now: func() time.Time { return now }, Handlers: LifecycleHandlers(),
+			Retention: config.RetentionConfig{ApplyEnabled: true, RestoreEnabled: true, Jobs: map[string]config.RetentionPolicy{
+				"tasks": {Mode: "apply", TTL: 720 * time.Hour, BatchSize: 1},
+			}}}
+	}
+	runner := newRunner()
+	purge := runner.Handlers["tasks"]
+	runner.Handlers["tasks"] = func(ctx context.Context, tx pgx.Tx, at time.Time, p BatchPolicy, cursor string) (BatchResult, error) {
+		result, err := purge(ctx, tx, at, p, cursor)
+		if err != nil || result.Deleted != 1 || result.NextCursor == "" {
+			t.Fatalf("purge page %+v, %v", result, err)
+		}
+		return result, errors.New("failure before saving checkpoint")
+	}
+	if err := runner.RunLifecycle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var rolledBack bool
+	if err := pool.QueryRow(ctx, `SELECT consecutive_failures=1 AND canary_used=0 AND cursor='' AND deleted=0
+ AND (SELECT count(*) FROM tasks WHERE user_id=$1)=1 FROM lifecycle_jobs WHERE job='tasks'`, user).Scan(&rolledBack); err != nil || !rolledBack {
+		t.Fatal("purge did not roll back", err)
+	}
+	now = now.Add(time.Minute)
+	if err := newRunner().RunLifecycle(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var resumed bool
+	if err := pool.QueryRow(ctx, `SELECT canary_used=1 AND cursor<>'' AND deleted=1
+ AND NOT EXISTS(SELECT 1 FROM tasks WHERE user_id=$1) FROM lifecycle_jobs WHERE job='tasks'`, user).Scan(&resumed); err != nil || !resumed {
+		t.Fatal("purge did not resume", err)
+	}
 }

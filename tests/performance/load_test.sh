@@ -38,7 +38,7 @@ if [[ $1 == version ]]; then echo 'k6 v1.6.0 (stub)'; exit; fi
 [[ -z ${K6_OUT:-} && -z ${HTTP_PROXY:-} && -z ${K6_HTTP_DEBUG:-} ]]
 [[ $PERF_LATENCY_MODE == enforce || $PERF_LATENCY_MODE == advisory ]]
 while [[ $# -gt 0 ]]; do
- if [[ $1 == --summary-export ]]; then echo '{}' > "$2"; fi
+ if [[ $1 == --summary-export ]]; then echo '{"metrics":{"checks":1},"root_group":{},"setup_data":[{"session":"private"}]}' > "$2"; fi
  shift
 done
 # Failure is selected by scenario because the environment is intentionally clean.
@@ -87,6 +87,10 @@ if bash "$runner" load mixed failure >/dev/null 2>&1; then echo 'k6 failure acce
 test -f "$CLEANUP_MARKER"
 test ! -d "$root/.local/performance/failure"
 find "$root/.local/performance" -path '*failure-failed-*/FAILED' | grep -q .
+for summary in "$root/.local/performance/good/summary.json" "$root"/.local/performance/failure-failed-*/summary.json; do
+  grep -q checks "$summary"
+  if grep -q setup_data "$summary"; then echo 'session data retained' >&2; exit 1; fi
+done
 rm "$CLEANUP_MARKER"
 if VERIFY_EXIT=1 bash "$runner" load read verify-failure >/dev/null 2>&1; then echo 'verification failure accepted' >&2; exit 1; fi
 test -f "$CLEANUP_MARKER"

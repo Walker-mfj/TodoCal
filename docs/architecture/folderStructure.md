@@ -28,7 +28,8 @@ TodoCal/
 │   ├── expense/                  Expense Next.js app
 │   └── api/                      Go REST API with embedded scheduler
 ├── deploy/
-│   ├── cloudflare/               Frontend build, reverse proxy, Wrangler
+│   ├── cloudflare/               TodoCal frontend and same-origin gateway
+│   ├── expense/                  Private Expense assets and independent releases
 │   ├── lightsail/                API deployment, host operations and backups
 │   ├── lifecycle/                Retention runbook, SQL, offline checks and rehearsal
 │   ├── README.md

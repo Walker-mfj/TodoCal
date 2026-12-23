@@ -56,3 +56,9 @@ The default database port is 55432. TodoCal uses ports 3002 and 18080 for browse
 ## Shared account and Expense coverage
 
 Run `npm run generate:api` from the root after a change to any of the three OpenAPI documents. Review the generated clients in `apps/web/src/shared/api`, `packages/auth-client/src` and `apps/expense/src/shared/api`. The isolated integration suite covers identity and account-scoped financial operations. Run `E2E_APP=expense make test-e2e` to exercise account registration and storage with an isolated API. The fast standalone `npm run test:e2e:expense` exercises the device ledger only.
+
+## Integrated release checks
+
+`E2E_APP=ecosystem make test-e2e` starts the isolated API, TodoCal and a second Next.js server on 3004. It mounts Expense at `/expense`. The browser job runs this suite and then the independent Expense suite. To focus on session sharing use `E2E_APP=ecosystem sh scripts/testE2e.sh --project=chromium ecosystem.spec.ts`.
+
+Exercise deployment routing with `node --test deploy/cloudflare/*.test.mjs`. See [Expense deployment](../../deploy/expense/README.md) for local export verification and activation order.

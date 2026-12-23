@@ -22,3 +22,16 @@ test('malformed payload and external click cannot open another origin',async()=>
  events.notificationclick({notification:{data:{url:'https://evil.test/'},close(){}},waitUntil:p=>work=p});await work;
  assert.equal(opened[0],'https://app.example.com/');
 });
+
+test('the TodoCal push worker never intercepts Expense navigation or API traffic', () => {
+  const {events} = setup();
+  assert.equal(events.fetch, undefined);
+});
+test('budget alerts open only the fixed Expense path on this host', async () => {
+ const {events,opened}=setup();
+ for(const url of ['/expense','/expense?next=external','/expense/other','https://other.example/expense']) {
+  let work;
+  events.notificationclick({notification:{data:{url},close(){}},waitUntil:p=>work=p});await work;
+ }
+ assert.deepEqual(opened.map(url=>new URL(url).pathname),['/expense','/','/','/']);
+});

@@ -50,3 +50,5 @@ flowchart LR
 - PWA installation, Web Push and scheduled Focus settlement are implemented. Delivery requires a running API, VAPID configuration and device permission; offline editing is not supported. See [12-pwa-notifications.md](12-pwa-notifications.md).
 
 Scope decision (2026-11-01): Trash / Recently Deleted and a separate immutable historical baseline are excluded. Existing Undo/restore and adjusted snapshots remain.
+
+See [Expense](expense.md) for account ledgers, budget alerts and switching between apps.

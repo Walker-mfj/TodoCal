@@ -1,6 +1,8 @@
 "use client";
 import { useState, useSyncExternalStore, type SubmitEvent } from "react";
-import { LogOut, Wallet } from "lucide-react";
+import { AppSwitcher } from "@digitalhome/ui/AppSwitcher";
+import { BudgetNotices } from "../features/expenses/BudgetNotices";
+import { CalendarDays, LogOut, Wallet } from "lucide-react";
 import { ApiError } from "@digitalhome/api-client";
 import { Button } from "@digitalhome/ui/Button";
 import { Alert } from "@digitalhome/ui/Alert";
@@ -13,6 +15,10 @@ import { ExpenseBook } from "../features/expenses/ExpenseBook";
 import { FinanceWorkspace } from "../features/expenses/FinanceWorkspace";
 import styles from "./page.module.css";
 
+const integrated = process.env["NEXT_PUBLIC_EXPENSE_INTEGRATED"] === "true";
+const switcher = integrated ? (
+  <AppSwitcher href="/" label="TodoCal" icon={CalendarDays} />
+) : null;
 export default function Page() {
   const [session] = useState(createSession);
   const account = useSyncExternalStore(
@@ -69,6 +75,7 @@ export default function Page() {
           <strong>
             <Wallet size={21} aria-hidden="true" /> Expense
           </strong>
+          {switcher}
           <span>{account.user.email}</span>
           <Button
             variant="text"
@@ -94,7 +101,14 @@ export default function Page() {
             {error}
           </Alert>
         )}
-        <FinanceWorkspace key={owner} owner={owner} request={account.request} />
+        <FinanceWorkspace
+          key={owner}
+          owner={owner}
+          request={account.request}
+          renderNotices={(ledger) => (
+            <BudgetNotices ledger={ledger} integrated={integrated} />
+          )}
+        />
       </>
     );
   }
@@ -105,6 +119,7 @@ export default function Page() {
         <strong>
           <Wallet size={24} aria-hidden="true" /> DigitalHome
         </strong>
+        {switcher}
         <h1>Sổ thu chi</h1>
         <p>
           Dùng tài khoản TodoCal để theo dõi thu chi và ngân sách trên các thiết

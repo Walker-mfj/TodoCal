@@ -12,7 +12,9 @@ npm ci
 npm run dev:expense
 ```
 
-Open [Expense](http://127.0.0.1:3001) to record VND expenses by date and category, view monthly totals or delete an entry. Expense runs without the API. Entries live in this browser's local storage for this origin. Switching hostnames or ports opens a different ledger. Clearing site data removes the entries. There is no account sync or server backup.
+Open [Expense](http://127.0.0.1:3001). Choose **Mở sổ trên thiết bị** for the local ledger. Browser storage belongs to its hostname and port. Clearing site data removes those entries. The app never silently uploads them.
+
+To run the account-backed version on that port, use the database setup below and start the API with `make api-dev APP_ORIGIN=http://127.0.0.1:3001`. Use a single matching origin for each API process. Sign in with an existing account or create one to use [wallets, transfers, categories, budgets and reports](docs/features/expense.md).
 
 ## TodoCal
 
@@ -36,6 +38,7 @@ In a second terminal, run `npm run dev:web` and open [TodoCal](http://localhost:
 | `apps/expense` | Expense frontend |
 | `packages/ui`, `packages/design-tokens` | React controls, CSS variables, themes and reset |
 | `packages/utils`, `packages/api-client` | Browser helpers, calculations, JSON transport and query helpers |
+| `packages/auth-client`, `packages/tooling` | Account session handling and workspace quality checks |
 
 Run `npm run check` for frontend quality checks and tests. Run `npm run build` for both Next.js apps or `npm run build:web` and `npm run build:expense` separately. The production workflow publishes TodoCal only. Successful CI on `main` still triggers the TodoCal release workflow, including changes confined to Expense.
 

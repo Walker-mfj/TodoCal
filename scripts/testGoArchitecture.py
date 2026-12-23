@@ -10,7 +10,8 @@ CONFIG = Path(__file__).resolve().parents[1] / "apps/api/.golangci.yml"
 # Independent of the lint configuration so removing a rule fails its fixture.
 FORBIDDEN = {
     "controllers": ("repository", "workers"),
-    "services": ("controllers", "router"),
+    "services": ("controllers", "router", "expense"),
+    "expense": ("controllers", "router", "services", "workers", "identity"),
     "repository": ("controllers", "router", "services", "identity", "platform"),
     "identity": ("controllers", "router", "services", "workers", "expense"),
     "platform": ("controllers", "router", "services", "workers", "expense", "identity"),
@@ -22,6 +23,7 @@ ALLOWED = {
     "services": ("repository", "identity", "platform"),
     "identity": ("repository", "database", "models"),
     "platform": ("repository", "database", "models"),
+    "expense": ("platform", "models"),
     "repository": ("database",),
     "workers": ("services",),
     "modelsupport": ("database",),

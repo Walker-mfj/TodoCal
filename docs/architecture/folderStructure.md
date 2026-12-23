@@ -22,7 +22,7 @@
 ```text
 TodoCal/
 ├── .github/workflows/            CI, deployment and performance automation
-├── api/openapi.yaml              Public REST contract
+├── api/                          TodoCal, shared identity and Expense contracts
 ├── apps/
 │   ├── web/                      TodoCal Next.js app
 │   ├── expense/                  Expense Next.js app
@@ -61,7 +61,7 @@ Run `npm ci` at the root. Use `npm install <dependency> -w apps/<name>` to add a
 - Apps import packages through their public `@digitalhome/*` exports. Packages can use other packages through their declared dependencies. Never import another app or reach across workspaces with relative source paths.
 - Each Next.js layout loads `@digitalhome/design-tokens/tokens.css` and `@digitalhome/design-tokens/reset.css` before its own document styles. Use `@digitalhome/ui/Button` and the other component subpaths for controls.
 - TodoCal configures `createApiClient` from `@digitalhome/api-client` with its own base path and error policy. `@digitalhome/auth-client` owns the session lock, credential changes and renewal. TodoCal keeps its settings, drafts and cache invalidation.
-- Expense keeps its VND ledger, validation and local persistence in `apps/expense/src/features/expenses`. Its browser storage key is `digitalhome:expense:v1`. It runs without the Go API or a TodoCal account.
+- Expense keeps its VND ledger, validation and local persistence in `apps/expense/src/features/expenses`. The local ledger retains `digitalhome:expense:v1`. The account ledger calls `/api/v1/expenses` through the shared session client. The `internal/expense` module owns its PostgreSQL schema.
 - Follow the [add-app guide](../../.agents/skills/digitalhome-add-app/SKILL.md) to set up another application.
 
 ### Identity and account transactions

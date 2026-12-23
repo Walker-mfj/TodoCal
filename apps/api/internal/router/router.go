@@ -9,6 +9,7 @@ import (
 )
 
 type Endpoints interface {
+	Expenses(http.ResponseWriter, *http.Request)
 	FollowingDeletionPreview(http.ResponseWriter, *http.Request)
 	Notifications(http.ResponseWriter, *http.Request)
 	UpdateNotificationPreferences(http.ResponseWriter, *http.Request)
@@ -77,6 +78,8 @@ func New(s Endpoints) http.Handler {
 			handler(w, r.WithContext(ctx))
 		})
 	}
+	handle("GET /api/v1/expenses", s.Expenses)
+	handle("POST /api/v1/expenses", s.Expenses)
 	handle("PATCH /api/v1/settings/workspace", s.EditWorkspaceSettings)
 	handle("GET /api/v1/tasks/{id}/following-deletion-preview", s.FollowingDeletionPreview)
 	handle("GET /api/v1/notifications", s.Notifications)

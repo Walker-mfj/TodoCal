@@ -6,6 +6,8 @@
 
 PR and production summaries compare the checkout with the review base or first parent. The installed migration fingerprint remains authoritative. Runner, startup script or dependency changes take the offline path even without SQL changes. Unknown compatibility also requires offline maintenance.
 
+Before enabling Expense, back up PostgreSQL and apply **000041** using the offline migration procedure. Verify the API serves the account ledger before releasing the app. Keep the schema on a frontend rollback.
+
 Apply **000040** before starting the new notification worker. It serializes delivery with session revocation while allowing credential rotation. Keep the trigger in place until all new workers have stopped before a schema rollback. Deploy the API before the web build so saved backlog IDs and compact calendars are supported.
 
 The previous **000039** migration adds a concurrent index on auth attempts. Plan a writer interruption. The host stops the old writer, runs the existing backup step (1800 s limit), migrates (180 s limit), starts the new slot and verifies proxy readiness. Install the reviewed blueGreen.py on the host during a quiet deployment window for the new phase timings. Measure external readiness separately. Check schema_migrations for version and dirty state and pg_index for indisvalid and indisready before resuming a held deployment. Follow [migration recovery](lightsail/blueGreen.md#schema-changes). Never assume a binary rollback can reverse committed data changes. Split large changes into compatible expansion, bounded backfill and later removal.

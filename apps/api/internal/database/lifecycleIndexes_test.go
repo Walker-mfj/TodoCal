@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Concurrent index builds require autocommit. Isolate the schema on one
@@ -49,12 +50,19 @@ func TestLifecycleIndexes(t *testing.T) {
 	params := u.Query()
 	params.Set("search_path", schema)
 	u.RawQuery = params.Encode()
-	pool, err := pgxpool.New(ctx, u.String())
+	// Exercise the lifecycle index migrations at their historical boundary.
+	// Later migrations create named schemas outside this fixture's search_path.
+	// Full upgrades run independently in the application integration databases.
+	source, err := iofs.New(migrationFiles, "migrations")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
-	if err = Migrate(ctx, pool); err != nil {
+	runner, err := migrate.NewWithSourceInstance("iofs", source, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = runner.Close() }()
+	if err = runner.Migrate(35); err != nil {
 		t.Fatal(err)
 	}
 	check := func(want int) {

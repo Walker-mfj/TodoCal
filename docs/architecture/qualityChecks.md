@@ -52,3 +52,7 @@ COMPOSE_PROJECT_NAME=todocal-refactor POSTGRES_HOST_PORT=55439 make test-e2e
 ```
 
 The default database port is 55432. TodoCal uses ports 3002 and 18080 for browser tests. Expense starts its own Next.js server on port 3003 and needs no database.
+
+## Shared account and Expense coverage
+
+Run `npm run generate:api` from the root after a change to any of the three OpenAPI documents. Review the generated clients in `apps/web/src/shared/api`, `packages/auth-client/src` and `apps/expense/src/shared/api`. The isolated integration suite covers identity and account-scoped financial operations. Run `E2E_APP=expense make test-e2e` to exercise account registration and storage with an isolated API. The fast standalone `npm run test:e2e:expense` exercises the device ledger only.

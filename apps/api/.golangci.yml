@@ -29,6 +29,8 @@ linters:
         services:
           files: ['${config-path}/internal/services/*.go', '${config-path}/internal/services/**/*.go', '!$test']
           deny:
+            - pkg: focuscalendar/internal/expense$
+            - pkg: focuscalendar/internal/expense/
             - pkg: focuscalendar/internal/controllers$
             - pkg: focuscalendar/internal/controllers/
             - pkg: focuscalendar/internal/router$
@@ -96,5 +98,18 @@ linters:
             - pkg: focuscalendar/internal/workers/
             - pkg: focuscalendar/internal/expense$
             - pkg: focuscalendar/internal/expense/
+            - pkg: focuscalendar/internal/identity$
+            - pkg: focuscalendar/internal/identity/
+        expense:
+          files: ['${config-path}/internal/expense/*.go', '${config-path}/internal/expense/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/controllers$
+            - pkg: focuscalendar/internal/controllers/
+            - pkg: focuscalendar/internal/router$
+            - pkg: focuscalendar/internal/router/
+            - pkg: focuscalendar/internal/services$
+            - pkg: focuscalendar/internal/services/
+            - pkg: focuscalendar/internal/workers$
+            - pkg: focuscalendar/internal/workers/
             - pkg: focuscalendar/internal/identity$
             - pkg: focuscalendar/internal/identity/

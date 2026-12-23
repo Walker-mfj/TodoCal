@@ -3,7 +3,12 @@ import { expect, test } from "@playwright/test";
 test("save a local expense, reload, filter by month and confirm deletion", async ({
   page,
 }, info) => {
+  // This journey exercises only the isolated browser ledger.
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ status: 401, json: {} }),
+  );
   await page.goto("/");
+  await page.getByRole("button", { name: "Mở sổ trên thiết bị" }).click();
   const amount = page.getByLabel("Số tiền (₫)");
   const month = page.getByLabel("Tháng hiển thị");
   const total = page.getByLabel("Tổng chi", { exact: true });
@@ -23,6 +28,7 @@ test("save a local expense, reload, filter by month and confirm deletion", async
   });
 
   await page.reload();
+  await page.getByRole("button", { name: "Mở sổ trên thiết bị" }).click();
   await expect(month).toHaveValue(current);
   await expect(page.getByText("Vé xe")).toHaveCount(0);
   await month.selectOption(other);
@@ -42,6 +48,7 @@ test("save a local expense, reload, filter by month and confirm deletion", async
   await page.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(total).toHaveText(/^0\s*₫/);
   await page.reload();
+  await page.getByRole("button", { name: "Mở sổ trên thiết bị" }).click();
   await expect(month).toHaveValue(current);
   await expect(month.locator("option")).toHaveCount(1);
 });

@@ -6,7 +6,7 @@
 
 ## 1. Architecture overview
 
-The root npm workspace manages Next.js applications and shared frontend packages. Expense (`apps/expense`) uses shared UI and design tokens. Its ledger stays in browser local storage. TodoCal uses all four packages and the Go service shown below.
+The root npm workspace manages Next.js applications and shared frontend packages. Expense (`apps/expense`) uses shared UI and design tokens. It supports an independent browser ledger and an account ledger in the shared Go service. TodoCal uses the shared packages and the Go service shown below.
 
 ```text
 Browser / installable web app

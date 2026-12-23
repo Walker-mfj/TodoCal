@@ -33,9 +33,9 @@ jobs:
       - run: npm ci
       - name: Verify generated OpenAPI types
         run: |
-          git ls-files --error-unmatch -- apps/web/src/shared/api/apiTypes.generated.ts packages/auth-client/src/authTypes.generated.ts
+          git ls-files --error-unmatch -- apps/web/src/shared/api/apiTypes.generated.ts packages/auth-client/src/authTypes.generated.ts apps/expense/src/shared/api/expenseTypes.generated.ts
           npm run generate:api
-          git diff --exit-code -- apps/web/src/shared/api/apiTypes.generated.ts packages/auth-client/src/authTypes.generated.ts
+          git diff --exit-code -- apps/web/src/shared/api/apiTypes.generated.ts packages/auth-client/src/authTypes.generated.ts apps/expense/src/shared/api/expenseTypes.generated.ts
       - run: npm run format:check
       - run: npm run lint
       - run: npm run test:quality-tools
@@ -182,13 +182,11 @@ jobs:
         env:
           E2E_PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
         run: sh scripts/testE2e.sh --project=${{ matrix.browser }}
-      - name: Run standalone Expense journey
+      - name: Test Expense browser and account ledgers against an isolated API
         env:
-          PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
-        run: |
-          npm run build:expense
-          docker run --rm --init --ipc=host --volume "$PWD:/workspace" --workdir /workspace \
-            --env CI=true "$PLAYWRIGHT_IMAGE" npm run test:e2e -w apps/expense -- --project=${{ matrix.browser }}
+          E2E_APP: expense
+          E2E_PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
+        run: sh scripts/testE2e.sh --project=${{ matrix.browser }}
       - name: Retain browser traces and server logs
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

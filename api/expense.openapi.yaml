@@ -1,0 +1,193 @@
+openapi: 3.1.0
+info:
+  title: DigitalHome Expense API
+  version: 1.0.0
+  description: |
+    Each signed-in account owns one VND ledger. Dates use local calendar days.
+    Amounts are whole đồng. Transfers move money between two distinct wallets
+    in one row and are excluded from income and spending totals. The server
+    serializes commands per account. Retrying the identical request with the
+    same key returns the latest snapshot without repeating the write.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /expenses:
+    get:
+      operationId: getExpenses
+      responses:
+        '200':
+          $ref: '#/components/responses/Snapshot'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: changeExpenses
+      description: |
+        Send the current user ID and ledger revision with each command.
+        On revision conflict, refresh the ledger and confirm the intended change.
+        The request requires a trusted Origin and a matching CSRF token.
+      parameters:
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema: { type: string }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Command'
+      responses:
+        '200':
+          $ref: '#/components/responses/Snapshot'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: focus_session
+  responses:
+    Snapshot:
+      description: Current account ledger
+      headers:
+        X-Account-ID:
+          schema: { type: string, format: uuid }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Ledger'
+    Error:
+      description: Session, ownership, validation, revision or idempotency error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, requestId]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  requestId: { type: string }
+  schemas:
+    Ledger:
+      type: object
+      required: [revision, wallets, categories, transactions, budgets]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        wallets:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/Wallet' }
+        categories:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Category' }
+        transactions:
+          type: array
+          maxItems: 10000
+          items: { $ref: '#/components/schemas/Transaction' }
+        budgets:
+          type: array
+          maxItems: 2400
+          items: { $ref: '#/components/schemas/Budget' }
+    NewWallet:
+      type: object
+      required: [name, kind, openingBalance]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        kind: { type: string, enum: [cash, bank, ewallet] }
+        openingBalance: { type: integer, minimum: 0, maximum: 9007199254740991 }
+    Wallet:
+      allOf:
+        - $ref: '#/components/schemas/NewWallet'
+        - $ref: '#/components/schemas/Identified'
+    NewCategory:
+      type: object
+      required: [name, kind, color]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        kind: { type: string, enum: [income, expense] }
+        color: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+    Category:
+      allOf:
+        - $ref: '#/components/schemas/NewCategory'
+        - $ref: '#/components/schemas/Identified'
+    NewTransaction:
+      description: Transfers require toWalletId only. Income and expense require a categoryId of the matching kind.
+      type: object
+      required: [kind, walletId, date, amount, note]
+      properties:
+        kind: { type: string, enum: [income, expense, transfer] }
+        walletId: { type: string, format: uuid }
+        toWalletId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        amount: { type: integer, minimum: 1, maximum: 9007199254740991 }
+        note: { type: string, maxLength: 280 }
+    Transaction:
+      allOf:
+        - $ref: '#/components/schemas/NewTransaction'
+        - $ref: '#/components/schemas/Identified'
+    Budget:
+      type: object
+      required: [month, categoryId, amount]
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+        categoryId: { type: string, format: uuid, description: Expense category }
+        amount: { type: integer, minimum: 1, maximum: 9007199254740991 }
+    Identified:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    Command:
+      type: object
+      required: [ownerId, revision]
+      properties:
+        ownerId: { type: string, format: uuid }
+        revision: { type: integer, minimum: 0 }
+      oneOf:
+        - type: object
+          required: [type, wallet]
+          properties:
+            type: { type: string, const: addWallet }
+            wallet: { $ref: '#/components/schemas/NewWallet' }
+        - type: object
+          required: [type, category]
+          properties:
+            type: { type: string, const: addCategory }
+            category: { $ref: '#/components/schemas/NewCategory' }
+        - type: object
+          required: [type, transaction]
+          properties:
+            type: { type: string, const: addTransaction }
+            transaction: { $ref: '#/components/schemas/NewTransaction' }
+        - type: object
+          required: [type, transaction]
+          properties:
+            type: { type: string, const: updateTransaction }
+            transaction: { $ref: '#/components/schemas/Transaction' }
+        - type: object
+          required: [type, id]
+          properties:
+            type: { type: string, const: deleteTransaction }
+            id: { type: string, format: uuid }
+        - type: object
+          required: [type, budget]
+          properties:
+            type: { type: string, const: setBudget }
+            budget: { $ref: '#/components/schemas/Budget' }

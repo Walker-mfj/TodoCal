@@ -58,7 +58,7 @@ def run(image, burst):
         schema = docker("exec", db, "psql", "-U", "postgres", "-Atc",
                         "SELECT version FROM schema_migrations WHERE NOT dirty AND NOT EXISTS "
                         "(SELECT FROM pg_index WHERE NOT indisvalid OR NOT indisready)")
-        if not schema.isdigit() or int(schema) < 40:
+        if not schema.isdigit() or int(schema) < 41:
             raise RuntimeError("Unverified migration or invalid index")
 
         if burst:

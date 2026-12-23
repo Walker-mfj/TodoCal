@@ -1,23 +1,19 @@
 "use client";
-import { Alert } from "../../../shared/components/Alert";
-import { LoadingRegion } from "../../../shared/components/LoadingRegion";
+import { Alert } from "@digitalhome/ui/Alert";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
 
-import {
-  Skeleton,
-  SkeletonRow,
-  SkeletonStack,
-} from "../../../shared/components/Skeleton";
-import { bindStyles } from "../../../shared/utils/classNames";
+import { Skeleton, SkeletonRow, SkeletonStack } from "@digitalhome/ui/Skeleton";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
-import { SidebarPanel } from "../../../shared/components/SidebarPanel";
-import { Ring } from "../../../shared/components/ProgressRing";
+import { SidebarPanel } from "@digitalhome/ui/SidebarPanel";
+import { Ring } from "@digitalhome/ui/ProgressRing";
 import {
   DayFocusDetails,
   type AnalyticsDay,
 } from "../../../features/analytics";
 import { TaskRow } from "../../../features/tasks";
-import { completionRatio } from "../../../shared/utils/progress";
+import { completionRatio } from "@digitalhome/utils/progress";
 import { dateLabel } from "../../../shared/utils/dateUtils";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type { Task } from "../../../shared/api/domainTypes";

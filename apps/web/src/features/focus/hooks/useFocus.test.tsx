@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../tests/web/requiredAt";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

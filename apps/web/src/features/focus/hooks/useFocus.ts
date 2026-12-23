@@ -1,9 +1,9 @@
 "use client";
-import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
 import { playTimerSound } from "../utils/timerSound";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { mappedOwnedQueryOptions } from "../../../shared/api/ownedQueryOptions";
+import { mappedOwnedQueryOptions } from "@digitalhome/api-client/ownedQueryOptions";
 import { useSession } from "../../auth";
 import { useDurableMutation } from "../../../shared/hooks/useDurableMutation";
 import { isTimerCommand } from "../utils/timerCommand";

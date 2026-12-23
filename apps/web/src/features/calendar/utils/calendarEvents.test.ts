@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../tests/web/requiredAt";
 import { expect, it } from "vitest";
 import { calendarEvents } from "./calendarEvents";
 import type { Day, Task } from "../../../shared/api/domainTypes";

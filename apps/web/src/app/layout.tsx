@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Providers } from "./Providers";
-import "../shared/styles/tokens.css";
-import "../shared/styles/reset.css";
+import "@digitalhome/design-tokens/tokens.css";
+import "@digitalhome/design-tokens/reset.css";
+import "../shared/styles/todoCalTokens.css";
 import "../shared/styles/globals.css";
 export const metadata: Metadata = {
   title: "TodoCal — Tasks & Calendar",

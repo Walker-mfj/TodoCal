@@ -1,10 +1,10 @@
 "use client";
-import { Button } from "../../../../shared/components/Button";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { Button } from "@digitalhome/ui/Button";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
-import { ToastNotice } from "../../../../shared/components/Toast";
+import { ToastNotice } from "@digitalhome/ui/Toast";
 import { useEffect, useState } from "react";
 export function UndoToast({
   label,

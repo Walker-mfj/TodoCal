@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../../tests/web/requiredAt";
 import { beforeEach, it, expect, vi } from "vitest";
 import {
   act,
@@ -10,7 +10,7 @@ import {
 import { taskPayload } from "../../utils/taskPayload";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { AppDialogProvider } from "../../../../shared/components/AppDialog";
+import { AppDialogProvider } from "@digitalhome/ui/AppDialog";
 import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { TaskEditor } from "./index";
 import { apiFetch, ApiError } from "../../../../shared/api/apiClient";

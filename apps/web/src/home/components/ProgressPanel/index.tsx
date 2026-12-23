@@ -1,15 +1,12 @@
 "use client";
-import {
-  CardHeading,
-  ContentCard,
-} from "../../../shared/components/ContentCard";
-import { Alert } from "../../../shared/components/Alert";
-import { Input } from "../../../shared/components/Input";
-import { Select } from "../../../shared/components/Select";
-import { Button } from "../../../shared/components/Button";
-import { LoadingRegion } from "../../../shared/components/LoadingRegion";
+import { CardHeading, ContentCard } from "@digitalhome/ui/ContentCard";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Input } from "@digitalhome/ui/Input";
+import { Select } from "@digitalhome/ui/Select";
+import { Button } from "@digitalhome/ui/Button";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
 
-import { bindStyles } from "../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { DateTime } from "luxon";

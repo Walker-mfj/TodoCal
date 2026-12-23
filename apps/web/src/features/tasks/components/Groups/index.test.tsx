@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../../tests/web/requiredAt";
 import { beforeAll, it, expect, vi } from "vitest";
 import {
   act,
@@ -10,7 +10,7 @@ import {
 } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AppDialogProvider } from "../../../../shared/components/AppDialog";
+import { AppDialogProvider } from "@digitalhome/ui/AppDialog";
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { Groups } from "./index";
 import { ApiError } from "../../../../shared/api/apiClient";

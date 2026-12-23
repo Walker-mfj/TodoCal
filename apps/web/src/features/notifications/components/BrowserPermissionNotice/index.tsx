@@ -1,8 +1,8 @@
 "use client";
 import { useId, useState } from "react";
-import { Alert } from "../../../../shared/components/Alert";
-import { Button } from "../../../../shared/components/Button";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Button } from "@digitalhome/ui/Button";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 
 const cx = bindStyles(styles);

@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import type { CalendarRange } from "../../../shared/api/domainTypes";
 import { useQueryClient } from "@tanstack/react-query";
-import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
 import { useOwnedQuery, useSession } from "../../auth";
 
 function calendarPath(from: string, to: string) {

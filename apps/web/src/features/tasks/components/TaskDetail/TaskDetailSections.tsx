@@ -1,13 +1,9 @@
-import { Alert } from "../../../../shared/components/Alert";
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
-import {
-  Skeleton,
-  SkeletonRow,
-  SkeletonStack,
-} from "../../../../shared/components/Skeleton";
+import { Alert } from "@digitalhome/ui/Alert";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
+import { Skeleton, SkeletonRow, SkeletonStack } from "@digitalhome/ui/Skeleton";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./TaskDetailSections.module.css";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
 import { dateLabel } from "../../../../shared/utils/dateUtils";

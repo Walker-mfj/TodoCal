@@ -1,23 +1,20 @@
 "use client";
-import { Alert } from "../../../../shared/components/Alert";
-import { Checkbox } from "../../../../shared/components/Checkbox";
-import { FormField } from "../../../../shared/components/FormField";
-import { Button } from "../../../../shared/components/Button";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Checkbox } from "@digitalhome/ui/Checkbox";
+import { FormField } from "@digitalhome/ui/FormField";
+import { Button } from "@digitalhome/ui/Button";
 
-import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
+import { usePendingAction } from "@digitalhome/ui/usePendingAction";
 
-import {
-  LoadingRegion,
-  LoadingSummary,
-} from "../../../../shared/components/LoadingRegion";
+import { LoadingRegion, LoadingSummary } from "@digitalhome/ui/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/Skeleton";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { Skeleton } from "@digitalhome/ui/Skeleton";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
-import { Dialog } from "../../../../shared/components/Dialog";
+import { Dialog } from "@digitalhome/ui/Dialog";
 import { Trash2 } from "lucide-react";
 import { DateTime } from "luxon";
 import {
@@ -25,7 +22,7 @@ import {
   supportedBrowserTimezone,
 } from "../../../../shared/utils/timezone";
 import { useState } from "react";
-import { SidebarPanel } from "../../../../shared/components/SidebarPanel";
+import { SidebarPanel } from "@digitalhome/ui/SidebarPanel";
 import { useTaskSeries } from "../../hooks/useTaskSeries";
 import { useDayReport } from "../../../analytics";
 import { useOwnedQuery } from "../../../auth";

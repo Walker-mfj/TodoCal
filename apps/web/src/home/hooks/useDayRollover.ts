@@ -1,4 +1,4 @@
-import { handleBackgroundTask } from "../../shared/utils/handleBackgroundTask";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 

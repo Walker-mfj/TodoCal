@@ -1,8 +1,8 @@
-import { FormLabel } from "../../../../shared/components/FormField";
-import { Combobox } from "../../../../shared/components/Combobox";
-import { Button } from "../../../../shared/components/Button";
+import { FormLabel } from "@digitalhome/ui/FormField";
+import { Combobox } from "@digitalhome/ui/Combobox";
+import { Button } from "@digitalhome/ui/Button";
 import { useId, useState } from "react";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import {
   canonicalTimezone,
   timezoneSearchText,

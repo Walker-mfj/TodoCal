@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { today } from "../utils/dateUtils";
-import { subscribeToFocusAndVisibility } from "../utils/focusAndVisibility";
+import { subscribeToFocusAndVisibility } from "@digitalhome/utils/focusAndVisibility";
 
 export function useToday(zone: string) {
   const [date, setDate] = useState(() => today(zone));

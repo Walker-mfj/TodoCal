@@ -1,9 +1,9 @@
 "use client";
 import { errorMessage } from "../../../../shared/api/apiClient";
-import { Alert } from "../../../../shared/components/Alert";
-import { FormField } from "../../../../shared/components/FormField";
-import { Input } from "../../../../shared/components/Input";
-import { Button } from "../../../../shared/components/Button";
+import { Alert } from "@digitalhome/ui/Alert";
+import { FormField } from "@digitalhome/ui/FormField";
+import { Input } from "@digitalhome/ui/Input";
+import { Button } from "@digitalhome/ui/Button";
 import styles from "./index.module.css";
 
 import { useState } from "react";

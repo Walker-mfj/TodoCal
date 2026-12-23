@@ -5,6 +5,7 @@ import { createServer } from "vite";
  * Identity names match the stylesheet fixtures; production keeps hashed names. */
 export async function layoutComponent<T>(path: string): Promise<T> {
   const server = await createServer({
+    root: "../..",
     configFile: false,
     server: { middlewareMode: true, watch: null, ws: false },
     css: { modules: { generateScopedName: "[local]" } },
@@ -20,13 +21,14 @@ export async function layoutComponent<T>(path: string): Promise<T> {
  * Include the same foundation and component styles as the application. */
 export function layoutStyles(...modules: string[]) {
   return [
-    "src/shared/styles/tokens.css",
-    "src/shared/styles/reset.css",
+    "../../packages/design-tokens/tokens.css",
+    "../../packages/design-tokens/reset.css",
+    "src/shared/styles/todoCalTokens.css",
     "src/shared/styles/globals.css",
-    "src/shared/components/FormField/index.module.css",
-    "src/shared/components/Fieldset/index.module.css",
-    "src/shared/styles/uiPrimitives.module.css",
-    "src/shared/components/Alert/index.module.css",
+    "../../packages/ui/src/components/FormField/index.module.css",
+    "../../packages/ui/src/components/Fieldset/index.module.css",
+    "../../packages/ui/src/styles/uiPrimitives.module.css",
+    "../../packages/ui/src/components/Alert/index.module.css",
     ...modules,
   ]
     .map((file) =>

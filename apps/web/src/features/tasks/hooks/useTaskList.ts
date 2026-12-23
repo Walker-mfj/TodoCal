@@ -4,7 +4,7 @@ import type { Execute } from "../../../shared/api/apiClient";
 import type { components } from "../../../shared/api/apiTypes.generated";
 import type { Task } from "../../../shared/api/domainTypes";
 import { useOwnedQuery } from "../../auth";
-import { ownedQueryOptions } from "../../../shared/api/ownedQueryOptions";
+import { ownedQueryOptions } from "@digitalhome/api-client/ownedQueryOptions";
 
 export function useTaskGroups() {
   return useOwnedQuery<components["schemas"]["GroupList"]>("groups", "/groups");

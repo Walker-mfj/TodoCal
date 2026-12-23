@@ -1,12 +1,12 @@
 "use client";
-import { Button } from "../../../../shared/components/Button";
+import { Button } from "@digitalhome/ui/Button";
 
 import {
   errorMessage,
   isDefinitiveRejection,
   type Execute,
 } from "../../../../shared/api/apiClient";
-import { ToastNotice } from "../../../../shared/components/Toast";
+import { ToastNotice } from "@digitalhome/ui/Toast";
 import {
   useMutation,
   useQueryClient,

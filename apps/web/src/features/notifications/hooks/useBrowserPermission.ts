@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { subscribeToFocusAndVisibility } from "../../../shared/utils/focusAndVisibility";
+import { subscribeToFocusAndVisibility } from "@digitalhome/utils/focusAndVisibility";
 
 export function permissionBlocked() {
   return (

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../../auth";
-import { ownedQueryOptions } from "../../../shared/api/ownedQueryOptions";
+import { ownedQueryOptions } from "@digitalhome/api-client/ownedQueryOptions";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type { Task } from "../../../shared/api/domainTypes";
 import type { components } from "../../../shared/api/apiTypes.generated";

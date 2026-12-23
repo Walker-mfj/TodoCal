@@ -1,6 +1,6 @@
-import { Alert } from "../../../../shared/components/Alert";
-import { Button } from "../../../../shared/components/Button";
-import { Dialog } from "../../../../shared/components/Dialog";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Button } from "@digitalhome/ui/Button";
+import { Dialog } from "@digitalhome/ui/Dialog";
 import { Repeat2 } from "lucide-react";
 import type { Task } from "../../../../shared/api/domainTypes";
 import type { Draft } from "../../types/taskTypes";

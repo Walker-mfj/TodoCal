@@ -1,8 +1,8 @@
 "use client";
-import { FormLabel } from "../../../shared/components/FormField";
-import { Input } from "../../../shared/components/Input";
-import { Select } from "../../../shared/components/Select";
-import { bindStyles } from "../../../shared/utils/classNames";
+import { FormLabel } from "@digitalhome/ui/FormField";
+import { Input } from "@digitalhome/ui/Input";
+import { Select } from "@digitalhome/ui/Select";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { Search } from "lucide-react";

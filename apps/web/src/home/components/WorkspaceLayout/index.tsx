@@ -1,5 +1,5 @@
 "use client";
-import { bindStyles } from "../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import type { ReactNode } from "react";

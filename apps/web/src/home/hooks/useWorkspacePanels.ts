@@ -5,7 +5,7 @@ import type { CalendarDraft, CalendarSlot } from "../../features/calendar";
 import { useFetchTask, type Draft } from "../../features/tasks";
 import type { Task } from "../../shared/api/domainTypes";
 import { errorMessage, type Execute } from "../../shared/api/apiClient";
-import { useConfirm } from "../../shared/components/AppDialog";
+import { useConfirm } from "@digitalhome/ui/AppDialog";
 import { sessionStore } from "../../shared/utils/sessionStorage";
 
 type Panel =

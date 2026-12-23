@@ -1,6 +1,6 @@
 "use client";
-import { Button } from "../../../shared/components/Button";
-import { ToastNotice } from "../../../shared/components/Toast";
+import { Button } from "@digitalhome/ui/Button";
+import { ToastNotice } from "@digitalhome/ui/Toast";
 import type { useTaskCompletion } from "../../../features/tasks";
 
 export function WorkspaceCommandNotice({

@@ -1,6 +1,6 @@
 "use client";
-import { Button } from "../../../../shared/components/Button";
-import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
+import { Button } from "@digitalhome/ui/Button";
+import { usePendingAction } from "@digitalhome/ui/usePendingAction";
 import type { FocusController } from "../../hooks/useFocus";
 
 export function TimerRecoveryActions({ focus }: { focus: FocusController }) {

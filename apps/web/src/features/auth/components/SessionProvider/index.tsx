@@ -1,7 +1,7 @@
 "use client";
-import { subscribeToFocusAndVisibility } from "../../../../shared/utils/focusAndVisibility";
-import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
-import { Alert } from "../../../../shared/components/Alert";
+import { subscribeToFocusAndVisibility } from "@digitalhome/utils/focusAndVisibility";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
+import { Alert } from "@digitalhome/ui/Alert";
 
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import {

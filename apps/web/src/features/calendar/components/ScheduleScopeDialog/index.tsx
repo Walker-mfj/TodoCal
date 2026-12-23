@@ -1,10 +1,10 @@
 "use client";
-import { Alert } from "../../../../shared/components/Alert";
-import { Button } from "../../../../shared/components/Button";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Button } from "@digitalhome/ui/Button";
 
 import { useState } from "react";
 import { Repeat2 } from "lucide-react";
-import { Dialog } from "../../../../shared/components/Dialog";
+import { Dialog } from "@digitalhome/ui/Dialog";
 export function ScheduleScopeDialog({
   busy,
   error,

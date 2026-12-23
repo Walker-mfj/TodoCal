@@ -1,8 +1,8 @@
 "use client";
 import { useFrontendVersion } from "../../hooks/useFrontendVersion";
 import { RefreshCw } from "lucide-react";
-import { useConfirm } from "../../../shared/components/AppDialog";
-import { Button } from "../../../shared/components/Button";
+import { useConfirm } from "@digitalhome/ui/AppDialog";
+import { Button } from "@digitalhome/ui/Button";
 import styles from "./index.module.css";
 
 export function UpdateButton() {

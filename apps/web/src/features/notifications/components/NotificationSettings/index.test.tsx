@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../../tests/web/requiredAt";
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
 import { cloneElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ import {
   notificationQueryKey,
   useNotificationQuery,
 } from "../../hooks/useNotificationQuery";
-import { ToastProvider } from "../../../../shared/components/Toast";
+import { ToastProvider } from "@digitalhome/ui/Toast";
 import {
   currentBrowserPushHash,
   subscribeBrowserPush,

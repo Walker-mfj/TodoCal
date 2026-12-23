@@ -1,22 +1,18 @@
 "use client";
-import {
-  FormRow,
-  FormSection,
-  FieldGroup,
-} from "../../../../shared/components/FormLayout";
-import { subscribeToFocusAndVisibility } from "../../../../shared/utils/focusAndVisibility";
-import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
-import { Alert } from "../../../../shared/components/Alert";
-import { FormField } from "../../../../shared/components/FormField";
-import { Fieldset } from "../../../../shared/components/Fieldset";
-import { Input } from "../../../../shared/components/Input";
-import { Checkbox } from "../../../../shared/components/Checkbox";
-import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
+import { FormRow, FormSection, FieldGroup } from "@digitalhome/ui/FormLayout";
+import { subscribeToFocusAndVisibility } from "@digitalhome/utils/focusAndVisibility";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
+import { Alert } from "@digitalhome/ui/Alert";
+import { FormField } from "@digitalhome/ui/FormField";
+import { Fieldset } from "@digitalhome/ui/Fieldset";
+import { Input } from "@digitalhome/ui/Input";
+import { Checkbox } from "@digitalhome/ui/Checkbox";
+import { usePendingAction } from "@digitalhome/ui/usePendingAction";
 
-import { Button } from "../../../../shared/components/Button";
-import { useSuccessToast } from "../../../../shared/components/Toast";
+import { Button } from "@digitalhome/ui/Button";
+import { useSuccessToast } from "@digitalhome/ui/Toast";
 
-import { LoadingSummary } from "../../../../shared/components/LoadingRegion";
+import { LoadingSummary } from "@digitalhome/ui/LoadingRegion";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -39,7 +35,7 @@ import type {
   NotificationPreferences,
   NotificationState,
 } from "../../types/notificationTypes";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 
 const cx = bindStyles(styles);

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { AppDialogProvider } from "../../../../shared/components/AppDialog";
+import { AppDialogProvider } from "@digitalhome/ui/AppDialog";
 import { DayCellContent } from "./DayCellContent";
 
 it("only mounts overflow in the popover and updates actions when the snapshot changes", () => {

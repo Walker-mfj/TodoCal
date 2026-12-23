@@ -7,8 +7,8 @@ import {
 } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ApiError } from "../../../shared/api/apiClient";
-import { Button } from "../../../shared/components/Button";
-import { ToastProvider } from "../../../shared/components/Toast";
+import { Button } from "@digitalhome/ui/Button";
+import { ToastProvider } from "@digitalhome/ui/Toast";
 import { useTaskCompletion } from "../../../features/tasks";
 import { QueryProvider } from "../../../shared/components/QueryProvider";
 import type { Execute } from "../../../shared/api/apiClient";

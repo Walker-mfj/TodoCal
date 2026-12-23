@@ -1,58 +1,25 @@
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public code = "",
-  ) {
-    super(message);
-  }
-}
-export type RequestOptions = {
-  method?: string;
-  body?: unknown;
-  csrf?: string | undefined;
-  key?: string;
-  signal?: AbortSignal;
-  owner?: string | undefined;
+import {
+  ApiError,
+  createApiClient,
+  type Execute as ClientExecute,
+  type RequestOptions as ClientRequestOptions,
+} from "@digitalhome/api-client";
+
+export { ApiError };
+
+export type RequestOptions = ClientRequestOptions & {
   // Durable mutation settlement publishes its response independently of refetch.
   backgroundInvalidation?: boolean;
-  onResponse?: (response: Response) => void;
 };
-export async function apiFetch<T>(
-  path: string,
-  options: RequestOptions = {},
-): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, {
-    method: options.method || "GET",
-    credentials: "same-origin",
-    cache: "no-store",
-    signal: options.signal ?? null,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.csrf ? { "X-CSRF-Token": options.csrf } : {}),
-      ...(options.key ? { "Idempotency-Key": options.key } : {}),
-    },
-    body: options.body === undefined ? null : JSON.stringify(options.body),
-  });
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new ApiError(
-      response.status,
-      data.error?.message || `Request failed (${response.status})`,
-      data.error?.code,
-    );
-  }
-  if (options.owner && response.headers.get("X-Account-ID") !== options.owner) {
-    throw new ApiError(
-      401,
-      "The signed-in account changed. Refreshing your workspace.",
-      "account_changed",
-    );
-  }
-  options.onResponse?.(response);
-  if (response.status === 204) return undefined as T;
-  return response.json();
-}
+
+export type Execute = ClientExecute<RequestOptions>;
+
+export const apiFetch = createApiClient({
+  basePath: "/api/v1",
+  accountChangedMessage:
+    "The signed-in account changed. Refreshing your workspace.",
+});
+
 export function isDefinitiveRejection(error: unknown): error is ApiError {
   return (
     error instanceof ApiError &&
@@ -78,8 +45,3 @@ export function errorMessage(error: unknown) {
       ? error.message
       : "Unable to save. Please try again.";
 }
-
-export type Execute = <T = unknown>(
-  path: string,
-  options?: RequestOptions,
-) => Promise<T>;

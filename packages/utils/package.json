@@ -1,0 +1,14 @@
+{
+  "name": "@digitalhome/utils",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./focusAndVisibility": "./src/focusAndVisibility.ts",
+    "./handleBackgroundTask": "./src/handleBackgroundTask.ts",
+    "./progress": "./src/progress.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

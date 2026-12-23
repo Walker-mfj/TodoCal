@@ -1,13 +1,13 @@
 "use client";
-import { Alert } from "../../../../shared/components/Alert";
-import { FormField } from "../../../../shared/components/FormField";
-import { Fieldset } from "../../../../shared/components/Fieldset";
-import { Input } from "../../../../shared/components/Input";
-import { Button } from "../../../../shared/components/Button";
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import { Alert } from "@digitalhome/ui/Alert";
+import { FormField } from "@digitalhome/ui/FormField";
+import { Fieldset } from "@digitalhome/ui/Fieldset";
+import { Input } from "@digitalhome/ui/Input";
+import { Button } from "@digitalhome/ui/Button";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
+import { Skeleton } from "@digitalhome/ui/Skeleton";
 
-import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
+import { usePendingAction } from "@digitalhome/ui/usePendingAction";
 import { useDurableMutation } from "../../../../shared/hooks/useDurableMutation";
 import {
   submittedDraft,
@@ -17,15 +17,15 @@ import {
 } from "./groupDraft";
 
 import { groupPalette } from "../../../../shared/constants/colorValues";
-import { ContentCard } from "../../../../shared/components/ContentCard";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { ContentCard } from "@digitalhome/ui/ContentCard";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { Dialog } from "../../../../shared/components/Dialog";
-import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
+import { Dialog } from "@digitalhome/ui/Dialog";
+import { ValidatedForm } from "@digitalhome/ui/ValidatedForm";
 import { errorMessage, type Execute } from "../../../../shared/api/apiClient";
 import type { Group } from "../../../../shared/api/domainTypes";
 const palette = groupPalette;

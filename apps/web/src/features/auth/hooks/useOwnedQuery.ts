@@ -1,6 +1,6 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ownedQueryOptions } from "../../../shared/api/ownedQueryOptions";
+import { ownedQueryOptions } from "@digitalhome/api-client/ownedQueryOptions";
 import { useSession } from "../components/SessionProvider";
 
 export function useOwnedQuery<T>(

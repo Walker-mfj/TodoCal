@@ -1,9 +1,5 @@
 "use client";
-import {
-  FormRow,
-  FormSection,
-  FieldGroup,
-} from "../../../../shared/components/FormLayout";
+import { FormRow, FormSection, FieldGroup } from "@digitalhome/ui/FormLayout";
 import {
   Bell,
   ChevronDown,
@@ -11,25 +7,22 @@ import {
   Timer,
   type LucideIcon,
 } from "lucide-react";
-import { Alert } from "../../../../shared/components/Alert";
-import { ContentCard } from "../../../../shared/components/ContentCard";
-import { Collapsible } from "../../../../shared/components/Collapsible";
-import { FormField, FormLabel } from "../../../../shared/components/FormField";
-import { Fieldset } from "../../../../shared/components/Fieldset";
-import { Input } from "../../../../shared/components/Input";
-import { Checkbox } from "../../../../shared/components/Checkbox";
-import { Select } from "../../../../shared/components/Select";
-import { Button } from "../../../../shared/components/Button";
-import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
+import { Alert } from "@digitalhome/ui/Alert";
+import { ContentCard } from "@digitalhome/ui/ContentCard";
+import { Collapsible } from "@digitalhome/ui/Collapsible";
+import { FormField, FormLabel } from "@digitalhome/ui/FormField";
+import { Fieldset } from "@digitalhome/ui/Fieldset";
+import { Input } from "@digitalhome/ui/Input";
+import { Checkbox } from "@digitalhome/ui/Checkbox";
+import { Select } from "@digitalhome/ui/Select";
+import { Button } from "@digitalhome/ui/Button";
+import { ValidatedForm } from "@digitalhome/ui/ValidatedForm";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
 
-import {
-  Skeleton,
-  SkeletonStack,
-} from "../../../../shared/components/Skeleton";
+import { Skeleton, SkeletonStack } from "@digitalhome/ui/Skeleton";
 import { useRef, type CSSProperties } from "react";
 import { timerSounds } from "../../../focus";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 import { TimezonePicker } from "./TimezonePicker";
 import {

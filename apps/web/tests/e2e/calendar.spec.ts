@@ -743,7 +743,11 @@ test("dense month keeps its hidden count on resize and opens the last task", asy
     (_, i) => "Month row " + String(i + 1).padStart(2, "0"),
   );
   for (const title of titles.slice().reverse())
-    await auth.send("/tasks", { title, scheduledDate: auth.today });
+    await auth.send("/tasks", {
+      title,
+      scheduledDate: auth.today,
+      ...(title === titles[0] ? { estimatedPomodoros: 2 } : {}),
+    });
   await page.reload();
   await expect(
     page.locator(".fc-timegrid .fc-day-today .fc-more-link"),
@@ -769,6 +773,25 @@ test("dense month keeps its hidden count on resize and opens the last task", asy
         return count + Number(label?.match(/\d+/)?.[0]);
       })
       .toBe(titles.length);
+    // The first task has focus clocks. Every row must fit the same slot,
+    // including the slot FullCalendar reserves for the overflow link.
+    const layout = await today.evaluate((cell) => {
+      const rows = Array.from(
+        cell.querySelectorAll(".fc-daygrid-event-harness"),
+      ).filter((row) => getComputedStyle(row).visibility === "visible");
+      const heights = rows.map((row) => row.getBoundingClientRect().height);
+      const space =
+        cell.getBoundingClientRect().bottom -
+        cell.querySelector(".fc-daygrid-day-events")!.getBoundingClientRect()
+          .top;
+      return {
+        sizes: new Set(heights).size,
+        visible: rows.length,
+        slots: Math.floor(space / heights[0]!),
+      };
+    });
+    expect(layout.sizes).toBe(1);
+    expect(layout.visible + 1).toBe(layout.slots);
   }
   page.off("request", recordRange);
   expect(ranges).toHaveLength(1);

@@ -119,7 +119,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Timed cards have a grid-assigned height; month rows size to their content. */
+/* Only time-grid cards adapt their content to the scheduled duration. */
 :global(.fc) :global(.fc-timegrid-event) .focus-card.calendar-task-content {
   container-type: size;
 }

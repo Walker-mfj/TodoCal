@@ -23,6 +23,12 @@ export const options = {
 export function setup() {
   // Explicit zeros distinguish a read-only/unused account from missing evidence.
   for (const account of fixture.accounts) successfulMutations.add(0, { account: account.id });
+  // Match the API's two active password workers before the timed scenario.
+  const sessions = [];
+  for (let i = 0; i < vus; i += 2) {
+    sessions.push(...login(fixture.accounts.slice(i, Math.min(i + 2, vus)), 'login'));
+  }
+  return sessions;
 }
 let csrf;
 function assert(ok, name) {
@@ -34,25 +40,50 @@ function request(method, path, body, name, status = 200, key) {
   if (csrf) headers['X-CSRF-Token'] = csrf;
   if (key) headers['Idempotency-Key'] = key;
   const response = http.request(method, ORIGIN + path, body === undefined ? null : JSON.stringify(body), {
-    headers, timeout: '10s', redirects: 0, tags: { name, phase: name === 'login' || name.startsWith('teardown_') ? 'auth' : 'workload' }, responseCallback: http.expectedStatuses(status),
+    headers, timeout: '10s', redirects: 0, tags: { name, phase: name.startsWith('teardown_') ? 'auth' : 'workload' }, responseCallback: http.expectedStatuses(status),
   });
-  assert(response.status === status, name + ': expected status');
+  assert(response.status === status, name + ': expected HTTP ' + status + ', got ' + response.status);
   return response;
 }
-function login(account, name = 'login') {
-  const result = request('POST', '/api/v1/auth/login', { email: account.email, password: 'TodoCal-local-perf-only-2026' }, name).json();
-  assert(result.user.id === account.id && typeof result.csrfToken === 'string', 'real login identity');
-  csrf = result.csrfToken;
+function login(accounts, name) {
+  const requests = accounts.map(account => ({
+    method: 'POST', url: ORIGIN + '/api/v1/auth/login',
+    body: JSON.stringify({ email: account.email, password: 'TodoCal-local-perf-only-2026' }),
+    params: {
+      jar: new http.CookieJar(), headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
+      timeout: '10s', redirects: 0, tags: { name, phase: 'auth' }, responseCallback: http.expectedStatuses(200),
+    },
+  }));
+  return http.batch(requests).map((response, i) => {
+    // A 429 lasts longer than the setup budget. Only retry temporary overload.
+    for (let retry = 0; response.status === 503 && retry < 2; retry++) {
+      console.warn(name + ': HTTP 503, retry ' + (retry + 1));
+      sleep(0.25 * 2 ** retry);
+      const { url, body, params } = requests[i];
+      response = http.post(url, body, params);
+    }
+    assert(response.status === 200, name + ': expected HTTP 200, got ' + response.status);
+    const result = response.json();
+    const session = response.cookies.focus_session?.[0]?.value;
+    assert(result.user?.id === accounts[i].id && !!result.csrfToken && !!session, 'real login identity');
+    return { session, csrfToken: result.csrfToken };
+  });
 }
-export default function () {
-  try { iteration(); } catch (error) {
+function useSession(auth) {
+  http.cookieJar().set(ORIGIN, 'focus_session', auth.session, { path: '/' });
+  csrf = auth.csrfToken;
+}
+export default function (sessions) {
+  try {
+    if (!csrf) useSession(sessions[__VU - 1]);
+    iteration();
+  } catch (error) {
     businessFailures.add(true);
     throw error;
   }
 }
 function iteration() {
   const account = fixture.accounts[__VU - 1];
-  if (!csrf) login(account);
   const me = request('GET', '/api/v1/auth/me', undefined, 'me').json();
   assert(me.user.id === account.id, 'account isolation');
   const tasks = request('GET', '/api/v1/tasks?limit=20', undefined, 'tasks').json();
@@ -94,7 +125,7 @@ export function teardown() {
   }
 }
 function finish() {
-  login(fixture.accounts[0], 'teardown_login');
+  useSession(login([fixture.accounts[0]], 'teardown_login')[0]);
   const me = request('GET', '/api/v1/auth/me', undefined, 'teardown_identity').json();
   assert(me.user.id === fixture.accounts[0].id, 'teardown authentication');
   request('POST', '/api/v1/auth/logout', {}, 'teardown_logout');

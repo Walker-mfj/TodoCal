@@ -61,7 +61,7 @@ replenish the day's spend. Check `automatic_day`, `canary_limit` and
 `canary_used` with [the audit](audit.sql).
 
 Before release verify a restorable backup and plan for the
-[offline migration](../lightsail/blueGreen.md#schema-changes) through 000039.
+[offline migration](../lightsail/blueGreen.md#schema-changes) through 000040.
 Review the [measured Focus latency impact](performance.md).
 No production deletion or policy publication occurred when preparing the PR.
 
@@ -176,7 +176,7 @@ jobs, one database and eleven tables. Teardown cleared the daily rows.
 
 ## Verify a deployment
 
-1. Migrate through 000039 before this scheduler. Check deployed release,
+1. Migrate through 000040 before this scheduler. Check deployed release,
    `APP_ENV`, `OBSERVABILITY_ENABLED=true` and
    `OBSERVABILITY_LOG_EXPORT_ENABLED=true` in each active API slot. Compare
    `BETTER_STACK_LOG_ENDPOINT` and `BETTER_STACK_LOG_TOKEN` privately with

@@ -14,6 +14,15 @@ import (
 
 // LoadDayReports loads saved and live entries for the requested dates in one transaction.
 func LoadDayReports(ctx context.Context, tx pgx.Tx, user, zone string, dates []string, now time.Time) (map[string]Day, error) {
+	return loadDayReports(ctx, tx, user, zone, dates, now, nil)
+}
+
+// For a compact calendar the range query already returned all live events.
+// Count starts only (an overnight event can overlap from an earlier day).
+// Saved days still need the full merge, including reopened live entries.
+type dayCounts struct{ planned, completed int }
+
+func loadDayReports(ctx context.Context, tx pgx.Tx, user, zone string, dates []string, now time.Time, summaries map[string]dayCounts) (map[string]Day, error) {
 	ctx, finish := diagnostics.StartStage(ctx, diagnostics.CalendarLoadDays)
 	defer finish()
 	loc, err := time.LoadLocation(zone)
@@ -40,6 +49,8 @@ func LoadDayReports(ctx context.Context, tx pgx.Tx, user, zone string, dates []s
 		for _, date := range chunk {
 			if _, ok := snapshots[date]; ok {
 				finalized = append(finalized, date)
+			} else if _, ok := summaries[date]; ok {
+				continue
 			}
 			if date >= today {
 				liveDates = append(liveDates, date)
@@ -115,7 +126,14 @@ func LoadDayReports(ctx context.Context, tx pgx.Tx, user, zone string, dates []s
 			if snapshot, ok := snapshots[date]; ok {
 				saved = &snapshot
 			}
-			reports[date] = assembleDay(date, zone, today, saved, entries[date], live[date], current)
+			day := assembleDay(date, zone, today, saved, entries[date], live[date], current)
+			if counts, ok := summaries[date]; ok && !day.Finalized {
+				day.Planned, day.Completed = counts.planned, counts.completed
+				if date == today {
+					day.Percentage = percentage(day.Planned, day.Completed)
+				}
+			}
+			reports[date] = day
 		}
 	}
 	return reports, nil

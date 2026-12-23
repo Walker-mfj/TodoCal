@@ -39,7 +39,7 @@ func LastRefreshRotation(ctx context.Context, db DBTX, id string) (*time.Time, e
 }
 
 func ClearExpiredRefreshResponses(ctx context.Context, db DBTX, id string, cutoff time.Time) error {
-	_, err := db.Exec(ctx, "UPDATE auth_refresh_tokens SET retry_response=NULL WHERE session_id=$1 AND consumed_at<=$2", id, cutoff)
+	_, err := db.Exec(ctx, "UPDATE auth_refresh_tokens SET retry_response=NULL WHERE session_id=$1 AND consumed_at<=$2 AND retry_response IS NOT NULL", id, cutoff)
 	return err
 }
 

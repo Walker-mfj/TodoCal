@@ -1,0 +1,16 @@
+{
+  "name": "@digitalhome/tooling",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:ui": "node checkUi.mjs && node --test checkUi.test.mjs",
+    "check:architecture": "node checkArchitecture.mjs && node --test checkArchitecture.test.mjs",
+    "test:quality-tools": "node checkQualityTools.mjs"
+  },
+  "devDependencies": {
+    "oxfmt": "0.76.0",
+    "oxlint": "1.91.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,6 +1,6 @@
 # Architecture and quality checks
 
-Follow [Web AGENTS.md](../../apps/web/AGENTS.md) for implementation and UI rules, [folder structure](folderStructure.md) for ownership and dependency boundaries, and [feature contracts](../features/README.md) for product behavior.
+Follow [workspace AGENTS.md](../../AGENTS.md) for implementation and UI rules, [folder structure](folderStructure.md) for ownership and dependency boundaries, and [feature contracts](../features/README.md) for product behavior.
 
 ## Local and CI checks
 
@@ -8,17 +8,22 @@ Run these commands from the repository root:
 
 | Check | Command |
 |---|---|
-| Install frontend dependencies | `npm ci` |
-| Web format and lint | `(cd apps/web && npm run format:check && npm run lint)` |
+| Install frontend dependencies | `npm ci` with Node.js 24+ |
+| All frontend checks and builds | `npm run check && npm run build` |
+| Workspace format and lint | `npm run format:check && npm run lint` |
 | Architecture and regression fixtures | `make check-web-architecture check-go-architecture` |
-| Web types, unit tests and build | `make typecheck test-web build-web` |
+| All workspace types | `npm run typecheck` |
+| TodoCal and shared package tests, TodoCal build | `make test-web build-web` |
+| Expense tests and build | `make test-expense build-expense` |
 | Go format and lint | `make format-go-check lint-go` |
 | Go vet, race tests and build | `(cd apps/api && go vet ./... && go build ./...)`, then `make test-go build-api` |
 | Database integration | `make test-integration` |
-| Browser tests (Chromium, Firefox, WebKit) | `make test-e2e` |
+| TodoCal browsers with isolated API and database | `make test-e2e` |
+| Expense browsers with isolated local storage | `npm run test:e2e:expense` |
 
+- Install Chromium, Firefox and WebKit locally with `npx playwright install` for browser tests. CI runs Chromium on pull requests and all three browsers on main.
 - Web lint includes UI checks and their regression fixtures. Architecture checks enforce import boundaries and shared control ownership. Review indirect/computed cases manually.
-- Apply local fixes with `npm run format` or `npm run lint:fix` in `apps/web`. Use the locked npm tool versions and the Go linter version in `scripts/tools/golangci-lint.version` with `apps/api/.golangci.yml`.
+- Apply local fixes with `npm run format` or `npm run lint:fix` in the repository root. Use the locked npm tool versions and the Go linter version in `scripts/tools/golangci-lint.version` with `apps/api/.golangci.yml`.
 - Follow UI007 for E2E scope; see the [E2E guide](../../apps/web/tests/e2e/README.md) for test organization. Keep existing required CI checks enabled.
 
 ## Generated files, deployment and performance
@@ -29,7 +34,7 @@ Run drift checks on a clean checkout. After `npm ci` the web job verifies that G
 |---|---|---|
 | OpenAPI / web | `git ls-files --error-unmatch -- apps/web/src/shared/api/apiTypes.generated.ts && make generate-api-types && git diff --exit-code -- apps/web/src/shared/api/apiTypes.generated.ts` | Tracked and formatted web schema types |
 | Time zones / both runtimes | `node scripts/generateTimezoneAliases.mjs --check && node --test scripts/generateTimezoneAliases.test.mjs` | Pinned aliases and generation fixtures |
-| Web tooling | `(cd apps/web && npm run test:quality-tools)` and `python3 scripts/testE2eRunner.py` | Lint and format fixtures, browser runner lifecycle |
+| Web tooling | `npm run test:quality-tools` and `python3 scripts/testE2eRunner.py` | Lint and format fixtures, browser runner lifecycle |
 | Cloudflare | `node --test deploy/cloudflare/*.test.mjs` | Frontend deployment tooling |
 | Lightsail | `(cd deploy/lightsail && bash -n publish.sh && python3 -m unittest -v testDeploy testTrigger testPublish testBlueGreen)` | Host deployment tests. The [API job](../../.github/workflows/ci.yml) also verifies systemd units on Linux. |
 | Lifecycle | [Generate the telemetry log and run the audit](../../deploy/lifecycle/README.md#reproduce-the-local-checks), then `sh deploy/lifecycle/rehearseRecovery.sh` | Offline SQL and alert checks plus synthetic recovery on disposable Compose only |
@@ -46,4 +51,4 @@ COMPOSE_PROJECT_NAME=todocal-refactor POSTGRES_HOST_PORT=55439 make test-integra
 COMPOSE_PROJECT_NAME=todocal-refactor POSTGRES_HOST_PORT=55439 make test-e2e
 ```
 
-The default database port is 55432. Browser runners share web/API ports 3002/18080; run them sequentially.
+The default database port is 55432. TodoCal uses ports 3002 and 18080 for browser tests. Expense starts its own Next.js server on port 3003 and needs no database.

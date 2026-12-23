@@ -8,7 +8,7 @@ API_ADDR ?= 127.0.0.1:8080
 
 .PHONY: help db-up migrate api-dev test-go test-integration build-api
 help:
-	@echo 'Commands: db-up migrate api-dev test-go test-integration build-api web-dev typecheck test-web build-web check-workspace test-e2e lint-go format-go-check check-go-architecture check-web-architecture'
+	@echo 'Commands: db-up migrate api-dev test-go test-integration build-api web-dev expense-dev typecheck test-web test-expense build-web build-expense check-workspace test-e2e lint-go format-go-check check-go-architecture check-web-architecture'
 db-up:
 	docker compose up -d --wait
 migrate:
@@ -23,15 +23,21 @@ build-api:
 	mkdir -p .local
 	cd apps/api && go build -o ../../.local/focus-api ./cmd/api
 
-.PHONY: web-dev typecheck test-web build-web generate-api-types check-workspace
+.PHONY: web-dev expense-dev typecheck test-web test-expense build-web build-expense generate-api-types check-workspace
 web-dev:
 	npm run dev:web
+expense-dev:
+	npm run dev:expense
 typecheck:
 	npm run typecheck
 test-web:
 	npm run test:web
+test-expense:
+	npm run test:expense
 build-web:
 	npm run build:web
+build-expense:
+	npm run build:expense
 generate-api-types:
 	npm run generate:api
 check-workspace:

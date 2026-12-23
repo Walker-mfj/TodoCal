@@ -1,0 +1,6 @@
+.body {
+  margin: 0;
+  font: 15px/1.5 var(--font-body);
+  background: var(--color-bg);
+  color: var(--color-ink);
+}

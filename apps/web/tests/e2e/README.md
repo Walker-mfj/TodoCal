@@ -53,7 +53,7 @@ Local verification on 2026-11-10: typecheck and discovery succeeded. Browser lay
 
 ## Adding a new test
 
-Follow UI007 in `apps/web/AGENTS.md`: do not add browser tests for cosmetic spacing, alignment, colors, wrapping or other small visual changes. Keep workflow, keyboard, accessibility, reduced-motion and significant viewport-fit coverage. Prefer manual visual checks for cosmetic issues.
+Follow UI007 in the root `AGENTS.md`. do not add browser tests for cosmetic spacing, alignment, colors, wrapping or other small visual changes. Keep workflow, keyboard, accessibility, reduced-motion and significant viewport-fit coverage. Prefer manual visual checks for cosmetic issues.
 
 1. Find the feature owner in the coverage map. Add a step to an existing journey only when it uses the same account/data and naturally follows the preceding action. Use a separate test for an independent outcome, failure injection, or different setup.
 2. Name the test for observable behavior, and name each step for a user action and its expected result. Avoid growing a journey merely to reduce the number of `test()` calls.

@@ -1,0 +1,19 @@
+{
+  "name": "@digitalhome/auth-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "generate:api": "openapi-typescript ../../api/auth.openapi.yaml -o src/authTypes.generated.ts && oxfmt --write src/authTypes.generated.ts"
+  },
+  "dependencies": {
+    "@digitalhome/api-client": "0.1.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
+  }
+}

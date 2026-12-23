@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"focuscalendar/internal/database"
 	"focuscalendar/internal/dto"
+	"focuscalendar/internal/identity"
 	"focuscalendar/internal/services"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,8 +38,8 @@ func TestTaskInstantsTimezoneCalendarRecurrenceAndUndo(t *testing.T) {
 	}
 	now := time.Date(2030, 4, 1, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	auth := services.Auth{Pool: pool, Now: clock}
-	session, err := auth.Register(ctx, services.Credentials{Email: "instants@example.com", Password: "correct horse battery", Timezone: "Asia/Tokyo"}, "instants-test")
+	auth := services.NewAuth(pool, clock)
+	session, err := auth.Register(ctx, identity.Credentials{Email: "instants@example.com", Password: "correct horse battery", Timezone: "Asia/Tokyo"}, "instants-test")
 	if err != nil {
 		t.Fatal(err)
 	}

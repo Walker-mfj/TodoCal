@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"focuscalendar/internal/database"
 	"focuscalendar/internal/dto"
+	"focuscalendar/internal/identity"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/services"
 	"github.com/google/uuid"
@@ -55,8 +56,8 @@ func TestNotificationDeliveryLifecycle(t *testing.T) {
 	}
 	now := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	auth := services.Auth{Pool: pool, Now: clock}
-	login, e := auth.Register(ctx, services.Credentials{Email: "push@example.com", Password: "correct horse battery", Timezone: "UTC"}, "push-test")
+	auth := services.NewAuth(pool, clock)
+	login, e := auth.Register(ctx, identity.Credentials{Email: "push@example.com", Password: "correct horse battery", Timezone: "UTC"}, "push-test")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -248,7 +249,7 @@ func TestNotificationDeliveryLifecycle(t *testing.T) {
 	}
 	// An explicit new login/opt-in may take over the browser endpoint, and 410
 	// removes it from the device list. No old outbox delivery follows the endpoint.
-	login, e = auth.Login(ctx, services.Credentials{Email: "push@example.com", Password: "correct horse battery"}, "push-test")
+	login, e = auth.Login(ctx, identity.Credentials{Email: "push@example.com", Password: "correct horse battery"}, "push-test")
 	if e != nil {
 		t.Fatal(e)
 	}

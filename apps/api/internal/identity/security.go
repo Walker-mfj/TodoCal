@@ -1,4 +1,4 @@
-package services
+package identity
 
 import (
 	"crypto/rand"

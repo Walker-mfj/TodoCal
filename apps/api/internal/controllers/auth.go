@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"focuscalendar/internal/dto"
+	"focuscalendar/internal/identity"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/services"
 )
@@ -13,7 +14,7 @@ import (
 type User = models.User
 type Principal = models.Principal
 
-func (s *Server) authService() *services.Auth { return &services.Auth{Pool: s.pool, Now: s.now} }
+func (s *Server) authService() *identity.Auth { return services.NewAuth(s.pool, s.now) }
 func clientIP(r *http.Request) string {
 	ip, _, e := net.SplitHostPort(r.RemoteAddr)
 	if e != nil {
@@ -34,7 +35,7 @@ func (s *Server) Register(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	out, e := s.authService().Register(r.Context(), services.Credentials{Email: in.Email, Password: in.Password, Timezone: in.Timezone, BrowserID: browserIdentity(r)}, clientIP(r))
+	out, e := s.authService().Register(r.Context(), identity.Credentials{Email: in.Email, Password: in.Password, Timezone: in.Timezone, BrowserID: browserIdentity(r)}, clientIP(r))
 	if e != nil {
 		domainError(w, e)
 		return
@@ -46,7 +47,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	out, e := s.authService().Login(r.Context(), services.Credentials{Email: in.Email, Password: in.Password, Timezone: in.Timezone, BrowserID: browserIdentity(r)}, clientIP(r))
+	out, e := s.authService().Login(r.Context(), identity.Credentials{Email: in.Email, Password: in.Password, Timezone: in.Timezone, BrowserID: browserIdentity(r)}, clientIP(r))
 	if e != nil {
 		domainError(w, e)
 		return
@@ -77,7 +78,7 @@ func (s *Server) Me(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, e := s.authService().Me(r.Context(), p)
+	out, e := services.SessionWithSettings(r.Context(), s.pool, p)
 	if e != nil {
 		domainError(w, e)
 		return
@@ -106,7 +107,7 @@ func (s *Server) Password(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if e := s.authService().Password(r.Context(), p, services.PasswordInput{OldPassword: in.OldPassword, NewPassword: in.NewPassword}, clientIP(r)); e != nil {
+	if e := s.authService().Password(r.Context(), p, identity.PasswordInput{OldPassword: in.OldPassword, NewPassword: in.NewPassword}, clientIP(r)); e != nil {
 		domainError(w, e)
 		return
 	}

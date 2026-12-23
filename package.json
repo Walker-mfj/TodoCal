@@ -26,7 +26,7 @@
     "check:ui": "npm run check:ui -w @digitalhome/tooling",
     "check:architecture": "npm run check:architecture -w @digitalhome/tooling",
     "test:quality-tools": "npm run test:quality-tools -w @digitalhome/tooling",
-    "generate:api": "npm run generate:api -w apps/web",
+    "generate:api": "npm run generate:api -w apps/web && npm run generate:api -w packages/auth-client",
     "check": "npm run format:check && npm run lint && npm run check:architecture && npm run test:quality-tools && npm run typecheck && npm test",
     "test:e2e:expense": "npm run build:expense && npm run test:e2e -w apps/expense"
   },

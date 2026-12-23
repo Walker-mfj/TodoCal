@@ -28,6 +28,6 @@ The auth provider coordinates session renewal across tabs and clears account-own
 | [k6 workload](../../tests/performance/k6/workload.js) | `crypto.randomUUID()` supplies each command’s key. Replays use the original key. |
 | [In-memory scheduler tests](../../apps/api/internal/workers/scheduler_test.go) | Go’s `testing/synctest` exercises retries, wakeups and reconciliation with virtual time. Integration tests still use PostgreSQL for lock behavior. |
 | [Go import policy](../../apps/api/.golangci.yml) | Five depguard rules enforce the production package boundaries. Independent fixtures cover prohibited imports, nested packages, allowed dependencies, similarly named packages and test-file exemptions. |
-| [Refresh response encryption](../../apps/api/internal/services/authRefresh.go) | `cipher.NewGCMWithRandomNonce` manages the nonce. Compatibility tests open old-format ciphertext and check the family ID as associated data. |
+| [Refresh response encryption](../../apps/api/internal/identity/authRefresh.go) | `cipher.NewGCMWithRandomNonce` manages the nonce. Compatibility tests open old-format ciphertext and check the family ID as associated data. |
 
 Deployment readiness across consecutive probes, Nginx worker draining and the calendar’s daylight-saving gap and overlap rules encode product or operational requirements. Preserve those checks during library upgrades.

@@ -42,6 +42,10 @@ linters:
             - pkg: focuscalendar/internal/router/
             - pkg: focuscalendar/internal/services$
             - pkg: focuscalendar/internal/services/
+            - pkg: focuscalendar/internal/identity$
+            - pkg: focuscalendar/internal/identity/
+            - pkg: focuscalendar/internal/platform$
+            - pkg: focuscalendar/internal/platform/
         models:
           files: ['${config-path}/internal/models/*.go', '${config-path}/internal/models/**/*.go', '!$test']
           deny:
@@ -55,6 +59,10 @@ linters:
             - pkg: focuscalendar/internal/repository/
             - pkg: focuscalendar/internal/database$
             - pkg: focuscalendar/internal/database/
+            - pkg: focuscalendar/internal/identity$
+            - pkg: focuscalendar/internal/identity/
+            - pkg: focuscalendar/internal/platform$
+            - pkg: focuscalendar/internal/platform/
         workers:
           files: ['${config-path}/internal/workers/*.go', '${config-path}/internal/workers/**/*.go', '!$test']
           deny:
@@ -62,3 +70,31 @@ linters:
             - pkg: focuscalendar/internal/controllers/
             - pkg: focuscalendar/internal/router$
             - pkg: focuscalendar/internal/router/
+        identity:
+          files: ['${config-path}/internal/identity/*.go', '${config-path}/internal/identity/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/controllers$
+            - pkg: focuscalendar/internal/controllers/
+            - pkg: focuscalendar/internal/router$
+            - pkg: focuscalendar/internal/router/
+            - pkg: focuscalendar/internal/services$
+            - pkg: focuscalendar/internal/services/
+            - pkg: focuscalendar/internal/workers$
+            - pkg: focuscalendar/internal/workers/
+            - pkg: focuscalendar/internal/expense$
+            - pkg: focuscalendar/internal/expense/
+        platform:
+          files: ['${config-path}/internal/platform/*.go', '${config-path}/internal/platform/**/*.go', '!$test']
+          deny:
+            - pkg: focuscalendar/internal/controllers$
+            - pkg: focuscalendar/internal/controllers/
+            - pkg: focuscalendar/internal/router$
+            - pkg: focuscalendar/internal/router/
+            - pkg: focuscalendar/internal/services$
+            - pkg: focuscalendar/internal/services/
+            - pkg: focuscalendar/internal/workers$
+            - pkg: focuscalendar/internal/workers/
+            - pkg: focuscalendar/internal/expense$
+            - pkg: focuscalendar/internal/expense/
+            - pkg: focuscalendar/internal/identity$
+            - pkg: focuscalendar/internal/identity/

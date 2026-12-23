@@ -27,8 +27,7 @@ import {
 import {
   restoreSession,
   renewSession,
-  readOrRenewSession,
-  withSessionLock,
+  auth as identity,
 } from "../../utils/renewSession";
 import type { Session } from "../../types/sessionTypes";
 type State = {
@@ -254,40 +253,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (options.owner && options.owner !== auth?.user.id)
         throw new DOMException("Account changed", "AbortError");
       try {
-        const send = (csrf: string | undefined) =>
-          apiFetch<T>(path, {
-            ...options,
-            csrf,
-            owner: options.owner || auth?.user.id,
-          });
-        let out: T;
-        try {
-          out = await send(auth?.csrfToken);
-        } catch (error) {
-          if (options.signal?.aborted)
-            throw new CancelledError({ silent: true });
-          // These errors are emitted before mutation; never replay ambiguous
-          // network/server failures, and never replay into a different account.
-          if (
-            !(error instanceof ApiError) ||
-            error.code === "account_changed" ||
-            !(
-              error.status === 401 ||
-              (error.status === 403 && error.code === "csrf")
-            )
-          )
-            throw error;
-          if (scope !== current.current)
-            throw new ApiError(401, "Account changed", "account_changed");
-          const renewed = await renewSession();
-          if (
-            scope !== current.current ||
-            (auth && renewed.user.id !== auth.user.id)
-          )
-            throw new ApiError(401, "Account changed", "account_changed");
-          publishSession(renewed);
-          out = await send(renewed.csrfToken);
-        }
+        const out = await identity.request<T>(
+          auth,
+          path,
+          options,
+          () => scope === current.current,
+          publishSession,
+        );
         if (scope !== current.current)
           throw new ApiError(401, "Account changed");
         setConnected(navigator.onLine);
@@ -378,36 +350,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     register: boolean,
   ) => {
     clear();
-    await withSessionLock(() =>
-      apiFetch(register ? "/auth/register" : "/auth/login", {
-        method: "POST",
-        body: {
-          email,
-          password,
-          ...(register
-            ? {
-                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              }
-            : {}),
-        },
-      }),
-    );
+    await identity.authenticate(email, password, register);
     await refresh();
     channel.current?.postMessage("session");
   };
   const logout = async () => {
     const owner = current.current.session?.user.id;
-    await withSessionLock(async () => {
-      const latest = await readOrRenewSession();
-      if (!owner || latest.user.id !== owner)
-        throw new ApiError(401, "Account changed", "account_changed");
-      await apiFetch("/auth/logout", {
-        method: "POST",
-        body: {},
-        owner,
-        csrf: latest.csrfToken,
-      });
-      if (owner) sessionStore.clearOwner(owner);
+    if (!owner) return;
+    await identity.logout(owner, () => {
+      sessionStore.clearOwner(owner);
       clear();
     });
     channel.current?.postMessage({ type: "logout", owner });

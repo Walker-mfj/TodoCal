@@ -1,9 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  restoreSession,
-  startSessionRestore,
-  withSessionLock,
-} from "./renewSession";
+import { restoreSession, startSessionRestore } from "./renewSession";
+import { withSessionLock } from "@digitalhome/auth-client";
 
 function setup() {
   const request = vi.fn((_name: string, action: () => Promise<unknown>) =>

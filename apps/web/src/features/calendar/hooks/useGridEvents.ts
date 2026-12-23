@@ -8,7 +8,9 @@ export function useGridEvents(
   containerRef: RefObject<HTMLDivElement | null>,
 ) {
   const [monthStart, setMonthStart] = useState<string | null>(null);
-  const [monthLimit, setMonthLimit] = useState<number | null>(null);
+  // Keep the week subset until the first month measurement, otherwise the
+  // switch briefly mounts every untimed task in the range.
+  const [monthLimit, setMonthLimit] = useState<number | null>(visibleRows);
   useLayoutEffect(() => {
     if (!monthStart) return;
     // FullCalendar sizes the six weeks after mounting. Use the largest
@@ -20,8 +22,8 @@ export function useGridEvents(
     );
     const measure = () => {
       const height = Math.max(0, ...rows.map((row) => row.offsetHeight));
-      // Keep in sync with the minimum height in Calendar/index.module.css.
-      setMonthLimit(height ? Math.ceil(height / 12) : null);
+      // The smallest month card in Calendar/index.module.css is 17px.
+      setMonthLimit(height ? Math.ceil(height / 17) : null);
     };
     const observer = new ResizeObserver(measure);
     rows.forEach((row) => observer.observe(row));

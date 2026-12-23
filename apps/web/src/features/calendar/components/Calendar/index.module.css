@@ -146,16 +146,38 @@
 .calendar-wrap :global(.fc-dayGridMonth-view) {
   container-type: inline-size;
 }
+/* FullCalendar measures the empty header, date and event elements before React
+   fills them. Reserve their final sizes for the first overflow calculation. */
+.calendar-wrap :global(.fc-dayGridMonth-view .fc-col-header-cell-cushion) {
+  display: block;
+  min-height: calc(1lh + 4px);
+}
 .calendar-wrap :global(.fc-dayGridMonth-view .fc-daygrid-day-number) {
   width: 100%;
+  min-height: 24px;
   padding: 0;
+}
+.calendar-wrap
+  :global(.fc-dayGridMonth-view .fc-daygrid-day-events .fc-daygrid-event) {
+  height: 17px;
+  padding-block: 0;
+}
+.calendar-wrap
+  :global(.fc-dayGridMonth-view .fc-daygrid-day-events .fc-event-main) {
+  height: 100%;
+}
+@media (pointer: coarse) {
+  .calendar-wrap
+    :global(.fc-dayGridMonth-view .fc-daygrid-day-events .fc-daygrid-event) {
+    height: 24px;
+  }
 }
 .month-day-heading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   column-gap: 2px;
-  min-height: 24px;
+  min-height: inherit;
   padding-inline: 2px;
 }
 .month-day-number {
@@ -177,6 +199,9 @@
   }
 }
 @container (width < 880px) {
+  .calendar-wrap :global(.fc-dayGridMonth-view .fc-daygrid-day-number) {
+    min-height: 34px;
+  }
   .month-day-heading {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 16px 16px;
@@ -387,9 +412,4 @@
   max-height: 50dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-/* Lower bound for the height calculation in useGridEvents. */
-.calendar-wrap :global(.fc-dayGridMonth-view .fc-daygrid-event) {
-  min-height: 12px;
 }

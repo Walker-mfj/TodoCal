@@ -4,7 +4,13 @@ import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
-import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
+import {
+  useState,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type CSSProperties,
+} from "react";
 import { useConfirm } from "../../../../shared/components/AppDialog";
 import { Pause, Play, Repeat2 } from "lucide-react";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
@@ -30,6 +36,7 @@ export function CalendarEventContent({
   focus,
   defaultFocusMinutes = 25,
   onOpenFocus,
+  onOpenTask,
 }: {
   title: string;
   accessibleLabel?: string | undefined;
@@ -43,6 +50,7 @@ export function CalendarEventContent({
   focus?: FocusView;
   defaultFocusMinutes?: number;
   onOpenFocus?: () => void;
+  onOpenTask?: (keyboard: boolean) => void;
 }) {
   const content = useRef<HTMLDivElement>(null);
   const [shortCard, setShortCard] = useState(false);
@@ -59,11 +67,11 @@ export function CalendarEventContent({
     return () => observer.disconnect();
   }, [requestedCompact]);
   useLayoutEffect(() => {
-    if (accessibleLabel)
+    if (accessibleLabel && !onOpenTask)
       content.current
         ?.closest(".fc-event")
         ?.setAttribute("aria-label", accessibleLabel);
-  }, [accessibleLabel]);
+  }, [accessibleLabel, onOpenTask]);
   const confirm = useConfirm();
   const minutes = task?.focusMinutes || defaultFocusMinutes;
   const planned = task?.estimatedPomodoros || 0;
@@ -108,6 +116,63 @@ export function CalendarEventContent({
       {!compact && <span>{recurrence}</span>}
     </span>
   );
+  const main = (
+    <>
+      {priority && <PriorityBadge priority={priority} compact />}
+      {complete && (
+        <span className={cx("event-done")} aria-label="Completed">
+          ✓
+        </span>
+      )}
+      <span className={cx("event-title")}>{title}</span>
+      {count > 0 && (
+        <span className={cx("focus-clocks")} aria-label={label} title={label}>
+          {Array.from({ length: Math.min(5, count) }, (_, i) => {
+            const fill = Math.min(1, Math.max(0, units - i));
+            return (
+              <span
+                key={i}
+                className={cx("focus-stopwatch")}
+                data-fill={fill}
+                aria-hidden="true"
+              >
+                <span
+                  style={
+                    {
+                      "--clock-fill": `${fill * 360}deg`,
+                      "--clock-hand":
+                        fill > 0.5
+                          ? "var(--color-event-clock-hand)"
+                          : "currentColor",
+                    } as CSSProperties
+                  }
+                />
+              </span>
+            );
+          })}
+          {count > 5 && (
+            <small className={cx("focus-clock-overflow")} aria-hidden="true">
+              +{count - 5}
+            </small>
+          )}
+          {count > 3 && (
+            <small className={cx("focus-clock-mid-count")} aria-hidden="true">
+              +{count - 3}
+            </small>
+          )}
+          {count > 2 && (
+            <small
+              className={cx("focus-clock-narrow-count")}
+              aria-hidden="true"
+            >
+              +{count - 1}
+            </small>
+          )}
+        </span>
+      )}
+      {draft && <span className={cx("draft-badge")}>Draft</span>}
+    </>
+  );
   const stop = (event: { stopPropagation: () => void }) =>
     event.stopPropagation();
   return (
@@ -118,61 +183,18 @@ export function CalendarEventContent({
       )}
       title={`${timeText} ${title}`}
     >
-      <div className={cx("focus-card-main")}>
-        {priority && <PriorityBadge priority={priority} compact />}
-        {complete && (
-          <span className={cx("event-done")} aria-label="Completed">
-            ✓
-          </span>
-        )}
-        <span className={cx("event-title")}>{title}</span>
-        {count > 0 && (
-          <span className={cx("focus-clocks")} aria-label={label} title={label}>
-            {Array.from({ length: Math.min(5, count) }, (_, i) => {
-              const fill = Math.min(1, Math.max(0, units - i));
-              return (
-                <span
-                  key={i}
-                  className={cx("focus-stopwatch")}
-                  data-fill={fill}
-                  aria-hidden="true"
-                >
-                  <span
-                    style={
-                      {
-                        "--clock-fill": `${fill * 360}deg`,
-                        "--clock-hand":
-                          fill > 0.5
-                            ? "var(--color-event-clock-hand)"
-                            : "currentColor",
-                      } as CSSProperties
-                    }
-                  />
-                </span>
-              );
-            })}
-            {count > 5 && (
-              <small className={cx("focus-clock-overflow")} aria-hidden="true">
-                +{count - 5}
-              </small>
-            )}
-            {count > 3 && (
-              <small className={cx("focus-clock-mid-count")} aria-hidden="true">
-                +{count - 3}
-              </small>
-            )}
-            {count > 2 && (
-              <small
-                className={cx("focus-clock-narrow-count")}
-                aria-hidden="true"
-              >
-                +{count - 1}
-              </small>
-            )}
-          </span>
-        )}
-        {draft && <span className={cx("draft-badge")}>Draft</span>}
-      </div>
+      {onOpenTask ? (
+        <Button
+          className={cx("focus-card-main")}
+          type="button"
+          aria-label={accessibleLabel}
+          onClick={(event) => onOpenTask(event.detail === 0)}
+        >
+          {main}
+        </Button>
+      ) : (
+        <div className={cx("focus-card-main")}>{main}</div>
+      )}
       {compact ? (
         repeatIndicator
       ) : (
@@ -244,5 +266,38 @@ export function CalendarEventContent({
         </div>
       )}
     </div>
+  );
+}
+
+// FullCalendar measures every day-grid row before showing the first few.
+// Leave only the compact row's footprint in hidden overflow slots.
+export function DayGridEvent({ children }: { children: ReactNode }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    if (shown) return;
+    const harness = slot.current?.closest<HTMLElement>(
+      ".fc-daygrid-event-harness",
+    );
+    if (!harness || harness.style.visibility !== "hidden") {
+      setShown(true);
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (harness.style.visibility === "hidden") return;
+      observer.disconnect();
+      setShown(true);
+    });
+    observer.observe(harness, { attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, [shown]);
+  return shown ? (
+    children
+  ) : (
+    <div
+      ref={slot}
+      className={cx("focus-card calendar-task-content compact event-slot")}
+      aria-hidden="true"
+    />
   );
 }

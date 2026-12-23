@@ -196,7 +196,7 @@ export function CalendarWorkspace({
             </Button>
           </div>
           <div className={cx("unscheduled-content")} data-backlog-list>
-            {unscheduled.error ? (
+            {!unscheduledOpen ? null : unscheduled.error ? (
               <Alert tone="error">{errorMessage(unscheduled.error)}</Alert>
             ) : unscheduled.data?.items.length ? (
               <OrderedTasks

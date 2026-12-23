@@ -343,3 +343,15 @@
     transparent 1px var(--calendar-slot-height)
   );
 }
+
+/* Keep long lists reachable without scrolling the entire calendar. */
+.calendar-wrap :global(.fc-more-popover .fc-popover-body) {
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Lower bound for the height calculation in useGridEvents. */
+.calendar-wrap :global(.fc-dayGridMonth-view .fc-daygrid-event) {
+  min-height: 12px;
+}

@@ -443,3 +443,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+:global(.fc) .focus-card.calendar-task-content.event-slot {
+  height: 12px;
+}
+
+.focus-card.calendar-task-content button.focus-card-main {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  justify-content: flex-start;
+  outline-offset: -2px;
+}

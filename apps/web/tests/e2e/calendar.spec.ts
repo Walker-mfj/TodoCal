@@ -621,9 +621,25 @@ test("calendar footer opens the floating backlog and today’s summary opens day
     "No plan / future",
   );
   const cell = page.locator(".fc-timegrid .fc-daygrid-day.fc-day-today");
-  await cell.locator(".fc-daygrid-more-link").click();
-  await expect(page.locator(".fc-more-popover .fc-event")).toHaveCount(5);
+  await expect(
+    cell.locator(".fc-daygrid-event:visible .event-title"),
+  ).toHaveCount(3);
+  const more = cell.locator(".fc-daygrid-more-link");
+  await expect(more).toHaveText("+2 more");
+  await expect(more).toHaveAttribute("title", "Show 2 more events");
+  await expect(cell.locator(".fc-daygrid-event")).toHaveCount(4);
+  await more.press("Enter");
+  await expect(
+    page.locator(".fc-more-popover .fc-event .event-title"),
+  ).toHaveCount(5);
+  await expect(
+    page
+      .locator(".fc-more-popover")
+      .getByRole("button", { name: /Start focus for Untimed item 5/ }),
+  ).toBeVisible();
   await page.locator(".fc-popover-close").click();
+  await expect(more).toHaveText("+2 more");
+  await expect(cell.locator(".fc-daygrid-event")).toHaveCount(4);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 });
     for (const view of ["Month", "Day", "Week"]) {
@@ -642,6 +658,164 @@ test("calendar footer opens the floating backlog and today’s summary opens day
     await list.locator("summary").click();
     await expect(list.getByRole("button", { name: "View all" })).toBeHidden();
   }
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  const titles = Array.from({ length: 8 }, (_, i) => `Untimed item ${i + 1}`);
+  for (const title of titles.slice(5))
+    await auth.send("/tasks", { title, scheduledDate: auth.today });
+  await page.reload();
+  await test.step("week overflow keeps the grid small when dragging to another date", async () => {
+    const popup = page.locator(".fc-more-popover");
+    const rows = popup.locator(".fc-event .event-title");
+    await more.press("Enter");
+    await expect(rows).toHaveText(titles);
+    await expect(cell.locator(".fc-event")).toHaveCount(4);
+    await expect(more).toHaveText("+5 more");
+    const other = page.locator(
+      ".fc-timegrid .fc-daygrid-day:not(.fc-day-today)",
+    );
+    const target =
+      (await cell.boundingBox())!.x > 720 ? other.first() : other.last();
+    await rows.last().dragTo(target);
+    await expect(target.locator(".event-title")).toHaveText("Untimed item 8");
+    await expect(more).toHaveText("+4 more");
+    if (await popup.isVisible())
+      await page.locator(".fc-popover-close").click();
+    await more.click();
+    await expect(rows).toHaveText(titles.slice(0, 7));
+  });
+  await test.step("return an overflow task to the backlog", async () => {
+    const last = page.locator(".fc-more-popover .event-title").last();
+    await expect(last).toHaveText("Untimed item 7");
+    const list = page.locator(".unscheduled-section");
+    await last.hover();
+    await page.mouse.down();
+    const summary = (await list.locator("summary").boundingBox())!;
+    await page.mouse.move(
+      summary.x + summary.width / 2,
+      summary.y + summary.height / 2,
+      { steps: 12 },
+    );
+    await expect(list).toHaveAttribute("open", "");
+    await list.getByRole("button", { name: /Capture a task/ }).hover();
+    await expect(list.locator("[data-drop-preview]")).toHaveAttribute(
+      "data-drop-preview",
+      "Untimed item 7",
+    );
+    await page.mouse.up();
+    await expect(list.locator(".task-open strong")).toHaveText([
+      "Untimed item 7",
+    ]);
+    await expect(more).toHaveText("+3 more");
+  });
+  await test.step("open details and Focus from the remaining overflow rows", async () => {
+    await page.reload();
+    await more.click();
+    const popup = page.locator(".fc-more-popover");
+    await expect(popup.locator(".event-title")).toHaveText(titles.slice(0, 6));
+    await popup
+      .getByRole("button", { name: /^Untimed item 6, .* priority/ })
+      .press("Enter");
+    await expect(
+      page
+        .getByRole("complementary", { name: "Task details" })
+        .getByRole("heading", { name: "Untimed item 6" }),
+    ).toBeVisible();
+    await page.reload();
+    await more.click();
+    await popup
+      .getByRole("button", { name: /Start focus for Untimed item 5/ })
+      .press("Enter");
+    await expect(
+      page.getByRole("dialog", { name: "Focus timer", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("complementary", { name: "Task details" }),
+    ).toHaveCount(0);
+  });
+});
+
+test("dense month keeps its hidden count on resize and opens the last task", async ({
+  page,
+  auth,
+}) => {
+  const titles = Array.from(
+    { length: 24 },
+    (_, i) => "Month row " + String(i + 1).padStart(2, "0"),
+  );
+  for (const title of titles.slice().reverse())
+    await auth.send("/tasks", { title, scheduledDate: auth.today });
+  await page.reload();
+  await expect(
+    page.locator(".fc-timegrid .fc-day-today .fc-more-link"),
+  ).toBeVisible();
+  const ranges: string[] = [];
+  const recordRange = (request: { url(): string }) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/calendar") ranges.push(url.search);
+  };
+  page.on("request", recordRange);
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  const today = page.locator(
+    ".fc-dayGridMonth-view .fc-daygrid-day.fc-day-today",
+  );
+  const more = today.locator(".fc-daygrid-more-link");
+  for (const height of [850, 1600]) {
+    await page.setViewportSize({ width: 1440, height });
+    await settleCalendarLayout(page);
+    await expect
+      .poll(async () => {
+        const count = await today.locator(".fc-daygrid-event:visible").count();
+        const label = await more.textContent();
+        return count + Number(label?.match(/\d+/)?.[0]);
+      })
+      .toBe(titles.length);
+  }
+  page.off("request", recordRange);
+  expect(ranges).toHaveLength(1);
+  const monthRange = new URLSearchParams(ranges[0]);
+  const cells = page.locator(
+    ".fc-dayGridMonth-view .fc-daygrid-day[data-date]",
+  );
+  expect(monthRange.get("from")).toBe(
+    await cells.first().getAttribute("data-date"),
+  );
+  const last = new Date((await cells.last().getAttribute("data-date"))!);
+  last.setUTCDate(last.getUTCDate() + 1);
+  expect(monthRange.get("to")).toBe(last.toISOString().slice(0, 10));
+  const gridRows = await today.locator(".fc-event").count();
+  await more.click();
+  const entries = page.locator(".fc-more-popover .event-title");
+  await expect(entries).toHaveText(titles);
+  await expect(today.locator(".fc-event")).toHaveCount(gridRows);
+  await entries.last().click();
+  await expect(
+    page
+      .getByRole("complementary", { name: "Task details" })
+      .getByRole("heading", { name: "Month row 24" }),
+  ).toBeVisible();
+  await test.step("mixed month overflow keeps timed tasks after the untimed rows", async () => {
+    await auth.send("/tasks", {
+      title: "Appointment",
+      scheduledDate: auth.today,
+      startTime: "12:00",
+      endTime: "12:30",
+    });
+    await page.setViewportSize({ width: 1440, height: 850 });
+    await page.reload();
+    await page.getByRole("button", { name: "Month", exact: true }).click();
+    const link = today.locator(".fc-more-link");
+    await expect(link).toBeVisible();
+    await settleCalendarLayout(page);
+    const count = await today.locator(".fc-event").count();
+    expect(count).toBeLessThan(titles.length + 1);
+    await link.click();
+    await expect(page.locator(".fc-more-popover .event-title")).toHaveText([
+      ...titles,
+      "Appointment",
+    ]);
+    await page.locator(".fc-popover-close").click();
+    await expect(today.locator(".fc-event")).toHaveCount(count);
+  });
 });
 
 test("drag tasks both ways between Without a date and the calendar, and reorder with the grip", async ({

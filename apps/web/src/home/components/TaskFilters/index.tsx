@@ -10,6 +10,7 @@ import type { Group } from "../../../shared/api/domainTypes";
 export function TaskFilters({
   search,
   setSearch,
+  setComposing,
   group,
   setGroup,
   priority,
@@ -20,6 +21,7 @@ export function TaskFilters({
 }: {
   search: string;
   setSearch: (value: string) => void;
+  setComposing: (value: boolean) => void;
   group: string;
   setGroup: (value: string) => void;
   priority: string;
@@ -36,6 +38,12 @@ export function TaskFilters({
           aria-label="Search tasks"
           placeholder="Search tasks…"
           value={search}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={(event) => {
+            setComposing(false);
+            setSearch(event.currentTarget.value);
+          }}
+          onBlur={() => setComposing(false)}
           onChange={(e) => setSearch(e.target.value)}
         />
       </FormLabel>

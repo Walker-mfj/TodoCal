@@ -1485,6 +1485,8 @@ export interface operations {
         priority?: "low" | "medium" | "high";
         status?: "incomplete" | "complete";
         groupId?: string;
+        /** @description Restrict matching tasks to a comma-separated list of up to 100 task UUIDs before grouping and pagination. */
+        ids?: string;
         /** @description Return one matching occurrence per series, prioritizing the earliest unfinished occurrence. */
         groupSeries?: boolean;
         view?:
@@ -2133,6 +2135,8 @@ export interface operations {
   getCalendar: {
     parameters: {
       query: {
+        /** @description Omit duplicate entries on non-finalized days. Use tasks for live events. Progress totals, finalized days and overlapping history are unchanged. */
+        compact?: boolean;
         from: string;
         to: string;
       };

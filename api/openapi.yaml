@@ -312,6 +312,11 @@ paths:
         schema:
           type: string
           description: UUID, or none for tasks without a group
+      - name: ids
+        in: query
+        description: Restrict matching tasks to a comma-separated list of up to 100 task UUIDs before grouping and pagination.
+        schema:
+          type: string
       - name: groupSeries
         in: query
         description: Return one matching occurrence per series, prioritizing the earliest unfinished occurrence.
@@ -820,6 +825,12 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       parameters:
+      - in: query
+        name: compact
+        description: Omit duplicate entries on non-finalized days. Use tasks for live events. Progress totals, finalized days and overlapping history are unchanged.
+        schema:
+          type: boolean
+          default: false
       - in: query
         name: from
         required: true

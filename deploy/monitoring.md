@@ -276,7 +276,7 @@ the live acceptance status, isolated fixture checks and query templates.
 Use the [read-only SQL audit](lifecycle/audit.sql) to reconcile reported
 activity with committed counts.
 
-Apply migrations through 000039 before deploying this scheduler.
+Apply migrations through 000040 before deploying this scheduler.
 Check [index readiness and staging load](lifecycle/performance.md) and
 [production activation](lifecycle/README.md#production-activation). SQL records the latest
 page cutoff, blocked reasons and side-table changes separately for each

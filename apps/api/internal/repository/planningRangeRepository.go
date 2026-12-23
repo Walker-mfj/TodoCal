@@ -48,7 +48,7 @@ func ListDateSnapshotEntries(ctx context.Context, db DBTX, user string, dates []
 
 // DateScheduledTasksSQL is shared with the read-only performance plan collector.
 func DateScheduledTasksSQL() string {
-	return ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND task_local_date(tasks)=ANY($2::text[]::date[]) AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>task_local_date(tasks))`) + ` ORDER BY start_time NULLS FIRST,id`
+	return ProjectTasks(`SELECT tasks.* FROM tasks WHERE user_id=$1 AND `+taskLocalDate+`=ANY($2::text[]::date[]) AND deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM daily_plan_entries p WHERE p.user_id=tasks.user_id AND p.task_id=tasks.id AND p.date<>`+taskLocalDate+`)`) + ` ORDER BY start_time NULLS FIRST,id`
 }
 
 func ListDateScheduledTasks(ctx context.Context, db DBTX, user string, dates []string) ([]models.Task, error) {

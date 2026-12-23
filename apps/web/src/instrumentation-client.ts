@@ -1,3 +1,4 @@
+import { startSessionRestore } from "./features/auth/utils/renewSession";
 import * as Sentry from "@sentry/browser";
 import { reportBrowserError } from "./shared/utils/monitoring";
 
@@ -19,4 +20,11 @@ if (process.env["NEXT_PUBLIC_MONITORING_ENABLED"] === "true") {
       return null;
     },
   });
+}
+
+// Start loading the shared calendar runtime while React hydrates the page.
+// The calendar and draggable rows handle import failures when actually used.
+if (location.pathname === "/") {
+  startSessionRestore();
+  import("@fullcalendar/interaction").catch(() => {});
 }

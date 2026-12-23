@@ -24,6 +24,7 @@ import {
   type RequestOptions,
 } from "../../../../shared/api/apiClient";
 import {
+  restoreSession,
   renewSession,
   readOrRenewSession,
   withSessionLock,
@@ -45,6 +46,30 @@ type State = {
   refresh: () => Promise<void>;
   publishSettings: (owner: string, settings: Session["settings"]) => void;
 };
+function mutationScope(path: string) {
+  if (path === "/focus") return "start";
+  if (/^\/focus\/[\w-]+\/(pause|resume|end)$/.test(path)) return "timer";
+  if (/^\/(tasks\/[\w-]+\/schedule|undo\/[\w-]+)$/.test(path))
+    return "schedule";
+  return null;
+}
+
+function affectedBy(scope: ReturnType<typeof mutationScope>, name: unknown) {
+  if (!scope) return true;
+  // A new interval has no accumulated duration yet. It is already visible
+  // in history, task protection metadata and any open analytics.
+  if (scope === "start")
+    return ["focus", "task-focus", "task", "day", "period"].includes(
+      String(name),
+    );
+  // Pausing or ending changes accumulated time on tasks and reports.
+  return (
+    name !== "notifications" &&
+    name !== "groups" &&
+    !(scope === "schedule" && name === "focus")
+  );
+}
+
 function notificationChange(path: string) {
   return (
     path === "/notifications/preferences" ||
@@ -105,15 +130,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (scope.refreshing) return scope.refreshing;
     scope.refreshing = (async () => {
       try {
-        const result = await apiFetch<Session>("/auth/me").catch((error) => {
-          if (
-            scope === current.current &&
-            error instanceof ApiError &&
-            error.status === 401
-          )
-            return renewSession();
-          throw error;
-        });
+        // Only initial restore needs a locked read. Keep routine checks
+        // independent of login/logout, including the local queue fallback.
+        const result =
+          !scope.session && navigator.locks
+            ? await restoreSession()
+            : await apiFetch<Session>("/auth/me").catch((error) => {
+                if (
+                  scope === current.current &&
+                  error instanceof ApiError &&
+                  error.status === 401
+                )
+                  return renewSession();
+                throw error;
+              });
         if (scope !== current.current) return;
         if (scope.session && scope.session.user.id !== result.user.id) {
           clear();
@@ -172,6 +202,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       channel.current = new BroadcastChannel("focus-calendar");
       channel.current.onmessage = (event) => {
         const scope = current.current;
+        if (
+          event.data?.type === "changed" &&
+          scope.session &&
+          event.data.owner === scope.session.user.id &&
+          ["start", "timer", "schedule"].includes(event.data.scope)
+        ) {
+          handleBackgroundTask(
+            refreshQueries(scope, {
+              queryKey: [scope.session.user.id],
+              predicate: (query) =>
+                affectedBy(event.data.scope, query.queryKey[1]),
+            }),
+          );
+          return;
+        }
         if (
           event.data?.type === "notifications" &&
           scope.session &&
@@ -279,9 +324,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const scope = current.current;
       const owner = scope.session?.user.id;
       const notifications = notificationChange(path);
+      const change = mutationScope(path);
       const affected = {
         queryKey: notifications ? [owner, "notifications"] : [owner],
         predicate: (query) =>
+          affectedBy(change, query.queryKey[1]) &&
           !(
             options.backgroundInvalidation &&
             path === "/settings/workspace" &&
@@ -298,7 +345,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         else await refreshAfterCommit();
         if (scope === current.current)
           channel.current?.postMessage(
-            notifications ? { type: "notifications", owner } : "changed",
+            notifications
+              ? { type: "notifications", owner }
+              : change
+                ? { type: "changed", owner, scope: change }
+                : "changed",
           );
         return result;
       } catch (error) {

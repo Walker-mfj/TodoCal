@@ -163,7 +163,7 @@ func assembleAnalyticsFocus(out AnalyticsDay, intervals []repository.FocusInterv
 	return out
 }
 func AnalyticsDayReport(ctx context.Context, tx pgx.Tx, user, zone, date string, now time.Time) (AnalyticsDay, error) {
-	if _, e := Active(ctx, tx, user, now); e != nil {
+	if e := SettleFocus(ctx, tx, user, now); e != nil {
 		return AnalyticsDay{}, e
 	}
 	if e := Materialize(ctx, tx, user, zone, date, localdate.Add(date, 1), now); e != nil {
@@ -222,7 +222,7 @@ func Period(ctx context.Context, tx pgx.Tx, user, zone, period, date string, now
 	if e != nil {
 		return out, e
 	}
-	if _, e = Active(ctx, tx, user, now); e != nil {
+	if e = SettleFocus(ctx, tx, user, now); e != nil {
 		return out, e
 	}
 	out.From, out.To, out.Through = r.From, r.To, r.Cutoff.UTC()

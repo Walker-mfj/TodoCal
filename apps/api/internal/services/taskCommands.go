@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"strconv"
+	"strings"
 	"time"
 
 	"focuscalendar/internal/models"
@@ -123,6 +124,20 @@ func DeleteTaskCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string,
 }
 func ListTasksCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, error) {
 	q := params.Query
+	var ids []string
+	if q.Has("ids") {
+		ids = strings.Split(q.Get("ids"), ",")
+		if len(ids) > 100 {
+			return nil, Invalid("Provide at most 100 task IDs")
+		}
+		for i, raw := range ids {
+			id, err := uuid.Parse(raw)
+			if err != nil {
+				return nil, Invalid("Invalid task ID")
+			}
+			ids[i] = id.String()
+		}
+	}
 	limit := 50
 	if v := q.Get("limit"); v != "" {
 		n, e := strconv.Atoi(v)
@@ -164,7 +179,7 @@ func ListTasksCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, 
 	}
 	today := now.In(loc).Format("2006-01-02")
 	grouped := q.Get("groupSeries") == "true"
-	items, e := repository.ListTasks(ctx, tx, p.ID, cursor, q.Get("search"), priority, status, group, view, today, now, limit+1, grouped)
+	items, e := repository.ListTasks(ctx, tx, p.ID, cursor, q.Get("search"), priority, status, group, view, today, now, limit+1, grouped, ids)
 	if e != nil {
 		return nil, e
 	}

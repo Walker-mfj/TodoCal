@@ -18,7 +18,7 @@ export function localScheduleEndpoint(
     .reduce((first, candidate) => (candidate < first ? candidate : first));
 }
 
-export function taskSchedule(task: Task, zone?: string) {
+export function projectedSchedule(task: Task, zone?: string) {
   if (zone && task.scheduledStartAt && task.scheduledEndAt) {
     const start = DateTime.fromISO(task.scheduledStartAt, {
       zone: browserCompatibleTimezone(zone),
@@ -28,19 +28,29 @@ export function taskSchedule(task: Task, zone?: string) {
     });
     if (start.isValid && end.isValid) {
       return {
-        scheduledDate: start.toISODate(),
-        scheduledEndDate: end.toISODate(),
-        startTime: start.toFormat("HH:mm"),
-        endTime: end.toFormat("HH:mm"),
+        instants: { start, end },
+        schedule: {
+          scheduledDate: start.toISODate(),
+          scheduledEndDate: end.toISODate(),
+          startTime: start.toFormat("HH:mm"),
+          endTime: end.toFormat("HH:mm"),
+        },
       };
     }
   }
   return {
-    scheduledDate: task.scheduledDate,
-    scheduledEndDate: task.scheduledEndDate ?? task.scheduledDate,
-    startTime: task.startTime,
-    endTime: task.endTime,
+    instants: null,
+    schedule: {
+      scheduledDate: task.scheduledDate,
+      scheduledEndDate: task.scheduledEndDate ?? task.scheduledDate,
+      startTime: task.startTime,
+      endTime: task.endTime,
+    },
   };
+}
+
+export function taskSchedule(task: Task, zone?: string) {
+  return projectedSchedule(task, zone).schedule;
 }
 
 export function scheduledMinutes(task?: Task | null) {

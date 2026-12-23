@@ -27,28 +27,44 @@ export function TimerTaskPicker({
   onChoose: (id: string, task?: Task) => void;
 }) {
   return (
-    <FormLabel className={cx("focus-task-picker")}>
-      Today’s tasks · {focusDate}
-      <Select
-        aria-label="Task"
-        value={selectedTask?.id || ""}
-        disabled={blocked || choices.isPending}
-        onChange={(event) => {
-          const next = choices.data?.find((t) => t.id === event.target.value);
-          onChoose(event.target.value, next);
-        }}
-      >
-        <option value="">Free focus · no task</option>
-        {(task && !choices.data?.some((t) => t.id === task.id)
-          ? [task, ...(choices.data || [])]
-          : choices.data || []
-        ).map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.title}
-            {t.estimatedPomodoros ? ` · ${t.estimatedPomodoros} Pomodoros` : ""}
-          </option>
-        ))}
-      </Select>
+    <div className={cx("focus-task-picker")}>
+      <FormLabel>
+        Today’s tasks · {focusDate}
+        <Select
+          aria-label="Task"
+          value={selectedTask?.id || ""}
+          disabled={blocked || choices.isPending}
+          onChange={(event) => {
+            const next = choices.data?.find((t) => t.id === event.target.value);
+            onChoose(event.target.value, next);
+          }}
+        >
+          <option value="">Free focus · no task</option>
+          {(task && !choices.data?.some((t) => t.id === task.id)
+            ? [task, ...(choices.data || [])]
+            : choices.data || []
+          ).map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.title}
+              {t.estimatedPomodoros
+                ? ` · ${t.estimatedPomodoros} Pomodoros`
+                : ""}
+            </option>
+          ))}
+        </Select>
+      </FormLabel>
+      {choices.hasNextPage && (
+        <Button
+          type="button"
+          disabled={blocked || choices.isFetching}
+          loading={choices.isFetchingNextPage}
+          onClick={() => choices.fetchNextPage()}
+        >
+          {choices.isFetchNextPageError
+            ? "Retry loading more tasks"
+            : "Load more tasks"}
+        </Button>
+      )}
       {choices.isPending && (
         <small>
           <LoadingRegion label="Loading tasks…" layout="block">
@@ -59,11 +75,11 @@ export function TimerTaskPicker({
           </LoadingRegion>
         </small>
       )}
-      {choices.error && (
+      {choices.error && !choices.isFetchNextPageError && (
         <Button type="button" onClick={() => choices.refetch()}>
           Retry loading tasks
         </Button>
       )}
-    </FormLabel>
+    </div>
   );
 }

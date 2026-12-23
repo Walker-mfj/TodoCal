@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function useTaskFilters() {
   const [filters, setFilters] = useState({
@@ -10,6 +10,19 @@ export function useTaskFilters() {
     view: "all",
     cursor: "",
   });
+  const [input, setSearch] = useState("");
+  const [composing, setComposing] = useState(false);
+  useEffect(() => {
+    if (composing || input === filters.search) return;
+    const commit = () =>
+      setFilters((old) => ({ ...old, search: input, cursor: "" }));
+    if (!input) {
+      commit();
+      return;
+    }
+    const timer = setTimeout(commit, 250);
+    return () => clearTimeout(timer);
+  }, [input, composing, filters.search]);
   const { search, group, priority, view, cursor } = filters;
   const status = filters.taskStatus;
   function changeFilter(
@@ -31,8 +44,9 @@ export function useTaskFilters() {
     ...(cursor ? { cursor } : {}),
   });
   return {
-    search,
-    setSearch: (value: string) => changeFilter("search", value),
+    search: input,
+    setSearch,
+    setComposing,
     group,
     setGroup: (value: string) => changeFilter("group", value),
     priority,
@@ -46,7 +60,9 @@ export function useTaskFilters() {
     hasTaskFilters: Boolean(
       search || group || priority || filters.taskStatus || view !== "all",
     ),
-    clearTaskFilters: () =>
+    clearTaskFilters: () => {
+      setSearch("");
+      setComposing(false);
       setFilters((old) => ({
         ...old,
         search: "",
@@ -55,7 +71,8 @@ export function useTaskFilters() {
         taskStatus: "",
         view: "all",
         cursor: "",
-      })),
+      }));
+    },
     params,
   };
 }

@@ -58,7 +58,27 @@ func CalendarCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, n
 	for date := from; date < to; date = localdate.Add(date, 1) {
 		dates = append(dates, date)
 	}
-	reports, e := LoadDayReports(ctx, tx, p.ID, zone, dates, now)
+	var summaries map[string]dayCounts
+	if params.Query.Get("compact") == "true" {
+		summaries = make(map[string]dayCounts)
+		for date := from; date < to; date = localdate.Add(date, 1) {
+			summaries[date] = dayCounts{}
+		}
+		for _, task := range live {
+			if task.ScheduledDate == nil {
+				continue
+			}
+			date := *task.ScheduledDate
+			if counts, ok := summaries[date]; ok {
+				counts.planned++
+				if task.Status == "complete" {
+					counts.completed++
+				}
+				summaries[date] = counts
+			}
+		}
+	}
+	reports, e := loadDayReports(ctx, tx, p.ID, zone, dates, now, summaries)
 	if e != nil {
 		return nil, e
 	}
@@ -78,12 +98,7 @@ func CalendarCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, n
 	return map[string]any{"from": from, "to": to, "tasks": live, "days": days, "overlappingHistory": overlappingHistory, "warnings": warnings}, nil
 }
 func DayDetailsCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, error) {
-	date := params.Date
-
-	if e := Materialize(ctx, tx, p.ID, zone, date, localdate.Add(date, 1), now); e != nil {
-		return nil, e
-	}
-	return AnalyticsDayReport(ctx, tx, p.ID, zone, date, now)
+	return AnalyticsDayReport(ctx, tx, p.ID, zone, params.Date, now)
 }
 func GetSeriesCommand(ctx context.Context, tx pgx.Tx, p Principal, zone string, now time.Time, input CommandInput, params Parameters) (any, error) {
 	return GetSeries(ctx, tx, p.ID, params.ID)

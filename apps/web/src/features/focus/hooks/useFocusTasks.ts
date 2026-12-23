@@ -1,25 +1,29 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSession } from "../../auth";
 import type { Task } from "../../../shared/api/domainTypes";
+
+type Page = { items: Task[]; nextCursor: string | null };
+
 export function useFocusTasks(focusDate: string) {
   const { session, read } = useSession();
-  return useQuery({
+  const choices = useInfiniteQuery({
     queryKey: [session?.user.id, "focus-task-choices", focusDate],
-    queryFn: async ({ signal }) => {
-      const result: Task[] = [];
-      let cursor: string | null = null;
-      do {
-        const params = new URLSearchParams({ limit: "100", view: "today" });
-        if (cursor) params.set("cursor", cursor);
-        const page = await read<{ items: Task[]; nextCursor: string | null }>(
-          `/tasks?${params}`,
-          { signal, owner: session?.user.id },
-        );
-        result.push(...page.items.filter((t) => t.scheduledDate === focusDate));
-        cursor = page.nextCursor;
-      } while (cursor);
-      return result;
+    initialPageParam: null as string | null,
+    getNextPageParam: (page: Page) => page.nextCursor,
+    queryFn: async ({ signal, pageParam }) => {
+      const params = new URLSearchParams({ limit: "100", view: "today" });
+      if (pageParam) params.set("cursor", pageParam);
+      const page = await read<Page>(`/tasks?${params}`, {
+        signal,
+        owner: session?.user.id,
+      });
+      return {
+        ...page,
+        items: page.items.filter((task) => task.scheduledDate === focusDate),
+      };
     },
+    select: (data) => data.pages.flatMap((page) => page.items),
   });
+  return choices;
 }

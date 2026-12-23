@@ -94,6 +94,7 @@ function AccountWorkspace() {
   const {
     search,
     setSearch,
+    setComposing,
     group,
     setGroup,
     priority,
@@ -135,14 +136,20 @@ function AccountWorkspace() {
   });
   const { panel, openPanel, closePanel, setPage } = panels;
   const report = usePeriodReport(period, periodDate, page === "progress");
-  const { calendar, calendarDays } = useCalendarRange(
+  const { calendar, calendarDays, loadMonth } = useCalendarRange(
     range,
     page === "calendar",
   );
   const groups = useTaskGroups();
-  const todayReport = useDayReport(
-    page === "tasks" || page === "calendar" ? date : null,
-  );
+  const inRange = page === "calendar" && range.from <= date && date < range.to;
+  const todaySummary = inRange
+    ? calendar.data?.days.find((day) => day.date === date)
+    : undefined;
+  // Day details have additional analytics. Only the progress ring uses the range summary.
+  const needsReport =
+    page === "tasks" ||
+    (page === "calendar" && !todaySummary && (!inRange || !calendar.isPending));
+  const todayReport = useDayReport(needsReport ? date : null);
   const day = useDayReport(panel?.type === "day" ? panel.date : null);
   const { tasks, checkingEmpty, filteredEmpty } = useTaskList({
     params,
@@ -324,8 +331,8 @@ function AccountWorkspace() {
         {(page === "calendar" || page === "tasks") && (
           <DailyProgress
             compact={page === "calendar"}
-            day={todayReport.data}
-            error={todayReport.error}
+            day={todaySummary ?? todayReport.data}
+            error={needsReport ? todayReport.error : null}
             onOpen={(date) => openPanel({ type: "day", date })}
           />
         )}
@@ -333,6 +340,7 @@ function AccountWorkspace() {
           <TaskFilters
             search={search}
             setSearch={setSearch}
+            setComposing={setComposing}
             group={group}
             setGroup={setGroup}
             priority={priority}
@@ -389,6 +397,7 @@ function AccountWorkspace() {
               today={date}
               timezone={account.settings.timezone}
               onRange={setRangeStable}
+              onMonthMount={loadMonth}
               onTask={(task, historical) =>
                 openPanel({ type: "detail", task, historical })
               }

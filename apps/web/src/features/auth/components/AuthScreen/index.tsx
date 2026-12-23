@@ -13,8 +13,8 @@ const cx = bindStyles(styles);
 import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
 import { useState } from "react";
 import Image from "next/image";
-import todoCalLogo from "../../../../../assets/brand/todocalLogo.png";
-import calendarCheckmark from "../../../../../assets/brand/calendarCheckmark.png";
+import todoCalLogo from "../../../../../assets/brand/todocalLogo.webp";
+import calendarCheckmark from "../../../../../assets/brand/calendarCheckmark.webp";
 import { useSession } from "../SessionProvider";
 import { ApiError, errorMessage } from "../../../../shared/api/apiClient";
 export function AuthScreen() {

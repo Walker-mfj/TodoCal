@@ -1,10 +1,12 @@
 # TodoCal assets
 
-- `brand/todocalLogo.png`: supplied full logo, used by the light login screen.
-- `brand/calendarCheckmark.png`: supplied calendar icon, used by the sidebar and dark login screen. The sidebar wordmark is theme-aware text with a blue gradient accent.
+- The light login screen uses `brand/todocalLogo.webp`.
+- The sidebar and dark login screen use `brand/calendarCheckmark.webp`. The sidebar wordmark is theme-aware text with a blue gradient accent.
 - `icons/androidChrome192x192.png` and `icons/androidChrome512x512.png`: installation icons referenced by `src/app/manifest.ts`.
 
-Components and the manifest import these files directly. Next.js emits their public URLs during the build; these imported files do not need to be placed in `public/`.
+When the original PNGs in `brand/` change, regenerate both WebP files at quality 90. Preserve the aspect ratios and use widths of 108 px for the icon and 756 px for the logo, three times their display widths. The static export serves these files directly.
+
+Components and the manifest import their assets directly. Next.js emits their public URLs during the build; these imported files do not need to be placed in `public/`.
 
 The browser favicon (`src/app/favicon.ico`) and Apple icon (`src/app/apple-icon.png`) stay in the App Router directory so Next.js generates their metadata links automatically.
 

@@ -35,29 +35,33 @@ func Settle(ctx context.Context, tx pgx.Tx, user, zone string, now time.Time) (b
 		v := localdate.Add(*through, 1)
 		next = &v
 	}
-	var first *string
-	e = repository.FindFirstUnsettledDate(ctx, tx, user, today, next, &first)
-	if e != nil {
-		return false, e
-	}
-	end := today
-	if first != nil {
-		if limit := localdate.Add(*first, 31); limit < end {
-			end = limit
-		}
-		if e = Materialize(ctx, tx, user, zone, *first, end, now); e != nil {
+	// A current cursor rules out historical catch-up, but a timezone change
+	// can still reopen dates and today's recurrences still need materializing.
+	if next == nil || *next < today {
+		var first *string
+		e = repository.FindFirstUnsettledDate(ctx, tx, user, today, next, &first)
+		if e != nil {
 			return false, e
 		}
-		if e = finalizeRange(ctx, tx, user, zone, *first, end, now, loc, nil); e != nil {
+		end := today
+		if first != nil {
+			if limit := localdate.Add(*first, 31); limit < end {
+				end = limit
+			}
+			if e = Materialize(ctx, tx, user, zone, *first, end, now); e != nil {
+				return false, e
+			}
+			if e = finalizeRange(ctx, tx, user, zone, *first, end, now, loc, nil); e != nil {
+				return false, e
+			}
+		}
+		_, e = repository.AdvancePlanningCursor(ctx, tx, user, localdate.Add(end, -1))
+		if e != nil {
 			return false, e
 		}
-	}
-	_, e = repository.AdvancePlanningCursor(ctx, tx, user, localdate.Add(end, -1))
-	if e != nil {
-		return false, e
-	}
-	if end < today {
-		return false, nil
+		if end < today {
+			return false, nil
+		}
 	}
 	if e = Materialize(ctx, tx, user, zone, today, localdate.Add(today, 1), now); e != nil {
 		return false, e

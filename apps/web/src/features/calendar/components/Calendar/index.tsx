@@ -6,8 +6,8 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import type { FocusView } from "../../../focus";
-import { CalendarEventContent } from "../EventContent";
-import { priorityLabels } from "../../../../shared/constants/priorityLabels";
+import { CalendarEventContent, DayGridEvent } from "../EventContent";
+import { DayCellContent, taskLabel } from "./DayCellContent";
 import { draftEvent, type CalendarDraft } from "../../utils/draftPreview";
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../../shared/utils/timezone";
@@ -18,11 +18,14 @@ import {
   useRef,
   useCallback,
 } from "react";
+import { useGridEvents } from "../../hooks/useGridEvents";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import type { Schedule } from "../../utils/interactions";
 import { calendarInteractions } from "../../utils/calendarInteractions";
+import { visibleRows } from "../../utils/gridEvents";
+import { MoreLabel } from "./MoreLabel";
 import { calendarEvents } from "../../utils/calendarEvents";
 import { initialCalendarScrollTime } from "../../utils/initialScrollTime";
 import interactionPlugin from "@fullcalendar/interaction";
@@ -46,6 +49,7 @@ export default function Calendar({
   today,
   timezone,
   onRange,
+  onMonthMount,
   onTask,
   onCreate,
   disabled,
@@ -69,6 +73,7 @@ export default function Calendar({
   today: string;
   timezone: string;
   onRange: (from: string, to: string) => void;
+  onMonthMount?: (from: string, to: string) => void;
   onTask: (task: Task, historical: boolean) => void;
   onCreate: (seed: CalendarSlot) => void;
   disabled: boolean;
@@ -222,6 +227,17 @@ export default function Calendar({
       }),
     [days, tasks, groups, disabled, draftPreview, timezone],
   );
+  const grid = useGridEvents(events, containerRef);
+  const { taskDrag, ...interactions } = calendarInteractions({
+    draftPreview,
+    disabled,
+    draftDisabled,
+    zone: timezone,
+    onCreate,
+    onDragTaskChange,
+    onSchedule,
+    onScheduleError,
+  });
   const progress = (date: string) => {
     const day = days.find((d) => d.date === date);
     if (!day) {
@@ -282,18 +298,39 @@ export default function Calendar({
               progress(arg.date.toISOString().slice(0, 10))}
           </div>
         )}
-        dayCellContent={(arg) =>
-          arg.view.type === "dayGridMonth" ? (
-            <div className={cx("month-day-heading")}>
+        dayCellContent={(arg) => {
+          const date = arg.date.toISOString().slice(0, 10);
+          const month = arg.view.type === "dayGridMonth";
+          const className = month ? cx("month-day-heading") : undefined;
+          const heading = month ? (
+            <>
               <span className={cx("month-day-number")}>
                 {arg.dayNumberText}
               </span>
-              {progress(arg.date.toISOString().slice(0, 10))}
-            </div>
+              {progress(date)}
+            </>
           ) : (
-            <div>{arg.dayNumberText}</div>
-          )
-        }
+            arg.dayNumberText
+          );
+          // Numbered month cells belong to the grid. FullCalendar renders the
+          // popover date in its own header, leaving dayNumberText empty here.
+          const extra = !arg.dayNumberText && grid.overflow.get(date);
+          if (!extra) return <div className={className}>{heading}</div>;
+          return (
+            <DayCellContent
+              className={className}
+              date={date}
+              extra={extra}
+              taskDrag={taskDrag}
+              onTask={onTask}
+              focus={focus}
+              defaultFocusMinutes={defaultFocusMinutes}
+              onOpenFocus={onOpenFocus}
+            >
+              {heading}
+            </DayCellContent>
+          );
+        }}
         headerToolbar={{
           left: "prev,next today",
           center: "title",
@@ -325,7 +362,25 @@ export default function Calendar({
         slotDuration="00:30:00"
         slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
         eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
-        dayMaxEvents={3}
+        dayMaxEvents={visibleRows}
+        moreLinkContent={({ num }) => (
+          <MoreLabel num={num} overflow={grid.overflow} />
+        )}
+        moreLinkClick={({ date, allSegs }) => {
+          // Only untimed tasks form a sorted tail. For a mixed month cell or
+          // an unsaved draft let FullCalendar place all cards in native order.
+          if (
+            allSegs.some(
+              ({ event }) => !event.allDay || event.extendedProps["draft"],
+            )
+          )
+            grid.open(date.toISOString().slice(0, 10));
+          return "popover";
+        }}
+        dayCellWillUnmount={({ el, date }) => {
+          if (el.classList.contains("fc-more-popover"))
+            grid.close(date.toISOString().slice(0, 10));
+        }}
         views={{ dayGridMonth: { dayMaxEvents: true } }}
         slotEventOverlap={false}
         eventMinHeight={16}
@@ -340,17 +395,8 @@ export default function Calendar({
         dragRevertDuration={0}
         eventResizableFromStart
         snapDuration="00:15:00"
-        {...calendarInteractions({
-          draftPreview,
-          disabled,
-          draftDisabled,
-          zone: timezone,
-          onCreate,
-          onDragTaskChange,
-          onSchedule,
-          onScheduleError,
-        })}
-        events={preview ? [...events, preview] : events}
+        {...interactions}
+        events={preview ? [...grid.events, preview] : grid.events}
         viewWillUnmount={({ el }) => {
           const slots = el.querySelector<HTMLElement>(".fc-timegrid-slots");
           const scroller = slots?.closest<HTMLElement>(".fc-scroller");
@@ -365,8 +411,18 @@ export default function Calendar({
                 : (scroller.scrollTop / slots.offsetHeight) * 86400;
           }
         }}
-        viewDidMount={scrollToCurrentTime}
+        viewDidMount={({ view }) => {
+          if (view.type === "dayGridMonth")
+            onMonthMount?.(
+              view.activeStart.toISOString().slice(0, 10),
+              view.activeEnd.toISOString().slice(0, 10),
+            );
+          scrollToCurrentTime();
+        }}
         datesSet={(arg) => {
+          grid.setMonthStart(
+            arg.view.type === "dayGridMonth" ? arg.startStr : null,
+          );
           onRange(arg.startStr.slice(0, 10), arg.endStr.slice(0, 10));
         }}
         eventClick={(arg) => {
@@ -376,20 +432,28 @@ export default function Calendar({
           if (task)
             onTask(task, Boolean(arg.event.extendedProps["historical"]));
         }}
-        eventContent={(arg) =>
-          arg.isMirror &&
-          !arg.event.extendedProps["task"] &&
-          !arg.event.extendedProps["draft"] ? (
-            <span className={cx("selection-time")} title={arg.timeText}>
-              {arg.timeText}
-            </span>
-          ) : (
+        eventContent={(arg) => {
+          if (
+            arg.isMirror &&
+            !arg.event.extendedProps["task"] &&
+            !arg.event.extendedProps["draft"]
+          )
+            return (
+              <span className={cx("selection-time")} title={arg.timeText}>
+                {arg.timeText}
+              </span>
+            );
+          const content = (
             <CalendarEventContent
               accessibleLabel={
                 arg.event.extendedProps["draft"]
                   ? `Unsaved draft: ${arg.event.title}, ${arg.event.startStr}`
                   : arg.event.extendedProps["task"] && !arg.isMirror
-                    ? `${arg.event.title}, ${priorityLabels[arg.event.extendedProps["task"].priority as Task["priority"]]} priority, ${arg.event.extendedProps["task"].status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`
+                    ? taskLabel(
+                        arg.event.extendedProps["task"],
+                        arg.event.title,
+                        arg.event.startStr,
+                      )
                     : undefined
               }
               task={arg.event.extendedProps["task"]}
@@ -417,8 +481,16 @@ export default function Calendar({
               draft={Boolean(arg.event.extendedProps["draft"])}
               repeating={Boolean(arg.event.extendedProps["task"]?.seriesId)}
             />
-          )
-        }
+          );
+          return !arg.isMirror &&
+            arg.event.allDay &&
+            arg.view.type.startsWith("timeGrid") &&
+            !arg.event.extendedProps["draft"] ? (
+            <DayGridEvent>{content}</DayGridEvent>
+          ) : (
+            content
+          );
+        }}
         eventDidMount={(arg) => {
           if (arg.event.extendedProps["draft"]) {
             arg.el.setAttribute("role", "note");
@@ -435,7 +507,11 @@ export default function Calendar({
           arg.el.setAttribute("role", "button");
           arg.el.setAttribute(
             "aria-label",
-            `${arg.event.title}, ${priorityLabels[arg.event.extendedProps["task"].priority as Task["priority"]]} priority, ${arg.event.extendedProps["task"].status === "complete" ? "Completed" : "To do"}, ${arg.event.startStr}`,
+            taskLabel(
+              arg.event.extendedProps["task"],
+              arg.event.title,
+              arg.event.startStr,
+            ),
           );
         }}
       />

@@ -253,24 +253,27 @@ export default function Calendar({
         </span>
       );
     }
-    const label =
+    const summary =
       day.percentage === null
         ? date > today
           ? "Upcoming"
           : "No plan"
-        : `${day.percentage === 100 ? "✓ " : ""}${day.percentage}% · ${day.completed}/${day.planned}`;
+        : `${day.percentage === 100 ? "✓ " : ""}${day.percentage}%`;
+    const count =
+      day.percentage === null ? "" : ` · ${day.completed}/${day.planned}`;
     return (
       <Button
         className={cx(
           `calendar-progress ${progressLevel(completionRatio(day))}`,
         )}
-        aria-label={`${label}, daily progress ${date}`}
+        aria-label={`${summary}${count}, daily progress ${date}`}
         onClick={(event) => {
           event.stopPropagation();
           onDay?.(date);
         }}
       >
-        {label}
+        {summary}
+        {count && <span className={styles["progress-count"]}>{count}</span>}
       </Button>
     );
   };
@@ -301,7 +304,8 @@ export default function Calendar({
         dayCellContent={(arg) => {
           const date = arg.date.toISOString().slice(0, 10);
           const month = arg.view.type === "dayGridMonth";
-          const className = month ? cx("month-day-heading") : undefined;
+          const className =
+            month && arg.dayNumberText ? cx("month-day-heading") : undefined;
           const heading = month ? (
             <>
               <span className={cx("month-day-number")}>

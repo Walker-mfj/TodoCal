@@ -142,17 +142,55 @@
   display: block;
   width: fit-content;
 }
-:where(.calendar-wrap)
-  :global(.fc-dayGridMonth-view)
-  :global(.fc-daygrid-day-number) {
+/* Use the full grid width so all seven days switch labels together. */
+.calendar-wrap :global(.fc-dayGridMonth-view) {
+  container-type: inline-size;
+}
+.calendar-wrap :global(.fc-dayGridMonth-view .fc-daygrid-day-number) {
   width: 100%;
-  padding: 4px 6px;
+  padding: 0;
 }
 .month-day-heading {
   display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 2px;
+  min-height: 24px;
+  padding-inline: 2px;
+}
+.month-day-number {
+  grid-column: 2;
+}
+.month-day-heading :global(.calendar-progress) {
+  grid-column: 3;
+  justify-self: end;
+  min-width: 24px;
+  margin: 0;
+  padding: 0 3px;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  outline-offset: -2px;
+}
+@container (width < 1240px) {
+  .month-day-heading .progress-count {
+    display: none;
+  }
+}
+@container (width < 880px) {
+  .month-day-heading {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 16px 16px;
+    padding-top: 2px;
+  }
+  .month-day-number,
+  .month-day-heading :global(.calendar-progress) {
+    grid-column: 1;
+    justify-self: center;
+  }
+  .month-day-heading :global(.calendar-progress) {
+    padding-inline: 0;
+    line-height: 16px;
+  }
 }
 .calendar-wrap :global(.fc-timegrid .fc-daygrid-day-frame) {
   min-height: 42px;

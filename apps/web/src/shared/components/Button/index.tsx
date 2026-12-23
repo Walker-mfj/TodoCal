@@ -1,15 +1,21 @@
 import { handleBackgroundTask } from "../../utils/handleBackgroundTask";
-import type { ComponentPropsWithRef, MouseEvent, ReactNode } from "react";
+import type {
+  ComponentPropsWithRef,
+  MouseEvent,
+  ReactElement,
+  ReactNode,
+} from "react";
 import { LoadingIndicator } from "../LoadingIndicator";
+import { joinClasses } from "../../utils/classNames";
 import styles from "./index.module.css";
 
-type Props = Omit<
+export type ButtonProps = Omit<
   ComponentPropsWithRef<"button">,
   "aria-busy" | "color" | "onClick"
 > & {
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
   color?: "default" | "primary" | "danger";
-  variant?: "outlined" | "dashed" | "solid" | "filled";
+  variant?: "outlined" | "dashed" | "solid" | "filled" | "text";
   loading?: boolean;
   icon?: ReactNode;
   spinnerSize?: number;
@@ -26,10 +32,13 @@ export function Button({
   children,
   className,
   ...props
-}: Props) {
-  const classes = ["control", styles["button"], className]
-    .filter(Boolean)
-    .join(" ");
+}: ButtonProps) {
+  const classes = joinClasses(
+    "control",
+    styles["button"],
+    variant === "text" && "text-button",
+    className,
+  );
   const hasLoadingContent = loading !== undefined || icon !== undefined;
   return (
     <button
@@ -51,5 +60,21 @@ export function Button({
         children
       )}
     </button>
+  );
+}
+
+type IconButtonProps = Omit<ButtonProps, "children" | "icon" | "variant"> & {
+  "aria-label": string;
+  icon: ReactElement;
+};
+
+export function IconButton({ className, ...props }: IconButtonProps) {
+  return (
+    <Button
+      type="button"
+      {...props}
+      variant="text"
+      className={joinClasses("icon-button", className)}
+    />
   );
 }

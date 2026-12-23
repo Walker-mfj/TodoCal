@@ -134,7 +134,8 @@ export function AuthScreen() {
           </Button>
         </ValidatedForm>
         <Button
-          className={cx("text-button")}
+          variant="text"
+          color="primary"
           onClick={() => {
             setRegister(!register);
             setError("");

@@ -21,6 +21,7 @@ label:where(.label.checkbox) > [data-form-field-label] {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+label:where(.label.checkbox) > [data-form-field-hint],
 label:where(.label.checkbox) > :global(.field-error) {
   flex: 0 0 100%;
   min-width: 0;

@@ -17,26 +17,34 @@
   width: 59px;
   height: 59px;
   border-radius: 50%;
-  background: var(--color-panel);
+  background: var(--ring-surface, var(--color-panel));
   color: var(--level);
   font-size: 17px;
   font-weight: 700;
 }
-.progress-ring:global(.small) {
-  width: 40px;
-  height: 40px;
+.progress-ring[data-ring-size="small"] {
+  width: var(--ring-size, 40px);
+  height: var(--ring-size, 40px);
+  font-size: 11px;
 }
-.progress-ring:global(.small) > span {
-  width: 33px;
-  height: 33px;
+.progress-ring[data-ring-size="small"] > span {
+  width: var(--ring-center-size, 33px);
+  height: var(--ring-center-size, 33px);
   font-size: 10px;
+}
+.progress-ring[data-ring-size="large"] {
+  width: 96px;
+  height: 96px;
+}
+.progress-ring[data-ring-size="large"] > span {
+  width: 82px;
+  height: 82px;
+  font-size: 24px;
+  letter-spacing: -0.04em;
 }
 .progress-ring:global(.empty) {
   background: transparent;
   border: 2px dashed var(--color-border);
-}
-.progress-ring:global(.small) {
-  font-size: 11px;
 }
 
 .ring-check {

@@ -1,4 +1,8 @@
 "use client";
+import {
+  CardHeading,
+  ContentCard,
+} from "../../../shared/components/ContentCard";
 import { Alert } from "../../../shared/components/Alert";
 import { Input } from "../../../shared/components/Input";
 import { Select } from "../../../shared/components/Select";
@@ -50,8 +54,8 @@ export function ProgressPanel({
 }) {
   const periodStart = DateTime.fromISO(periodDate).startOf(period);
   return (
-    <section className={cx("report-card")}>
-      <div className={cx("list-heading")}>
+    <ContentCard layout="panel" className={cx("report-card")}>
+      <CardHeading>
         <div>
           <h2>
             {dateLabel(reportFrom, period === "week" ? "MMM d" : "MMMM yyyy")}
@@ -106,7 +110,7 @@ export function ProgressPanel({
             <option value="month">Monthly</option>
           </Select>
         </div>
-      </div>
+      </CardHeading>
       {report.data && (
         <AnalyticsSummary
           selectedDate={selectedReportDate}
@@ -146,6 +150,6 @@ export function ProgressPanel({
         </div>
       )}
       <ProgressLegend />
-    </section>
+    </ContentCard>
   );
 }

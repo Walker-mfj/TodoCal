@@ -115,17 +115,15 @@ button:where(.button)[data-pending-control] > [data-button-content] > span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-:where(.button):global(.text-button) {
+button:where(.button[data-button-variant="text"]) {
   border: 0;
   background: transparent;
   padding: 8px 0;
-  color: var(--color-accent);
+  color: var(--button-foreground);
 }
 :where(.button):global(.icon-button) {
   width: 32px;
   height: 32px;
   padding: 0;
-  background: transparent;
-  border: 0;
   flex-shrink: 0;
 }

@@ -90,7 +90,12 @@ export function AnalyticsSummary({
           className={cx(`metric plan-metric ${progressLevel(planRatio)}`)}
         >
           <span>Plan completion</span>
-          <Ring value={m.percentage} ratio={planRatio} />
+          <Ring
+            size="large"
+            completionLabel="Plan complete"
+            value={m.percentage}
+            ratio={planRatio}
+          />
           <small>
             {m.completed}/{m.planned} planned occurrences
             <br />

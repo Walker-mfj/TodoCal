@@ -6,12 +6,12 @@ import { Button } from "../../../../shared/components/Button";
 
 import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
-
 import {
-  Skeleton,
-  SkeletonStack,
-} from "../../../../shared/components/Skeleton";
+  LoadingRegion,
+  LoadingSummary,
+} from "../../../../shared/components/LoadingRegion";
+
+import { Skeleton } from "../../../../shared/components/Skeleton";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
@@ -412,15 +412,7 @@ export function TaskDetail({
             </p>
             {deletionPreview.isFetching && (
               <p>
-                <LoadingRegion
-                  label="Checking affected occurrences…"
-                  layout="block"
-                >
-                  <SkeletonStack>
-                    <Skeleton width="70%" height={20} />
-                    <Skeleton width="95%" height={14} />
-                  </SkeletonStack>
-                </LoadingRegion>
+                <LoadingSummary label="Checking affected occurrences…" />
               </p>
             )}
             {deletionPreview.error && (

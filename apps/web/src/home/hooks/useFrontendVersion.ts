@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { subscribeToFocusAndVisibility } from "../../shared/utils/focusAndVisibility";
 import { handleBackgroundTask } from "../../shared/utils/handleBackgroundTask";
 
 export function useFrontendVersion() {
@@ -32,13 +33,9 @@ export function useFrontendVersion() {
         handleBackgroundTask(refetch({ cancelRefetch: false }));
       }
     }
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", check);
+    const unsubscribe = subscribeToFocusAndVisibility(check);
     check();
-    return () => {
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", check);
-    };
+    return unsubscribe;
   }, [current, refetch]);
   return Boolean(current && data && data !== current);
 }

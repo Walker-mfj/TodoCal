@@ -1,4 +1,10 @@
 "use client";
+import {
+  FormRow,
+  FormSection,
+  FieldGroup,
+} from "../../../../shared/components/FormLayout";
+import { subscribeToFocusAndVisibility } from "../../../../shared/utils/focusAndVisibility";
 import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
 import { Alert } from "../../../../shared/components/Alert";
 import { FormField } from "../../../../shared/components/FormField";
@@ -10,12 +16,8 @@ import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
 import { Button } from "../../../../shared/components/Button";
 import { useSuccessToast } from "../../../../shared/components/Toast";
 
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
+import { LoadingSummary } from "../../../../shared/components/LoadingRegion";
 
-import {
-  Skeleton,
-  SkeletonStack,
-} from "../../../../shared/components/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import {
   useDurableMutation,
@@ -104,12 +106,10 @@ export function NotificationSettings({
     };
     const check = () => handleBackgroundTask(checkDevice());
     check();
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", check);
+    const unsubscribe = subscribeToFocusAndVisibility(check);
     return () => {
       active = false;
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", check);
+      unsubscribe();
     };
   }, [devices]);
   const pending = preparing || command.busy || command.uncertain || refreshing;
@@ -179,21 +179,13 @@ export function NotificationSettings({
   }
   return (
     <>
-      <section
-        className={cx("section")}
-        aria-labelledby="notifications-heading"
-      >
+      <FormSection aria-labelledby="notifications-heading">
         <h3 id="notifications-heading">Reminders</h3>
         <p className={cx("muted")}>Choose which reminders to receive.</p>
         <div className={cx("device-status")}>
           {checking ? (
             <p style={{ flex: 1, minWidth: 0 }}>
-              <LoadingRegion label="Checking this device…" layout="block">
-                <SkeletonStack>
-                  <Skeleton width="70%" height={20} />
-                  <Skeleton width="95%" height={14} />
-                </SkeletonStack>
-              </LoadingRegion>
+              <LoadingSummary label="Checking this device…" />
             </p>
           ) : currentDevice ? (
             <div>
@@ -251,12 +243,7 @@ export function NotificationSettings({
                 ["breakComplete", "Break completed"],
               ] as const
             ).map(([key, label]) => (
-              <FormField
-                label={label}
-                key={key}
-                layout="checkbox"
-                className={cx("check-label")}
-              >
+              <FormField label={label} key={key} layout="checkbox">
                 <Checkbox
                   checked={draft[key]}
                   onChange={(e) =>
@@ -266,7 +253,7 @@ export function NotificationSettings({
               </FormField>
             ))}
           </div>
-          <div className={cx("field-with-hint")}>
+          <FieldGroup>
             <FormField label="Reminder lead minutes">
               <Input
                 type="number"
@@ -283,9 +270,9 @@ export function NotificationSettings({
               Tasks get a reminder at their start and this many minutes
               beforehand. Deadlines use the same lead time.
             </p>
-          </div>
-          <div className={cx("field-with-hint")}>
-            <div className={cx("form-row")}>
+          </FieldGroup>
+          <FieldGroup>
+            <FormRow>
               <FormField label="Quiet hours start">
                 <Input
                   type="time"
@@ -306,15 +293,15 @@ export function NotificationSettings({
                   }
                 />
               </FormField>
-            </div>
+            </FormRow>
             <p className={cx("muted")}>
               Quiet hours use your account timezone. Reminders during quiet
               hours are skipped. Leave both fields empty to turn them off.
             </p>
-          </div>
+          </FieldGroup>
         </Fieldset>
-      </section>
-      <section className={cx("section")} aria-labelledby="devices-heading">
+      </FormSection>
+      <FormSection aria-labelledby="devices-heading">
         <h3 id="devices-heading">Devices</h3>
         <p className={cx("muted")}>
           Device changes take effect immediately. Signing out disables
@@ -371,7 +358,7 @@ export function NotificationSettings({
             Retry unconfirmed device change
           </Button>
         )}
-      </section>
+      </FormSection>
     </>
   );
 }

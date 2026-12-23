@@ -1,9 +1,41 @@
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef } from "react";
+import { joinClasses } from "../../utils/classNames";
 import styles from "./index.module.css";
-export function ContentCard({ children }: { children: ReactNode }) {
+
+type CardProps = ComponentPropsWithRef<"section"> & {
+  layout?: "form" | "panel";
+};
+
+export function ContentCard({
+  layout = "form",
+  className,
+  ...props
+}: CardProps) {
   return (
-    <section className={`settings-card ${styles["settings-card"] || ""}`}>
-      {children}
-    </section>
+    <section
+      {...props}
+      className={joinClasses(
+        styles["card"],
+        layout === "form" && "settings-card",
+        layout === "form" && styles["form"],
+        className,
+      )}
+    />
+  );
+}
+
+type HeadingProps = ComponentPropsWithRef<"div"> & { wrap?: boolean };
+
+export function CardHeading({ wrap, className, ...props }: HeadingProps) {
+  return (
+    <div
+      {...props}
+      className={joinClasses(
+        "list-heading",
+        styles["heading"],
+        wrap && styles["wrap"],
+        className,
+      )}
+    />
   );
 }

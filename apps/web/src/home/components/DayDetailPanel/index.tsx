@@ -72,6 +72,8 @@ export function DayDetailPanel({
         day.data && (
           <>
             <Ring
+              className={cx("day-ring")}
+              completionLabel="Plan complete"
               value={day.data.percentage}
               ratio={completionRatio(day.data)}
             />

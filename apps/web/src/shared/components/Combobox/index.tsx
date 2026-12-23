@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { ComponentPropsWithRef } from "react";
 import { Input } from "../Input";
+import { joinClasses } from "../../utils/classNames";
 import styles from "./index.module.css";
 
 export type ComboboxOption = {
@@ -119,9 +120,7 @@ export function Combobox({
     }
   }, [expanded, activeIndex]);
 
-  const classes = ["control", styles["control"], className]
-    .filter(Boolean)
-    .join(" ");
+  const classes = joinClasses("control", styles["control"], className);
   return (
     <div className={classes}>
       <Input

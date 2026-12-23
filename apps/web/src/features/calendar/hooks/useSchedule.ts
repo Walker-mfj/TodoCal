@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ownedQueryOptions, useSession } from "../../auth";
+import { useSession } from "../../auth";
+import { ownedQueryOptions } from "../../../shared/api/ownedQueryOptions";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type { Task } from "../../../shared/api/domainTypes";
 import type { components } from "../../../shared/api/apiTypes.generated";
@@ -153,9 +154,7 @@ export function useSchedule(onConfirmed?: (key: string) => void) {
     try {
       const series = await client.fetchQuery({
         ...ownedQueryOptions<components["schemas"]["RecurrenceSeries"]>(
-          owner,
-          "series",
-          `/series/${task.seriesId}`,
+          [owner, "series", `/series/${task.seriesId}`],
           read,
         ),
         staleTime: 0,

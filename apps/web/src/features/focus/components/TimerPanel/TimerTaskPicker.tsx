@@ -1,11 +1,7 @@
 import { FormLabel } from "../../../../shared/components/FormField";
 import { Select } from "../../../../shared/components/Select";
 import { Button } from "../../../../shared/components/Button";
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
-import {
-  Skeleton,
-  SkeletonStack,
-} from "../../../../shared/components/Skeleton";
+import { LoadingSummary } from "../../../../shared/components/LoadingRegion";
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./TimerTaskPicker.module.css";
 import type { Task } from "../../../../shared/api/domainTypes";
@@ -67,12 +63,7 @@ export function TimerTaskPicker({
       )}
       {choices.isPending && (
         <small>
-          <LoadingRegion label="Loading tasks…" layout="block">
-            <SkeletonStack>
-              <Skeleton width="70%" height={20} />
-              <Skeleton width="95%" height={14} />
-            </SkeletonStack>
-          </LoadingRegion>
+          <LoadingSummary label="Loading tasks…" />
         </small>
       )}
       {choices.error && !choices.isFetchNextPageError && (

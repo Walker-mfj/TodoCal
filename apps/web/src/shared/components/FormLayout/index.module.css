@@ -1,0 +1,72 @@
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.form-row > label {
+  flex: 1;
+  min-width: min(120px, 100%);
+}
+.form-row > label > [data-form-field-label] {
+  flex: 1;
+}
+.section,
+.section > fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.section {
+  padding: 0 0 20px;
+}
+.field-group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.section + .section {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+.section h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.section p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+section.section label {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.section .form-row {
+  gap: 16px;
+}
+.section button {
+  min-height: 44px;
+}
+.section input:not([type="checkbox"]),
+.section select {
+  min-height: 44px;
+}
+.section :global(.check-label) {
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 0;
+}
+.section > button,
+.field-group > button {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .section .form-row {
+    flex-direction: column;
+  }
+  .section {
+    padding-bottom: 16px;
+  }
+}

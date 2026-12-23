@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { subscribeToFocusAndVisibility } from "../../../shared/utils/focusAndVisibility";
 
 export function permissionBlocked() {
   return (
@@ -14,13 +15,6 @@ export function useBrowserPermission() {
     setBlocked(denied);
     return denied;
   }
-  useEffect(() => {
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, []);
+  useEffect(() => subscribeToFocusAndVisibility(check), []);
   return { blocked, check };
 }

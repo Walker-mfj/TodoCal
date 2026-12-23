@@ -3,7 +3,7 @@ import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask
 import { playTimerSound } from "../utils/timerSound";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { mappedOwnedQueryOptions } from "../../auth";
+import { mappedOwnedQueryOptions } from "../../../shared/api/ownedQueryOptions";
 import { useSession } from "../../auth";
 import { useDurableMutation } from "../../../shared/hooks/useDurableMutation";
 import { isTimerCommand } from "../utils/timerCommand";
@@ -17,9 +17,7 @@ export function useFocus() {
   const { session, execute, read, connected } = useSession();
   const query = useQuery(
     mappedOwnedQueryOptions(
-      session!.user.id,
-      "focus",
-      "/focus",
+      [session!.user.id, "focus", "/focus"],
       read,
       focusSnapshot,
     ),

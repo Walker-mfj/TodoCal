@@ -1,5 +1,10 @@
 "use client";
 import {
+  FormRow,
+  FormSection,
+  FieldGroup,
+} from "../../../../shared/components/FormLayout";
+import {
   Bell,
   ChevronDown,
   Settings2,
@@ -171,14 +176,9 @@ function SettingsEditor(
           <FormField
             label="Appearance"
             className={cx("appearance-row")}
-            after={
-              <small id="appearance-hint">
-                Choose a comfortable theme for this workspace.
-              </small>
-            }
+            hint="Choose a comfortable theme for this workspace."
           >
             <Select
-              aria-describedby="appearance-hint"
               value={draft.appearance}
               onChange={(e) => field("appearance", e.target.value)}
             >
@@ -231,9 +231,9 @@ function SettingsEditor(
             />
           }
         >
-          <section className={cx("section")}>
+          <FormSection>
             <h3>Focus & breaks</h3>
-            <div className={cx("form-row")}>
+            <FormRow>
               <FormField label="Focus minutes">
                 <Input
                   type="number"
@@ -264,15 +264,11 @@ function SettingsEditor(
                   onChange={(e) => field("longBreakMinutes", +e.target.value)}
                 />
               </FormField>
-            </div>
-          </section>
-          <section className={cx("section")}>
+            </FormRow>
+          </FormSection>
+          <FormSection>
             <h3>Sound</h3>
-            <FormField
-              label="Timer sound"
-              layout="checkbox"
-              className={cx("check-label")}
-            >
+            <FormField label="Timer sound" layout="checkbox">
               <Checkbox
                 checked={draft.sound}
                 onChange={(e) => field("sound", e.target.checked)}
@@ -283,13 +279,8 @@ function SettingsEditor(
                 value={draft.timerSound ?? "classic"}
                 disabled={!draft.sound}
                 onChange={(e) => field("timerSound", e.target.value)}
-              >
-                {timerSounds.map((sound) => (
-                  <option key={sound.value} value={sound.value}>
-                    {sound.label}
-                  </option>
-                ))}
-              </Select>
+                options={timerSounds}
+              />
             </FormField>
             <FormLabel>
               <span>Sound volume</span>
@@ -319,7 +310,7 @@ function SettingsEditor(
                 </span>
               </span>
             </FormLabel>
-            <div className={cx("field-with-hint")}>
+            <FieldGroup>
               <Button
                 type="button"
                 disabled={!draft.sound}
@@ -333,8 +324,8 @@ function SettingsEditor(
                 </Alert>
               )}
               <p>Play a sound when the timer finishes.</p>
-            </div>
-          </section>
+            </FieldGroup>
+          </FormSection>
         </Collapsible>
       </Fieldset>
       {loadError && (

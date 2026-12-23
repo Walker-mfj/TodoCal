@@ -125,9 +125,25 @@ app/ → home/ → features/ → shared/
 - **`shared` must never import `features`, `home` or `app`.** Features must not import `home` or `app`.
 - Compose cross-feature workflows in `home` where possible; avoid deep imports of private components, hooks and editor-only types across features. Prefer small props/callbacks or a stable public feature API for deliberate dependencies; avoid circular feature imports.
 - **Promote code to `shared` after real reuse, or for explicitly approved domain-neutral UI primitives:** it must have no dependency on feature-private logic. Combobox and Switch are approved reusable primitives with a single initial consumer and independent component tests. Keep Task, Calendar and Focus business-specific behavior with its owning feature.
-- Session provider and authentication hooks live in `features/auth`. Provider *wiring* stays in `app/Providers.tsx`. Auth access across features may use stable public exports; do not move `useOwnedQuery` unchanged into `shared` while it imports Auth. Shared query infrastructure must not import auth just to get a session.
+- The session provider and `useOwnedQuery` stay in `features/auth`. Provider composition stays in `app/Providers.tsx`. Features that already have an authenticated reader can pass it to `ownedQueryOptions([owner, name, path], read)` in `shared/api/ownedQueryOptions.ts`. Use `mappedOwnedQueryOptions` to transform a snapshot before caching it. Keep revision reconciliation, permissions and retry policy with the feature.
 - The server owns task state, recurrence, scheduling, Focus time and analytics. React may manage drafts, UI state and cache invalidation, not duplicate server-authoritative business rules.
 - `apiTypes.generated.ts` is generated from `api/openapi.yaml`; **never edit generated types directly**.
+
+### Choosing a shared component
+
+Import named components from their owner folder under `src/shared/components`. Pass layout classes through `className` and leave the component’s internal selectors in its CSS Module.
+
+| Need | Shared API | Caller responsibilities |
+|---|---|---|
+| Text action or standalone icon | `Button` with `variant="text"`, or `IconButton` from `Button` | Choose the color and supply an `aria-label` and `icon` for icon actions. Icon buttons default to `type="button"`. |
+| Native choice list | `Select` with `options` | Supply unique string values, labels and optional disabled flags. Native children appear first, which lets a feature add its own placeholder. |
+| Field guidance | `FormField` with `hint` | Pass a control that forwards ARIA props. The hint augments existing descriptions and survives validation. Use `after` for unrelated content. |
+| Responsive form | `FormSection`, `FormRow`, `FieldGroup` from `FormLayout` | Supply headings and controls. Rows wrap and stack on narrow screens inside a section. A field group keeps related controls and help together. |
+| Form or dashboard card | `ContentCard` and `CardHeading` from `ContentCard` | The default form layout limits the width. Use `layout="panel"` for lists and reports. Pass `wrap` to the heading when controls should wrap. |
+| Short loading placeholder | `LoadingSummary` from `LoadingRegion` | Give the two-line placeholder a descriptive status label. Compose other shapes with `LoadingRegion` and `Skeleton`. |
+| Percentage | `Ring` from `ProgressRing` | Choose `size` (small, medium or large). Pass the unrounded percentage as `ratio` for color bands. Supply `completionLabel` when 100% should display a check mark. |
+
+For browser refresh events, `subscribeToFocusAndVisibility(callback)` in `shared/utils/focusAndVisibility.ts` returns the cleanup function. It forwards focus and both visibility transitions. The consumer decides when to run the first check and whether to skip hidden tabs.
 
 ### Styling rules
 

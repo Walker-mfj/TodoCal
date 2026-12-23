@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Pause } from "lucide-react";
 import { createRef, type FormEvent } from "react";
 import { expect, it, vi } from "vitest";
-import { Button } from "./index";
+import { Button, IconButton } from "./index";
 
 it("keeps the label and replaces the icon while loading", () => {
   const onClick = vi.fn();
@@ -64,7 +64,7 @@ it("defaults to default outlined", () => {
 
 it("supports all color and variant combinations", () => {
   const colors = ["default", "primary", "danger"] as const;
-  const variants = ["outlined", "dashed", "solid", "filled"] as const;
+  const variants = ["outlined", "dashed", "solid", "filled", "text"] as const;
   for (const color of colors) {
     for (const variant of variants) {
       const view = render(
@@ -120,4 +120,46 @@ it("reports an unexpected rejection from a click handler", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("styles a text action without requiring callers to know CSS hooks", () => {
+  render(
+    <Button variant="text" className="inline-action">
+      Details
+    </Button>,
+  );
+  const action = screen.getByRole("button", { name: "Details" });
+  expect(action).toHaveClass("text-button", "inline-action");
+  expect(action).not.toHaveClass("icon-button");
+});
+
+it("keeps an icon action named and non-submitting when used in a form", () => {
+  const submit = vi.fn((event: FormEvent) => event.preventDefault());
+  const click = vi.fn();
+  const ref = createRef<HTMLButtonElement>();
+  const action = (loading: boolean) => (
+    <form onSubmit={submit}>
+      <IconButton
+        ref={ref}
+        aria-label="Pause"
+        icon={<Pause data-testid="pause" />}
+        loading={loading}
+        onClick={click}
+        className="toolbar"
+      />
+    </form>
+  );
+  const view = render(action(false));
+  const button = screen.getByRole("button", { name: "Pause" });
+  expect(ref.current).toBe(button);
+  expect(button).toHaveClass("icon-button", "toolbar");
+  expect(button).toContainElement(screen.getByTestId("pause"));
+  fireEvent.click(button);
+  expect(click).toHaveBeenCalledOnce();
+  expect(submit).not.toHaveBeenCalled();
+  view.rerender(action(true));
+  expect(button).toHaveAccessibleName("Pause");
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByTestId("pause")).not.toBeInTheDocument();
 });

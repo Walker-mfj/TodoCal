@@ -1,3 +1,4 @@
+import { FormRow } from "../../../../shared/components/FormLayout";
 import { Timer } from "lucide-react";
 import { Skeleton } from "../../../../shared/components/Skeleton";
 import { FormField } from "../../../../shared/components/FormField";
@@ -49,19 +50,15 @@ export function TaskContentFields({
           placeholder="A few helpful details…"
         />
       </FormField>
-      <div className={cx("form-row")}>
+      <FormRow>
         <FormField label="Group">
           <Select
             name="groupId"
             value={draft.groupId || ""}
             onChange={(e) => change("groupId", e.target.value)}
+            options={groups.map(({ id, name }) => ({ value: id, label: name }))}
           >
             <option value="">No group</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
           </Select>
         </FormField>
         <FormField label="Priority">
@@ -69,15 +66,13 @@ export function TaskContentFields({
             name="priority"
             value={draft.priority || "medium"}
             onChange={(e) => change("priority", e.target.value)}
-          >
-            {(["low", "medium", "high"] as const).map((p) => (
-              <option key={p} value={p}>
-                {priorityLabels[p]}
-              </option>
-            ))}
-          </Select>
+            options={Object.entries(priorityLabels).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+          />
         </FormField>
-      </div>
+      </FormRow>
     </>
   );
 }
@@ -97,7 +92,7 @@ export function TaskScheduleFields({
           onChange={(e) => change("scheduledDate", e.target.value)}
         />
       </FormField>
-      <div className={cx("form-row")}>
+      <FormRow>
         <FormField label="Start time">
           <Input
             type="time"
@@ -114,7 +109,7 @@ export function TaskScheduleFields({
             onChange={(e) => change("endTime", e.target.value)}
           />
         </FormField>
-      </div>
+      </FormRow>
       {!!(draft.startTime || draft.endTime) && (
         <FormField label="Scheduled end date">
           <Input
@@ -265,7 +260,7 @@ export function TaskFocusFields({
       </FormField>
       {planFocus && (
         <>
-          <div className={cx("form-row")}>
+          <FormRow>
             <FormField label="Planned Pomodoros">
               <Input
                 type="number"
@@ -288,7 +283,7 @@ export function TaskFocusFields({
                 onChange={(e) => change("focusMinutes", e.target.value)}
               />
             </FormField>
-          </div>
+          </FormRow>
           <div className={cx("focus-details")}>
             <div className={cx("focus-summary")}>
               <Timer size={15} aria-hidden="true" />

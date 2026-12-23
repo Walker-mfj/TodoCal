@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef } from "react";
 import { Button } from "../Button";
+import { joinClasses } from "../../utils/classNames";
 import styles from "./index.module.css";
 
 type Props = Omit<
@@ -16,7 +17,7 @@ export function Switch({
   className,
   ...props
 }: Props) {
-  const classes = [styles["switch"], className].filter(Boolean).join(" ");
+  const classes = joinClasses(styles["switch"], className);
   return (
     <Button
       {...props}

@@ -93,3 +93,37 @@ it("preserves listbox semantics without dropdown styling", () => {
   expect(single).not.toHaveAttribute("multiple");
   expect(single.parentElement).toHaveAttribute("data-select-dropdown", "true");
 });
+
+it("renders data options after caller-provided choices and submits the native value", () => {
+  const ref = createRef<HTMLSelectElement>();
+  const onChange = vi.fn();
+  const options = [
+    { value: "old", label: "Archived", disabled: true },
+    { value: "new", label: "Active" },
+  ] as const;
+  render(
+    <form>
+      <Select
+        aria-label="Project"
+        ref={ref}
+        name="project"
+        required
+        defaultValue=""
+        options={options}
+        onChange={onChange}
+      >
+        <option value="">Choose a project</option>
+      </Select>
+    </form>,
+  );
+  const select = screen.getByRole("combobox", { name: "Project" });
+  expect(ref.current).toBe(select);
+  expect(select).toBeInvalid();
+  expect(screen.getAllByRole("option").map((item) => item.textContent)).toEqual(
+    ["Choose a project", "Archived", "Active"],
+  );
+  expect(screen.getByRole("option", { name: "Archived" })).toBeDisabled();
+  fireEvent.change(select, { target: { value: "new" } });
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(new FormData(select.closest("form")!).get("project")).toBe("new");
+});

@@ -1,28 +1,7 @@
-.list-heading {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-.list-heading h2 {
-  font-size: 17px;
-  margin-inline-end: auto;
-}
-.task-list-card {
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 24px;
-}
-.list-heading .auto-hide {
+.task-list-card .auto-hide {
   margin: 0;
   gap: 8px;
   font-size: 13px;
-}
-.list-heading select {
-  width: auto;
-  font-size: 12px;
 }
 .empty-state {
   text-align: center;
@@ -44,8 +23,7 @@
   margin-top: 20px;
 }
 @media (max-width: 480px) {
-  .task-list {
-    padding: 12px;
-    min-width: 0;
+  section.task-list-card {
+    padding: 24px;
   }
 }

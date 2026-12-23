@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Execute } from "../../../shared/api/apiClient";
 import type { components } from "../../../shared/api/apiTypes.generated";
 import type { Task } from "../../../shared/api/domainTypes";
-import { ownedQueryOptions, useOwnedQuery } from "../../auth";
+import { useOwnedQuery } from "../../auth";
+import { ownedQueryOptions } from "../../../shared/api/ownedQueryOptions";
 
 export function useTaskGroups() {
   return useOwnedQuery<components["schemas"]["GroupList"]>("groups", "/groups");
@@ -44,7 +45,7 @@ export function useFetchTask(owner: string, read: Execute) {
   const client = useQueryClient();
   return (id: string) =>
     client.fetchQuery({
-      ...ownedQueryOptions<Task>(owner, "task", `/tasks/${id}`, read),
+      ...ownedQueryOptions<Task>([owner, "task", `/tasks/${id}`], read),
       staleTime: 0,
     });
 }

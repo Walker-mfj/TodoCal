@@ -7,6 +7,7 @@ import type {
   NotificationState,
 } from "../types/notificationTypes";
 import type { Execute } from "../../../shared/api/apiClient";
+import { ownedQueryOptions } from "../../../shared/api/ownedQueryOptions";
 
 // A PATCH receipt can arrive after the cached device list was evicted.
 type NotificationData =
@@ -37,13 +38,8 @@ export function publishPreferences(
 }
 
 export function useNotificationQuery(owner: string, read: Execute) {
-  const query = useQuery<NotificationData>({
-    queryKey: notificationQueryKey(owner),
-    queryFn: async ({ signal }) => {
-      await Promise.resolve();
-      signal.throwIfAborted();
-      return read<NotificationState>("/notifications", { owner, signal });
-    },
+  const query = useQuery({
+    ...ownedQueryOptions<NotificationData>(notificationQueryKey(owner), read),
     structuralSharing: (previous, next) =>
       reconcile(
         previous as NotificationData | undefined,

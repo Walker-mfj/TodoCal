@@ -65,3 +65,25 @@ it("preserves checkbox label activation and explicit accessible names", () => {
   expect(screen.getByRole("combobox", { name: "Task priority" })).toBeEnabled();
   expect(screen.getByLabelText("Timezone")).toHaveAttribute("id", "zone");
 });
+
+it("links a local hint without replacing the field name or other descriptions", () => {
+  const fields = (hint?: string) => (
+    <>
+      <span id="unit">In minutes.</span>
+      <FormField label="Duration" hint={hint}>
+        <Input aria-describedby="unit" aria-label="Focus duration" />
+      </FormField>
+      <FormField label="Break" hint="Optional.">
+        <Input />
+      </FormField>
+    </>
+  );
+  const view = render(fields("At least one."));
+  const field = screen.getByRole("textbox", { name: "Focus duration" });
+  expect(field).toHaveAccessibleDescription("In minutes. At least one.");
+  expect(
+    screen.getByRole("textbox", { name: "Break" }),
+  ).toHaveAccessibleDescription("Optional.");
+  view.rerender(fields());
+  expect(field).toHaveAttribute("aria-describedby", "unit");
+});

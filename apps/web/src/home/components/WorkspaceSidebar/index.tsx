@@ -117,7 +117,7 @@ export function WorkspaceSidebar({
         ) : (
           <p className={cx("muted")}>A little structure helps.</p>
         )}
-        <Button className={cx("text-button")} onClick={() => onPage("groups")}>
+        <Button variant="text" color="primary" onClick={() => onPage("groups")}>
           <Plus size={14} />
           Manage groups
         </Button>

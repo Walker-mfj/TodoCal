@@ -1,4 +1,4 @@
-.day-detail > :global(.progress-ring) {
+.day-ring {
   margin: 30px auto 20px;
 }
 .day-detail > p {

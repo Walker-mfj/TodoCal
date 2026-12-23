@@ -1,6 +1,6 @@
 "use client";
 import { handleBackgroundTask } from "../../utils/handleBackgroundTask";
-import { Button } from "../Button";
+import { IconButton } from "../Button";
 import { bindStyles } from "../../utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
@@ -70,15 +70,12 @@ export function SidebarPanel({
           {eyebrow && <p className={cx("eyebrow")}>{eyebrow}</p>}
           {title && <h2>{title}</h2>}
         </div>
-        <Button
-          type="button"
-          className={cx("icon-button")}
+        <IconButton
           aria-label={closeLabel}
           disabled={disabled}
           onClick={onClose}
-        >
-          <X size={18} aria-hidden="true" />
-        </Button>
+          icon={<X size={18} aria-hidden="true" />}
+        />
       </div>
       {children}
     </aside>

@@ -70,7 +70,8 @@ export function DailyProgress({
       <Ring
         value={day.percentage}
         ratio={completionRatio(day)}
-        small={compact}
+        completionLabel="Plan complete"
+        size={compact ? "small" : "medium"}
       />
       <div>
         <p className={cx("eyebrow")}>
@@ -188,7 +189,12 @@ export function DayStrip({
                 <span className={cx("today-label")}>Today</span>
               )}
             </span>
-            <Ring value={d.percentage} ratio={completionRatio(d)} small />
+            <Ring
+              value={d.percentage}
+              ratio={completionRatio(d)}
+              completionLabel="Plan complete"
+              size="small"
+            />
             <small>
               {currentDate && d.date > currentDate
                 ? "Upcoming"

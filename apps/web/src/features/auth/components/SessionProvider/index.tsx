@@ -1,4 +1,5 @@
 "use client";
+import { subscribeToFocusAndVisibility } from "../../../../shared/utils/focusAndVisibility";
 import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
 import { Alert } from "../../../../shared/components/Alert";
 
@@ -194,10 +195,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }),
       );
     };
-    window.addEventListener("focus", tick);
+    const unsubscribe = subscribeToFocusAndVisibility(tick);
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
-    document.addEventListener("visibilitychange", tick);
     if (typeof BroadcastChannel !== "undefined") {
       channel.current = new BroadcastChannel("focus-calendar");
       channel.current.onmessage = (event) => {
@@ -240,10 +240,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       };
     }
     return () => {
-      window.removeEventListener("focus", tick);
+      unsubscribe();
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
-      document.removeEventListener("visibilitychange", tick);
       channel.current?.close();
       channel.current = null;
     };

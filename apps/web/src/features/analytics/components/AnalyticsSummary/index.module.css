@@ -95,18 +95,8 @@
     var(--level, var(--color-level-zero)) 12%,
     var(--color-panel)
   );
+  --ring-surface: var(--plan-bg);
   background: linear-gradient(110deg, var(--plan-bg), var(--color-panel));
-}
-.plan-metric :global(.progress-ring) {
-  width: 96px;
-  height: 96px;
-}
-.plan-metric :global(.progress-ring) > span {
-  width: 82px;
-  height: 82px;
-  background: var(--plan-bg);
-  font-size: 24px;
-  letter-spacing: -0.04em;
 }
 .metric small,
 .period-comparison small {

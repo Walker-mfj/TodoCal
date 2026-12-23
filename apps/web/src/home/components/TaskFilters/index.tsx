@@ -51,14 +51,10 @@ export function TaskFilters({
         aria-label="Filter group"
         value={group}
         onChange={(e) => setGroup(e.target.value)}
+        options={allGroups.map(({ id, name }) => ({ value: id, label: name }))}
       >
         <option value="">All groups</option>
         <option value="none">No group</option>
-        {allGroups.map((g) => (
-          <option key={g.id} value={g.id}>
-            {g.name}
-          </option>
-        ))}
       </Select>
       <Select
         aria-label="Filter priority"

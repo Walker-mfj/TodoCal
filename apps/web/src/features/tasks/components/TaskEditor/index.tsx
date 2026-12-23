@@ -1,7 +1,7 @@
 "use client";
 import { Alert } from "../../../../shared/components/Alert";
 import { Fieldset } from "../../../../shared/components/Fieldset";
-import { Button } from "../../../../shared/components/Button";
+import { Button, IconButton } from "../../../../shared/components/Button";
 
 import { bindStyles } from "../../../../shared/utils/classNames";
 import styles from "./index.module.css";
@@ -188,14 +188,12 @@ export function TaskEditor({
     >
       {task?.seriesId && !recurrenceNoticeDismissed && (
         <Alert tone="info" as="div" icon={Repeat2}>
-          <Button
-            type="button"
-            className={cx("icon-button dismiss-notice")}
+          <IconButton
+            className={cx("dismiss-notice")}
             aria-label="Dismiss repeating task notice"
             onClick={() => setRecurrenceNoticeDismissed(true)}
-          >
-            <X size={16} aria-hidden="true" />
-          </Button>
+            icon={<X size={16} aria-hidden="true" />}
+          />
           {occurrenceOnly ? (
             <>
               <strong>

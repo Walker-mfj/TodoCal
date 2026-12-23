@@ -5,14 +5,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { joinClasses } from "../../utils/classNames";
 import styles from "./index.module.css";
 
 type LabelProps = ComponentPropsWithRef<"label">;
 
 export function FormLabel({ className, ...props }: LabelProps) {
-  const classes = ["control", styles["label"], className]
-    .filter(Boolean)
-    .join(" ");
+  const classes = joinClasses("control", styles["label"], className);
   return <label {...props} className={classes} />;
 }
 
@@ -21,8 +20,10 @@ type Props = Omit<LabelProps, "children"> & {
   children: ReactElement<{
     "aria-label"?: string;
     "aria-labelledby"?: string;
+    "aria-describedby"?: string;
   }>;
   layout?: "vertical" | "checkbox";
+  hint?: ReactNode;
   after?: ReactNode;
 };
 
@@ -30,18 +31,30 @@ export function FormField({
   label,
   children,
   layout = "vertical",
+  hint,
   after,
   className,
   ...props
 }: Props) {
   const labelId = useId();
-  const classes = [layout === "checkbox" && styles["checkbox"], className]
-    .filter(Boolean)
-    .join(" ");
-  const control =
-    children.props["aria-label"] || children.props["aria-labelledby"]
-      ? children
-      : cloneElement(children, { "aria-labelledby": labelId });
+  const hintId = labelId + "-hint";
+  const hasHint = hint != null && hint !== false;
+  const classes = joinClasses(
+    layout === "checkbox" && "check-label",
+    layout === "checkbox" && styles["checkbox"],
+    className,
+  );
+  const control = cloneElement(children, {
+    ...(!children.props["aria-label"] &&
+      !children.props["aria-labelledby"] && {
+        "aria-labelledby": labelId,
+      }),
+    ...(hasHint && {
+      "aria-describedby": [children.props["aria-describedby"], hintId]
+        .filter(Boolean)
+        .join(" "),
+    }),
+  });
   const caption = (
     <span id={labelId} data-form-field-label="true">
       {label}
@@ -51,6 +64,11 @@ export function FormField({
     <FormLabel {...props} className={classes}>
       {layout === "checkbox" ? control : caption}
       {layout === "checkbox" ? caption : control}
+      {hasHint && (
+        <small id={hintId} data-form-field-hint="true">
+          {hint}
+        </small>
+      )}
       {after}
     </FormLabel>
   );

@@ -1,4 +1,8 @@
 "use client";
+import {
+  CardHeading,
+  ContentCard,
+} from "../../../shared/components/ContentCard";
 import { Alert } from "../../../shared/components/Alert";
 import { Switch } from "../../../shared/components/Switch";
 import { FormField } from "../../../shared/components/FormField";
@@ -66,8 +70,8 @@ export function TaskListPanel({
   setCursor: (value: string) => void;
 }) {
   return (
-    <section className={cx("task-list-card")}>
-      <div className={cx("list-heading")}>
+    <ContentCard layout="panel" className={cx("task-list-card")}>
+      <CardHeading wrap>
         <h2>Your tasks</h2>
         <FormField
           layout="checkbox"
@@ -85,22 +89,17 @@ export function TaskListPanel({
           aria-label="Task view"
           value={view}
           onChange={(e) => setView(e.target.value)}
-        >
-          {[
-            ["all", "All tasks"],
-            ["today", "Today"],
-            ["upcoming", "Upcoming"],
-            ["overdue", "Overdue"],
-            ["hidden", "Hidden tasks"],
-            ["unscheduled", "Unscheduled"],
-            ["previously-unfinished", "Previously unfinished"],
-          ].map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </Select>
-      </div>
+          options={[
+            { value: "all", label: "All tasks" },
+            { value: "today", label: "Today" },
+            { value: "upcoming", label: "Upcoming" },
+            { value: "overdue", label: "Overdue" },
+            { value: "hidden", label: "Hidden tasks" },
+            { value: "unscheduled", label: "Unscheduled" },
+            { value: "previously-unfinished", label: "Previously unfinished" },
+          ]}
+        />
+      </CardHeading>
       {tasks.isPending || checkingEmpty ? (
         <div>
           <LoadingRegion label="Loading tasks…" layout="block">
@@ -167,6 +166,6 @@ export function TaskListPanel({
           </Button>
         )}
       </div>
-    </section>
+    </ContentCard>
   );
 }

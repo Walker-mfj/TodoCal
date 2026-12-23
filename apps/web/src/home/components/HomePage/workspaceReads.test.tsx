@@ -48,12 +48,14 @@ const task = {
 function workspace(
   currentTask: () => Promise<unknown>,
   {
+    summary = false,
     finalized = true,
     recurring = false,
     visibilityRequest,
     dayReady = Promise.resolve(),
     backlog,
   }: {
+    summary?: boolean;
     finalized?: boolean;
     recurring?: boolean;
     visibilityRequest?: (path: string, request: RequestInit) => Response;
@@ -116,7 +118,24 @@ function workspace(
         focusSessions: [],
       };
     } else if (path.startsWith("/calendar?"))
-      value = { days: [], overlappingHistory: [], tasks: [], warnings: [] };
+      value = {
+        days: summary
+          ? [
+              {
+                date,
+                timezone: "UTC",
+                planned: 5,
+                completed: 2,
+                percentage: 40,
+                finalized: false,
+                entries: [],
+              },
+            ]
+          : [],
+        overlappingHistory: [],
+        tasks: [],
+        warnings: [],
+      };
     else if (backlog && path.startsWith("/tasks?view=unscheduled"))
       value = await backlog(path, init ?? {});
     else if (path === "/tasks/one") value = await currentTask();
@@ -174,6 +193,15 @@ function workspace(
     },
   };
 }
+it("uses the calendar summary until the user requests full details", async () => {
+  const app = workspace(vi.fn(), { summary: true });
+  await screen.findByText(/2 of 5 tasks complete/);
+  expect(app.dayReads).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Open calendar day" }));
+  await screen.findByRole("button", { name: /Snapshot title/ });
+  expect(app.dayReads).toEqual(["first"]);
+});
+
 async function selectDayTask() {
   fireEvent.click(
     await screen.findByRole("button", { name: "Open calendar day" }),
@@ -413,12 +441,16 @@ it("keeps the Calendar badge warm but stops range and backlog reads after leavin
   expect(reads()).toHaveLength(2);
 });
 
-it("aborts additional UUID pages when leaving an open backlog for Settings", async () => {
-  localStorage.setItem("focus:first:task-order", JSON.stringify(["z"]));
+it("aborts the saved UUID lookup when leaving an open backlog for Settings", async () => {
+  localStorage.setItem(
+    "focus:first:task-order",
+    JSON.stringify(["ffffffff-ffff-ffff-ffff-ffffffffffff"]),
+  );
   const next = Promise.withResolvers<unknown>();
   let signal: AbortSignal | null | undefined;
   const backlog = vi.fn(async (path: string, request: RequestInit) => {
-    if (!path.includes("cursor=")) return { items: [], nextCursor: "a" };
+    if (!path.includes("ids=ffffffff-ffff-ffff-ffff-ffffffffffff"))
+      return { items: [], nextCursor: "a" };
     signal = request.signal;
     return next.promise;
   });

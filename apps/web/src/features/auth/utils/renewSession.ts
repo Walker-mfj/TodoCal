@@ -37,3 +37,48 @@ export function renewSession(): Promise<Session> {
   pending = task;
   return task;
 }
+
+// Hand the initial read to the provider once, under the same Web Lock as
+// login/logout. Never reuse a session after another tab can change the cookie.
+let takeInitial: (() => Promise<Session>) | undefined;
+
+export function startSessionRestore() {
+  if (!navigator.locks || document.hidden || takeInitial) return;
+
+  let release: (() => void) | undefined;
+  const discard = () => {
+    if (takeInitial !== take) return;
+    takeInitial = undefined;
+    document.removeEventListener("visibilitychange", discard);
+    release?.();
+  };
+  const task = withSessionLock(async () => {
+    try {
+      return await readOrRenewSession();
+    } finally {
+      // On a fast connection the response may beat hydration. Bound the
+      // handoff so a broken bundle cannot keep other tabs waiting for React.
+      if (takeInitial === take) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(discard, 150);
+          release = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+      }
+    }
+  });
+  function take(): Promise<Session> {
+    discard();
+    return task;
+  }
+  takeInitial = take;
+  document.addEventListener("visibilitychange", discard);
+  // The provider handles errors, including when the read fails before mount.
+  task.catch(discard);
+}
+
+export function restoreSession() {
+  return takeInitial?.() ?? withSessionLock(readOrRenewSession);
+}

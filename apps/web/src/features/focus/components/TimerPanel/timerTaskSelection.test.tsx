@@ -12,7 +12,7 @@ vi.mock("../../../auth", () => ({
   useOwnedQuery: mocks.detail,
 }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: (query: any) => {
+  useInfiniteQuery: (query: any) => {
     mocks.query = query;
     return { data: [], isPending: false };
   },
@@ -108,14 +108,22 @@ it("includes today's completed tasks and excludes other days", async () => {
       { id: "past", status: "incomplete", scheduledDate: "2000-01-01" },
       { id: "done", status: "complete", scheduledDate: date },
     ],
-    nextCursor: null,
+    nextCursor: "next",
   });
+  const before = mocks.read.mock.calls.length;
   const result = await mocks.query.queryFn({
     signal: new AbortController().signal,
   });
-  expect(result.map((task: any) => task.id)).toEqual(["today", "done"]);
+  expect(mocks.read.mock.calls).toHaveLength(before + 1);
+  expect(mocks.query.getNextPageParam(result)).toBe("next");
+  expect(result.items.map((task: any) => task.id)).toEqual(["today", "done"]);
   expect(mocks.read.mock.calls.at(-1)?.[0]).toContain("view=today");
   expect(mocks.read.mock.calls.at(-1)?.[0]).not.toContain("status=");
+  await mocks.query.queryFn({
+    signal: new AbortController().signal,
+    pageParam: "next",
+  });
+  expect(mocks.read.mock.calls.at(-1)?.[0]).toContain("cursor=next");
 });
 
 it("names session modes and explains denied notifications without blocking focus", () => {

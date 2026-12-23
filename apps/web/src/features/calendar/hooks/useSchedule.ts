@@ -74,7 +74,8 @@ export function useSchedule(onConfirmed?: (key: string) => void) {
       owner,
       operation: "schedule",
       validate: validCalendarCommand,
-      backgroundInvalidation: false,
+      // Show Undo on acknowledgement, preserving the absolute server deadline.
+      backgroundInvalidation: true,
       admitted: (command) => {
         onAdmitted.current?.(command.key);
         onAdmitted.current = undefined;

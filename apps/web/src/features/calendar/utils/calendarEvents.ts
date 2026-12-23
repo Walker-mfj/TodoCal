@@ -1,7 +1,7 @@
 import type { EventInput } from "@fullcalendar/core";
 import type { Day, Group, Task } from "../../../shared/api/domainTypes";
 import { supportedBrowserTimezone } from "../../../shared/utils/timezone";
-import { taskSchedule } from "../../../shared/utils/taskSchedule";
+import { projectedSchedule } from "../../../shared/utils/taskSchedule";
 import type { CalendarDraft } from "../types/calendarTypes";
 import { clockChangeSegments } from "./clockChangeSegments";
 import { draftEvent } from "./draftPreview";
@@ -21,6 +21,7 @@ export function calendarEvents({
   zone?: string;
   draftPreview?: CalendarDraft | null | undefined;
 }): EventInput[] {
+  const colors = new Map(groups.map((group) => [group.id, group.color]));
   const entries = new Map(
     tasks.map((task) => [
       task.id,
@@ -55,7 +56,10 @@ export function calendarEvents({
     ({ task, historical, date, groupColor, zone: eventZone }) => {
       if (task.id === hiddenTaskId) return [];
       const compatibleZone = supportedBrowserTimezone(eventZone);
-      const schedule = taskSchedule(task, compatibleZone ?? undefined);
+      const { schedule, instants } = projectedSchedule(
+        task,
+        compatibleZone ?? undefined,
+      );
       const startDate = historical ? date : schedule.scheduledDate || date;
       if (!startDate) return [];
       const start = schedule.startTime
@@ -68,7 +72,7 @@ export function calendarEvents({
       const accent = complete
         ? "var(--color-success)"
         : groupColor ||
-          groups.find((g) => g.id === task.groupId)?.color ||
+          (task.groupId && colors.get(task.groupId)) ||
           "var(--color-calendar-ungrouped-border)";
       const event: EventInput = {
         id: task.id,
@@ -91,7 +95,7 @@ export function calendarEvents({
         extendedProps: { task, historical, zone: eventZone },
       };
       return compatibleZone
-        ? clockChangeSegments(event, task, compatibleZone)
+        ? clockChangeSegments(event, instants, compatibleZone)
         : [event];
     },
   );

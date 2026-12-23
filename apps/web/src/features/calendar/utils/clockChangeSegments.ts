@@ -1,7 +1,6 @@
 import { DateTime } from "luxon";
 import { browserCompatibleTimezone } from "../../../shared/utils/timezone";
 import type { EventInput } from "@fullcalendar/core";
-import type { Task } from "../../../shared/api/domainTypes";
 
 // A wall-clock grid has only one row for a repeated hour. Split a same-day
 // interval into the two offset-labelled passes instead of letting FullCalendar
@@ -9,20 +8,12 @@ import type { Task } from "../../../shared/api/domainTypes";
 // edit its full interval in the editor rather than dragging a partial segment.
 export function clockChangeSegments(
   event: EventInput,
-  task: Task,
+  instants: { start: DateTime; end: DateTime } | null,
   zone: string,
 ): EventInput[] {
-  if (!task.scheduledStartAt || !task.scheduledEndAt || !event.end)
-    return [event];
-  const start = DateTime.fromISO(task.scheduledStartAt, {
-    zone: browserCompatibleTimezone(zone),
-  });
-  const end = DateTime.fromISO(task.scheduledEndAt, {
-    zone: browserCompatibleTimezone(zone),
-  });
+  if (!instants || !event.end) return [event];
+  const { start, end } = instants;
   if (
-    !start.isValid ||
-    !end.isValid ||
     end <= start ||
     start.offset <= end.offset ||
     start.toISODate() !== end.toISODate()

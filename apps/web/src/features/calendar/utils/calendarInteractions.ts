@@ -60,16 +60,11 @@ export function calendarInteractions({
         : {}),
     });
   };
-  return {
-    eventDragStart: ({ event }: EventDragStartArg) => {
-      const { task, draft } = event.extendedProps;
-      if (!disabled && !draft && task && task.status !== "complete")
-        onDragTaskChange?.(task);
+  const taskDrag = {
+    start(task: Task) {
+      if (!disabled && task.status !== "complete") onDragTaskChange?.(task);
     },
-    eventDragStop: ({ event, jsEvent }: EventDragStopArg) => {
-      const { task, draft } = event.extendedProps;
-      // FullCalendar also forwards native touchend events on touch devices.
-      const release = jsEvent as MouseEvent | TouchEvent;
+    stop(task: Task | undefined, release: MouseEvent | TouchEvent) {
       const point =
         "changedTouches" in release ? release.changedTouches[0] : release;
       const target =
@@ -83,7 +78,6 @@ export function calendarInteractions({
         overPreview &&
         release.type !== "touchcancel" &&
         !disabled &&
-        !draft &&
         task &&
         task.status !== "complete"
       ) {
@@ -98,6 +92,18 @@ export function calendarInteractions({
           overPreview.dataset["beforeTask"] || null,
         );
       }
+    },
+  };
+  return {
+    taskDrag,
+    eventDragStart: ({ event }: EventDragStartArg) => {
+      const { task, draft } = event.extendedProps;
+      if (!draft && task) taskDrag.start(task);
+    },
+    eventDragStop: ({ event, jsEvent }: EventDragStopArg) => {
+      const { task, draft } = event.extendedProps;
+      // FullCalendar also forwards native touchend events on touch devices.
+      taskDrag.stop(draft ? undefined : task, jsEvent);
     },
     eventDrop: (arg: EventDropArg) => {
       try {
@@ -175,6 +181,14 @@ export function calendarInteractions({
       }
     },
     eventReceive: (arg: EventReceiveArg) => {
+      // Dropping an overflow card back on its own popover is a no-op.
+      if (
+        arg.event.allDay &&
+        arg.event.startStr === arg.event.extendedProps["overflowDate"]
+      ) {
+        arg.revert();
+        return;
+      }
       try {
         const task = arg.event.extendedProps["task"] as Task;
         const schedule = scheduleFromDrop(

@@ -7,7 +7,7 @@ import { Button } from "../../../../shared/components/Button";
 
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Draggable } from "@fullcalendar/interaction";
+import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
 import { Check, Eye, EyeOff, Repeat2 } from "lucide-react";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";
@@ -52,29 +52,40 @@ export function TaskRow({
   useEffect(() => {
     if (!canDrag || !element.current) return;
     const row = element.current;
-    const drag = new Draggable(row, {
-      itemSelector: ".task-open",
-      longPressDelay: 200,
-      minDistance: 5,
-      eventData: () => ({
-        title: task.title,
-        duration: "00:30:00",
-        extendedProps: { task },
+    const controller = new AbortController();
+    handleBackgroundTask(
+      import("@fullcalendar/interaction").then(({ Draggable }) => {
+        if (controller.signal.aborted) return;
+        const drag = new Draggable(row, {
+          itemSelector: ".task-open",
+          longPressDelay: 200,
+          minDistance: 5,
+          eventData: () => ({
+            title: task.title,
+            duration: "00:30:00",
+            extendedProps: { task },
+          }),
+        });
+        const finishDrag = () => row.removeAttribute("data-schedule-drag");
+        drag.dragging.emitter.on("pointerdown", () => {
+          wasScheduleDrag.current = false;
+        });
+        drag.dragging.emitter.on("dragstart", () => {
+          wasScheduleDrag.current = true;
+          row.setAttribute("data-schedule-drag", "");
+        });
+        drag.dragging.emitter.on("dragend", finishDrag);
+        controller.signal.addEventListener(
+          "abort",
+          () => {
+            finishDrag();
+            drag.destroy();
+          },
+          { once: true },
+        );
       }),
-    });
-    const finishDrag = () => row.removeAttribute("data-schedule-drag");
-    drag.dragging.emitter.on("pointerdown", () => {
-      wasScheduleDrag.current = false;
-    });
-    drag.dragging.emitter.on("dragstart", () => {
-      wasScheduleDrag.current = true;
-      row.setAttribute("data-schedule-drag", "");
-    });
-    drag.dragging.emitter.on("dragend", finishDrag);
-    return () => {
-      finishDrag();
-      drag.destroy();
-    };
+    );
+    return () => controller.abort();
   }, [task, canDrag]);
   const schedule = taskSchedule(task, compatibleZone ?? undefined);
   const group = groups.find((g) => g.id === task.groupId);

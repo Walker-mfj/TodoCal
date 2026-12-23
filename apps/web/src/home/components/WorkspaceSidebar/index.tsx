@@ -6,7 +6,7 @@ import { bindStyles } from "../../../shared/utils/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import Image from "next/image";
-import calendarCheckmark from "../../../../assets/brand/calendarCheckmark.png";
+import calendarCheckmark from "../../../../assets/brand/calendarCheckmark.webp";
 import {
   CalendarDays,
   ListTodo,

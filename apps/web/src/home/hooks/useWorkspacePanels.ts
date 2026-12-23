@@ -65,9 +65,28 @@ export function useWorkspacePanels({
   const editingTaskId = panel?.type === "edit" ? panel.task.id : undefined;
   const onDraftChange = useCallback(
     (draft: Draft) => {
-      setDraftPreview({
-        draft,
-        ...(editingTaskId && { taskId: editingTaskId }),
+      // The preview only depends on the rendered event and its schedule.
+      const {
+        title,
+        priority,
+        scheduledDate,
+        scheduledEndDate,
+        startTime,
+        endTime,
+      } = draft;
+      setDraftPreview((prev) => {
+        if (
+          prev &&
+          prev.taskId === editingTaskId &&
+          prev.draft.title === title &&
+          prev.draft.priority === priority &&
+          prev.draft.scheduledDate === scheduledDate &&
+          prev.draft.scheduledEndDate === scheduledEndDate &&
+          prev.draft.startTime === startTime &&
+          prev.draft.endTime === endTime
+        )
+          return prev;
+        return { draft, ...(editingTaskId && { taskId: editingTaskId }) };
       });
     },
     [editingTaskId],

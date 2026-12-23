@@ -56,6 +56,27 @@ chmod +x "$root/bin/"*
 export PATH="$root/bin:$PATH" STUB_SERVER="$root/bin/server" CLEANUP_MARKER="$root/cleaned"
 export K6_OUT=cloud K6_HTTP_DEBUG=full HTTP_PROXY=http://unsafe.invalid
 runner="$root/tests/performance/run.sh"
+# Exercise the preflight on a temporary port without touching a local API.
+python3 - "$runner" <<'PY'
+import os, socket, subprocess, sys
+from pathlib import Path
+runner = Path(sys.argv[1])
+load = runner.with_name('load.sh')
+with socket.socket() as listener:
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(('127.0.0.1', 0))
+    listener.listen()
+    address = listener.getsockname()
+    load.write_text(load.read_text().replace('55440', str(address[1])))
+    busy = subprocess.run(['bash', runner, 'load', 'smoke', 'busy'], capture_output=True)
+    assert busy.returncode != 0 and b'Address already in use' in busy.stderr, busy.stderr
+    assert not Path(os.environ['CLEANUP_MARKER']).exists()
+    # Close server side first, as perfhttp can do between read and mixed.
+    with socket.create_connection(address, timeout=2) as client:
+        connection, _ = listener.accept()
+        connection.close()
+        assert client.recv(1) == b''
+PY
 bash "$runner" load smoke good >/dev/null
 test -f "$root/.local/performance/good/PASSED"
 test -f "$CLEANUP_MARKER"

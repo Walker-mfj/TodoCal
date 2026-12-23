@@ -20,7 +20,11 @@ k6_bin=$(command -v k6)
 python3 - <<'PY'
 import socket
 with socket.socket() as s:
+    # Match Go's TCP listener when read leaves connections in TIME_WAIT.
+    # listen() still rejects another active listener on the same address.
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(('127.0.0.1', 55440))
+    s.listen()
 PY
 pending=$(mktemp -d .local/performance/.load.XXXXXX)
 server=''; sampler=''

@@ -6,6 +6,12 @@ This repository contains TodoCal, Expense and the packages they share. Use Node.
 npm ci
 ```
 
+## Use both apps with one sign-in
+
+Set up the API and database as described under [TodoCal](#todocal), including migration 41. Use `APP_ORIGIN=http://localhost:3000`. Run `npm run dev:ecosystem` in a second terminal with ports 3000 and 3001 free. Open [TodoCal](http://localhost:3000) and select **Expense** from the account menu or open [Expense](http://localhost:3000/expense) directly.
+
+Both frontends share the same browser origin and the same Go API. The private Expense development server listens on 3001. Use the public path on 3000 for shared sign-in. Signing out in either app ends this browser session in both.
+
 ## Expense
 
 ```sh
@@ -40,7 +46,7 @@ In a second terminal, run `npm run dev:web` and open [TodoCal](http://localhost:
 | `packages/utils`, `packages/api-client` | Browser helpers, calculations, JSON transport and query helpers |
 | `packages/auth-client`, `packages/tooling` | Account session handling and workspace quality checks |
 
-Run `npm run check` for frontend quality checks and tests. Run `npm run build` for both Next.js apps or `npm run build:web` and `npm run build:expense` separately. The production workflow publishes TodoCal only. Successful CI on `main` still triggers the TodoCal release workflow, including changes confined to Expense.
+Run `npm run check` for frontend quality checks and tests. Run `npm run build` for both Next.js apps or `npm run build:web` and `npm run build:expense` separately. Successful CI on `main` still triggers the TodoCal release workflow. Expense has its own manual release and stays hidden until its private Worker and gateway binding are enabled. Follow the [activation and rollback guide](deploy/expense/README.md).
 
 - [Project structure and package boundaries](docs/architecture/folderStructure.md)
 - [Tests and quality checks](docs/architecture/qualityChecks.md)

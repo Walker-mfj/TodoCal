@@ -5,7 +5,8 @@ import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronUp, UserRound, Wifi, WifiOff } from "lucide-react";
+import { AppSwitcher } from "@digitalhome/ui/AppSwitcher";
+import { Wallet, ChevronUp, UserRound, Wifi, WifiOff } from "lucide-react";
 export function AccountMenu({
   email,
   connected,
@@ -81,6 +82,9 @@ export function AccountMenu({
             {connected ? "Connected" : "Disconnected"}
           </span>
         </div>
+        {process.env["NEXT_PUBLIC_EXPENSE_ENABLED"] === "true" && (
+          <AppSwitcher href="/expense" label="Expense" icon={Wallet} />
+        )}
         {children}
       </div>
     </div>

@@ -4,7 +4,7 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 function safeURL(value) {
   try {
     const url = new URL(value || '/', self.location.origin);
-    if (url.origin === self.location.origin && url.pathname === '/' && !url.username && !url.password) return url.href;
+    if (url.origin === self.location.origin && (url.pathname === '/' || (url.pathname === '/expense' && !url.search && !url.hash)) && !url.username && !url.password) return url.href;
   } catch {}
   return self.location.origin + '/';
 }

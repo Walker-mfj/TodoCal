@@ -2,7 +2,15 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   devIndicators: false,
-  ...(process.env["STATIC_EXPORT"] !== "true"
+  env: {
+    NEXT_PUBLIC_EXPENSE_INTEGRATED:
+      process.env["EXPENSE_INTEGRATED"] === "true" ? "true" : "false",
+  },
+  ...(process.env["EXPENSE_INTEGRATED"] === "true"
+    ? { basePath: "/expense" }
+    : {}),
+  ...(process.env["STATIC_EXPORT"] !== "true" &&
+  process.env["EXPENSE_INTEGRATED"] !== "true"
     ? {
         async rewrites() {
           return [

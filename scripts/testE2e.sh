@@ -5,12 +5,17 @@ cd "$(dirname "$0")/.."
 e2e_db="focus_web_test_$(node -p "require('node:crypto').randomBytes(12).toString('hex')")"
 case "${E2E_APP:-web}" in
   web) app_dir=apps/web ;;
+  ecosystem)
+    app_dir=apps/web
+    export NEXT_PUBLIC_EXPENSE_ENABLED=true EXPENSE_PORT=3004
+    ;;
   expense) app_dir=apps/expense ;;
-  *) echo 'Expected E2E_APP=web or E2E_APP=expense' >&2; exit 2 ;;
+  *) echo 'Expected web, expense or ecosystem as E2E_APP' >&2; exit 2 ;;
 esac
 db_created=false
 api_pid=''
 web_pid=''
+expense_pid=''
 stop_server() {
   server_pid=$1
   if [ -z "$server_pid" ]; then return; fi
@@ -31,6 +36,7 @@ cleanup() {
   trap - EXIT
   trap '' INT TERM
   stop_server "$web_pid"
+  stop_server "$expense_pid"
   stop_server "$api_pid"
   if [ "$db_created" = true ]; then
     if ! docker compose exec -T postgres dropdb -U focus --if-exists --force "$e2e_db"; then
@@ -56,14 +62,23 @@ export API_ADDR=127.0.0.1:18080 APP_ORIGIN=http://127.0.0.1:3002 COOKIE_SECURE=f
 export API_URL=http://127.0.0.1:18080 E2E_BASE_URL=http://127.0.0.1:3002
 . ./scripts/e2ePushEnv.sh
 .local/focus-api-e2e -migrate
+if [ "${E2E_APP:-web}" = ecosystem ]; then
+  EXPENSE_INTEGRATED=true npm run build:expense
+  expense_cli=$(node -p "require.resolve('next/dist/bin/next', {paths: ['./apps/expense']})")
+  EXPENSE_INTEGRATED=true node "$expense_cli" start apps/expense --hostname 127.0.0.1 --port "$EXPENSE_PORT" > .local/e2e-expense.log 2>&1 &
+  expense_pid=$!
+fi
 (cd "$app_dir" && npm run build)
 .local/focus-api-e2e > .local/e2e-api.log 2>&1 &
 api_pid=$!
 next_cli=$(node -p "require.resolve('next/dist/bin/next', {paths: ['./$app_dir']})")
 node "$next_cli" start "$app_dir" --hostname 127.0.0.1 --port 3002 > .local/e2e-web.log 2>&1 &
 web_pid=$!
+expense_ready() {
+  [ -z "$expense_pid" ] || { kill -0 "$expense_pid" 2>/dev/null && curl -fsS "$E2E_BASE_URL/expense" >/dev/null 2>&1; }
+}
 attempt=0
-until curl -fsS "$API_URL/readyz" >/dev/null 2>&1 && curl -fsS "$E2E_BASE_URL" >/dev/null 2>&1; do
+until expense_ready && curl -fsS "$API_URL/readyz" >/dev/null 2>&1 && curl -fsS "$E2E_BASE_URL" >/dev/null 2>&1; do
   attempt=$((attempt+1))
   if [ "$attempt" -ge 30 ] || ! kill -0 "$api_pid" 2>/dev/null || ! kill -0 "$web_pid" 2>/dev/null; then
     cat .local/e2e-api.log .local/e2e-web.log
@@ -82,7 +97,7 @@ run_browser_tests() {
     # GitHub's Linux host network lets the container reach 127.0.0.1 test servers.
     docker run --rm --init --ipc=host --network=host \
       --volume "$PWD:/workspace" --workdir "/workspace/$app_dir" \
-      --env E2E_BASE_URL="$E2E_BASE_URL" --env API_URL="$API_URL" \
+      --env E2E_APP="${E2E_APP:-web}" --env E2E_BASE_URL="$E2E_BASE_URL" --env API_URL="$API_URL" \
       --env CI="${CI:-true}" \
       "$E2E_PLAYWRIGHT_IMAGE" npm run test:e2e -- "$@"
   else

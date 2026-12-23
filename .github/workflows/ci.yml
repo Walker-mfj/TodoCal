@@ -178,8 +178,13 @@ jobs:
           image="mcr.microsoft.com/playwright:v${version}-noble"
           docker pull "$image"
           echo "image=$image" >> "$GITHUB_OUTPUT"
-      - name: Run against isolated database and local servers
+      - name: Run the complete TodoCal suite against its own database
         env:
+          E2E_PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
+        run: sh scripts/testE2e.sh --project=${{ matrix.browser }}
+      - name: Test shared sign-in with a fresh API database
+        env:
+          E2E_APP: ecosystem
           E2E_PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
         run: sh scripts/testE2e.sh --project=${{ matrix.browser }}
       - name: Test Expense browser and account ledgers against an isolated API
@@ -197,5 +202,6 @@ jobs:
             apps/expense/test-results/
             .local/e2e-api.log
             .local/e2e-web.log
+            .local/e2e-expense.log
           if-no-files-found: ignore
           retention-days: 3

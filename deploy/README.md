@@ -1,5 +1,7 @@
 # TodoCal production deployment
 
+The optional [Expense release](expense/README.md) uses a separate private assets Worker behind the existing gateway. Deploy the API with migration 41 before enabling that route.
+
 Production: https://todocal.digitalhome.workers.dev. Local development uses the repository root Compose file, not the root-managed production Compose file on Lightsail.
 
 ## Architecture

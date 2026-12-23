@@ -1,7 +1,11 @@
 import { browsers } from "../../tests/web/browsers";
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
-  testDir: "./tests/e2e",
+  // The cross-app run owns its own API and rate-limit state.
+  testDir:
+    process.env["E2E_APP"] === "ecosystem"
+      ? "./tests/integration"
+      : "./tests/e2e",
   fullyParallel: false,
   workers: 1,
   timeout: 30_000,

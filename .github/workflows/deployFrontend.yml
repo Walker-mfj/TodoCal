@@ -23,6 +23,8 @@ jobs:
     environment:
       name: production
       url: https://todocal.digitalhome.workers.dev
+    env:
+      NEXT_PUBLIC_EXPENSE_ENABLED: ${{ vars.NEXT_PUBLIC_EXPENSE_ENABLED == 'true' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,7 +76,7 @@ jobs:
         run: npm run upload:sourcemaps --prefix deploy/cloudflare
         env:
           BETTER_STACK_API_TOKEN: ${{ secrets.BETTER_STACK_API_TOKEN }}
-      - name: Configure optional private deployment VPC binding
+      - name: Configure optional private deployment and Expense bindings
         env:
           DEPLOY_VPC_SERVICE_ID: ${{ vars.DEPLOY_VPC_SERVICE_ID }}
         run: python3 deploy/cloudflare/configureDeployBinding.py
@@ -99,3 +101,6 @@ jobs:
       - name: Check deployed website
         if: steps.publish.outputs.published == 'true'
         run: node deploy/cloudflare/release.mjs verify
+      - name: Check mounted Expense assets
+        if: steps.publish.outputs.published == 'true' && env.NEXT_PUBLIC_EXPENSE_ENABLED == 'true'
+        run: node deploy/expense/release.mjs probe

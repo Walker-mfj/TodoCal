@@ -9,7 +9,18 @@ const config: NextConfig = {
   ...(!staticExport
     ? {
         async rewrites() {
+          const expense =
+            process.env["EXPENSE_PORT"] === "3004" ? "3004" : "3001";
           return [
+            ...(process.env["NEXT_PUBLIC_EXPENSE_ENABLED"] === "true"
+              ? [
+                  {
+                    source: "/expense/:path*",
+                    destination:
+                      "http://127.0.0.1:" + expense + "/expense/:path*",
+                  },
+                ]
+              : []),
             {
               source: "/api/:path*",
               destination: `${process.env["API_URL"] || "http://127.0.0.1:8080"}/api/:path*`,

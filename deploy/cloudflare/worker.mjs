@@ -1,6 +1,7 @@
 // Static Next.js frontend and a same-origin, authenticated API proxy.
 import { securityHeaders } from './security.mjs';
 import { deploymentRequest } from './deployRoute.mjs';
+import { expenseAsset } from './expenseRoute.mjs';
 import { maintenanceEnabled } from './maintenance.mjs';
 
 const VPC_ORIGIN = 'http://api:10000';
@@ -31,6 +32,9 @@ export default {
 
 async function route(request, env) {
     const incoming = new URL(request.url);
+    if (env.EXPENSE && (incoming.pathname === '/expense' || incoming.pathname.startsWith('/expense/'))) {
+      return expenseAsset(request.method, incoming.pathname, env.EXPENSE);
+    }
     if (incoming.pathname === '/api/csp-report') {
       // Count violations via the Worker route, never forward or log report URLs.
       await request.body?.cancel();

@@ -1,4 +1,5 @@
-package services
+// Package identity owns credentials, browser sessions and refresh families.
+package identity
 
 import (
 	"context"
@@ -19,11 +20,27 @@ import (
 )
 
 type User = models.User
+type Principal = models.Principal
+type Fault = models.Fault
 type Credentials struct{ Email, Password, Timezone, BrowserID string }
 type PasswordInput struct{ OldPassword, NewPassword string }
+
+// AccountSetup executes inside the registration transaction. Preparing it
+// before password hashing allows a product to validate its input cheaply.
+type AccountSetup func(tx pgx.Tx, userID string) error
+
+// Hooks integrate optional product behavior without exposing credentials or
+// session secrets. A failed setup or browser association rolls back sign-in.
+type Hooks struct {
+	PrepareAccount func(ctx context.Context, timezone string) (AccountSetup, error)
+	BrowserLogin   func(ctx context.Context, tx pgx.Tx, sessionID, userID, browserID string, now time.Time) error
+	AfterLogout    func(context.Context)
+}
+
 type Auth struct {
-	Pool *pgxpool.Pool
-	Now  func() time.Time
+	Hooks Hooks
+	Pool  *pgxpool.Pool
+	Now   func() time.Time
 }
 type SessionResult struct {
 	User                            User
@@ -72,15 +89,8 @@ func (s *Auth) createSession(ctx context.Context, tx pgx.Tx, userID, browserID s
 	if e == nil {
 		e = repository.InsertRefreshToken(ctx, tx, tokenHash(refresh), id)
 	}
-	if e == nil && browserID != "" {
-		// Account switching ends the previous account's consent on this browser,
-		// even when its credentials already expired. Other browsers are untouched.
-		e = repository.RevokeOtherBrowserAccounts(ctx, tx, browserID, userID, s.Now())
-	}
-	if e == nil && browserID != "" {
-		// Existing consent follows this browser across reauthentication, but an
-		// explicit logout/revocation must never be undone by login.
-		e = repository.RebindBrowserSubscriptions(ctx, tx, id, userID, browserID)
+	if e == nil && browserID != "" && s.Hooks.BrowserLogin != nil {
+		e = s.Hooks.BrowserLogin(ctx, tx, id, userID, browserID, s.Now())
 	}
 	return token, csrf, refresh, e
 }
@@ -94,14 +104,14 @@ func (s *Auth) Register(ctx context.Context, in Credentials, ip string) (Session
 	} else if limited {
 		return SessionResult{}, &Fault{Code: "rate_limit", Message: "Too many attempts. Please try again later."}
 	}
-	if in.Timezone == "" {
-		in.Timezone = "UTC"
+	var setup AccountSetup
+	if s.Hooks.PrepareAccount != nil {
+		var err error
+		setup, err = s.Hooks.PrepareAccount(ctx, in.Timezone)
+		if err != nil {
+			return SessionResult{}, err
+		}
 	}
-	zone, err := validatedTimezone(ctx, s.Pool, in.Timezone)
-	if err != nil {
-		return SessionResult{}, err
-	}
-	in.Timezone = zone
 	var hash string
 	if err := passwordWork.run(ctx, func() error {
 		hash = hashPassword(in.Password)
@@ -124,9 +134,10 @@ func (s *Auth) Register(ctx context.Context, in Credentials, ip string) (Session
 		}
 		return SessionResult{}, e
 	}
-	_, e = repository.InsertDefaultSettings(ctx, tx, u.ID, in.Timezone)
-	if e != nil {
-		return SessionResult{}, e
+	if setup != nil {
+		if e = setup(tx, u.ID); e != nil {
+			return SessionResult{}, e
+		}
 	}
 	token, csrf, refresh, e := s.createSession(ctx, tx, u.ID, in.BrowserID)
 	if e == nil {
@@ -252,15 +263,21 @@ func (s *Auth) Authenticate(ctx context.Context, token string) (Principal, error
 	}
 	return p, e
 }
-func (s *Auth) Me(ctx context.Context, p Principal) (any, error) {
-	var settings Settings
-	err := repository.ReadSettings(ctx, s.Pool, p.ID, &settings)
-	return map[string]any{"user": p.User, "csrfToken": tokenHash("csrf:" + p.Token), "settings": settings}, err
+
+// Session exposes exactly the account and CSRF data a signed-in app needs.
+type Session struct {
+	User User   `json:"user"`
+	CSRF string `json:"csrfToken"`
 }
+
+func CurrentSession(p Principal) Session {
+	return Session{User: p.User, CSRF: tokenHash("csrf:" + p.Token)}
+}
+
 func (s *Auth) Logout(ctx context.Context, p Principal) error {
 	_, e := repository.RevokeSession(ctx, s.Pool, s.Now(), p.SessionID, p.ID)
-	if e == nil {
-		database.PublishScheduleWake(ctx)
+	if e == nil && s.Hooks.AfterLogout != nil {
+		s.Hooks.AfterLogout(ctx)
 	}
 	return e
 }

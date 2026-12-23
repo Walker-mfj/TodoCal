@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"focuscalendar/internal/identity"
 	"focuscalendar/internal/services"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -105,8 +106,8 @@ func TestLifecycleSessionRefreshAndLogin(t *testing.T) {
 	pool, exec, _ := progressDB(t)
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Second)
-	auth := services.Auth{Pool: pool, Now: func() time.Time { return now }}
-	in := services.Credentials{Email: "login@example.org", Password: "fixture-password", BrowserID: uuid.NewString()}
+	auth := services.NewAuth(pool, func() time.Time { return now })
+	in := identity.Credentials{Email: "login@example.org", Password: "fixture-password", BrowserID: uuid.NewString()}
 	login, err := auth.Register(ctx, in, "local")
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +134,7 @@ func TestLifecycleSessionRefreshAndLogin(t *testing.T) {
 	}
 	now = now.Add(2 * time.Hour)
 	type rotation struct {
-		result services.SessionResult
+		result identity.SessionResult
 		err    error
 	}
 	results := make(chan rotation, 2)

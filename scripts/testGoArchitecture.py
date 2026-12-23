@@ -11,13 +11,17 @@ CONFIG = Path(__file__).resolve().parents[1] / "apps/api/.golangci.yml"
 FORBIDDEN = {
     "controllers": ("repository", "workers"),
     "services": ("controllers", "router"),
-    "repository": ("controllers", "router", "services"),
-    "models": ("controllers", "router", "services", "repository", "database"),
+    "repository": ("controllers", "router", "services", "identity", "platform"),
+    "identity": ("controllers", "router", "services", "workers", "expense"),
+    "platform": ("controllers", "router", "services", "workers", "expense", "identity"),
+    "models": ("controllers", "router", "services", "repository", "database", "identity", "platform"),
     "workers": ("controllers", "router"),
 }
 ALLOWED = {
     "controllers": ("router", "services", "repositorytools"),
-    "services": ("repository",),
+    "services": ("repository", "identity", "platform"),
+    "identity": ("repository", "database", "models"),
+    "platform": ("repository", "database", "models"),
     "repository": ("database",),
     "workers": ("services",),
     "modelsupport": ("database",),

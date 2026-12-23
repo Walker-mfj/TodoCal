@@ -1,4 +1,4 @@
-package services
+package identity
 
 import (
 	"context"
@@ -51,8 +51,9 @@ func TestPasswordWorkBounded(t *testing.T) {
 	})
 }
 
-func TestAuthGateAllPaths(t *testing.T) {
-	url := os.Getenv("NOTIFICATIONS_TEST_DATABASE_URL")
+func identityTestPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	url := os.Getenv("IDENTITY_TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("integration database required")
 	}
@@ -61,7 +62,7 @@ func TestAuthGateAllPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer p.Close()
+	t.Cleanup(p.Close)
 	if !strings.HasSuffix(p.Config().ConnConfig.Database, "_test") {
 		t.Fatal("test database required")
 	}
@@ -71,7 +72,12 @@ func TestAuthGateAllPaths(t *testing.T) {
 	if _, err = p.Exec(ctx, "TRUNCATE users, auth_attempts CASCADE"); err != nil {
 		t.Fatal(err)
 	}
-	auth := Auth{Pool: p, Now: time.Now}
+	return p
+}
+
+func TestAuthGateAllPaths(t *testing.T) {
+	ctx := t.Context()
+	auth := Auth{Pool: identityTestPool(t), Now: time.Now}
 	in := Credentials{Email: "gate@example.org", Password: "strong password"}
 	session, err := auth.Register(ctx, in, "local")
 	if err != nil {

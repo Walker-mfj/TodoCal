@@ -42,24 +42,37 @@ func Begin(ctx context.Context, pool *pgxpool.Pool) (pgx.Tx, func(), error) {
 	}, nil
 }
 
-// WithTx locks the settings row. All domain mutations and the future history
-// worker must use this same lock; helpers receive tx and must not nest WithTx.
+// WithTx preserves TodoCal's settings-row lock and its timezone snapshot.
 func WithTx(ctx context.Context, pool *pgxpool.Pool, userID string, fn func(pgx.Tx, string) error) error {
+	var zone string
+	return withLock(ctx, pool, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT timezone FROM settings WHERE user_id=$1 FOR UPDATE`, userID).Scan(&zone)
+	}, func(tx pgx.Tx) error { return fn(tx, zone) })
+}
+
+// WithAccount serializes a product's operations without depending on another
+// product's settings. The weaker lock permits concurrent foreign key checks.
+func WithAccount(ctx context.Context, pool *pgxpool.Pool, userID string, fn func(pgx.Tx) error) error {
+	return withLock(ctx, pool, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE`, userID).Scan(nil)
+	}, fn)
+}
+
+func withLock(ctx context.Context, pool *pgxpool.Pool, lock func(context.Context, pgx.Tx) error, fn func(pgx.Tx) error) error {
 	tx, cleanup, err := Begin(ctx, pool)
 	if err != nil {
 		return err
 	}
 	finishHold := func() {}
 	defer func() { cleanup(); finishHold() }()
-	var zone string
 	lockCtx, finishAcquire := diagnostics.StartStage(ctx, diagnostics.AccountLockAcquire)
-	err = tx.QueryRow(lockCtx, `SELECT timezone FROM settings WHERE user_id=$1 FOR UPDATE`, userID).Scan(&zone)
+	err = lock(lockCtx, tx)
 	finishAcquire()
 	if err != nil {
 		return err
 	}
 	_, finishHold = diagnostics.StartStage(ctx, diagnostics.AccountLockHold)
-	if err = fn(tx, zone); err != nil {
+	if err = fn(tx); err != nil {
 		return err
 	}
 	return Commit(ctx, tx)

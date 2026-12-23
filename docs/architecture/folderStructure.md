@@ -40,6 +40,7 @@ TodoCal/
 │   ├── ui/                       Shared React controls, styles and assets
 │   ├── design-tokens/            CSS tokens, light/dark themes and reset
 │   ├── api-client/               JSON transport and query options
+│   ├── auth-client/              Login, logout, session restore and refresh
 │   ├── tooling/                  Workspace quality checks and fixtures
 │   └── utils/                    Shared utilities
 ├── scripts/                      Integration, E2E, load, operations
@@ -59,9 +60,15 @@ Run `npm ci` at the root. Use `npm install <dependency> -w apps/<name>` to add a
 
 - Apps import packages through their public `@digitalhome/*` exports. Packages can use other packages through their declared dependencies. Never import another app or reach across workspaces with relative source paths.
 - Each Next.js layout loads `@digitalhome/design-tokens/tokens.css` and `@digitalhome/design-tokens/reset.css` before its own document styles. Use `@digitalhome/ui/Button` and the other component subpaths for controls.
-- TodoCal configures `createApiClient` from `@digitalhome/api-client` with its own base path and error policy. Session renewal, authorization, generated types and service endpoints belong to TodoCal.
+- TodoCal configures `createApiClient` from `@digitalhome/api-client` with its own base path and error policy. `@digitalhome/auth-client` owns the session lock, credential changes and renewal. TodoCal keeps its settings, drafts and cache invalidation.
 - Expense keeps its VND ledger, validation and local persistence in `apps/expense/src/features/expenses`. Its browser storage key is `digitalhome:expense:v1`. It runs without the Go API or a TodoCal account.
 - Follow the [add-app guide](../../.agents/skills/digitalhome-add-app/SKILL.md) to set up another application.
+
+### Identity and account transactions
+
+The Go `internal/identity` package owns credentials, access cookies and refresh families. Product hooks provision TodoCal defaults and associate notification devices within the transaction. `internal/platform` serializes account reads and applies replay-safe commands. TodoCal history remains in the service layer. Existing account IDs, cookie paths, the configured origin and the physical tables remain compatible with previous TodoCal deployments.
+
+The [identity contract](../../api/auth.openapi.yaml) references the existing operations by path. Generate both clients with `npm run generate:api`. The identity client reads the same account and CSRF token for every app. It retries a rejected session or CSRF check once, and refuses replay under another account.
 
 ### Generated files
 
@@ -193,7 +200,9 @@ apps/api/
     ├── middleware/                HTTP security, proxy, request policies
     ├── controllers/               HTTP handlers and response mapping
     ├── dto/                       Request/response parsing
-    ├── services/                  Business rules + orchestration
+    ├── identity/                  Account credentials, sessions and refresh rotation
+    ├── platform/                  Account reads, command replay and idempotency
+    ├── services/                  TodoCal business rules and identity integration
     ├── repository/                SQL queries + scanning/mapping
     ├── models/                    Shared domain/data structures
     ├── database/
@@ -210,7 +219,7 @@ apps/api/
 
 Recurrence creation, materialization, editing and stopping live in separate files in `services/`. Planning uses `planningReport`, `planningSnapshot` and `planningSettlement`. Task validation, lifecycle, events and Focus settlement also have separate workflows in this package.
 
-For refresh, history, recurrence, notification delivery and restore expiry, follow the service into the corresponding repository for SQL and row mapping. Service code chooses the order of operations. For example, [Refresh](../../apps/api/internal/services/authRefresh.go) locks the session before reading its token through [authRefreshRepository](../../apps/api/internal/repository/authRefreshRepository.go). Infrastructure SQL stays with the code responsible for advisory locks, schedule wakeups, transaction timeouts and database size reporting.
+For refresh, history, recurrence, notification delivery and restore expiry, follow the service into the corresponding repository for SQL and row mapping. Service code chooses the order of operations. For example, [Refresh](../../apps/api/internal/identity/authRefresh.go) locks the session before reading its token through [authRefreshRepository](../../apps/api/internal/repository/authRefreshRepository.go). Infrastructure SQL stays with the code responsible for advisory locks, schedule wakeups, transaction timeouts and database size reporting.
 
 ### Layer responsibilities
 
@@ -220,6 +229,8 @@ For refresh, history, recurrence, notification delivery and restore expiry, foll
 | `middleware/` | HTTP security, origin/proxy headers, request policies | Task/repetition rules |
 | `controllers/` | Decode input, access authenticated identity, call services, map output/errors to HTTP | Own transactions, write SQL |
 | `dto/` | Boundary request/response shapes and parsing | Persist data |
+| `identity/` | Authenticate, rotate and revoke sessions, invoke registered lifecycle hooks | Import TodoCal settings, expense or notification logic |
+| `platform/` | Revalidate the session under lock and record successful mutations | Run product-specific planning or history logic |
 | `services/` | Validate business rules, enforce ownership/revisions, orchestrate transactions, history and recurrence | Depend on `http.ResponseWriter`, controllers or router |
 | `repository/` | Account-scoped SQL, row scans/mappers | Choose HTTP status or UI presentation |
 | `models/` | Shared types and business-neutral result structures | Import controllers, repository or database |
@@ -233,6 +244,9 @@ router → controllers → services → repository → PostgreSQL
 ```
 
 ### Transaction boundaries
+
+- [Account hooks](../../apps/api/internal/services/accountHooks.go) validate the registration timezone, initialize TodoCal settings and reconcile browser notification consent. A hook failure rolls back its account or session transaction. The API adds TodoCal settings to the shared identity projection for compatibility with existing clients.
+- [Shared account transactions](../../apps/api/internal/platform/commands.go) use the user row for serialization. Products with additional settlement requirements can call `platform.Apply` inside their existing account transaction. A receipt belongs to an account and request key. Its digest covers HTTP method, URI and body.
 
 - A service owns the user command transaction. Repositories share that transaction and must never partially commit the command. Preserve receipts, account ownership, optimistic revisions, undo, planning settlement and Focus integrity.
 - [LoadRetention](../../apps/api/internal/config/retention.go) reads and validates startup policy. The scheduler delegates lifecycle deadlines and retries to [LifecycleRunner](../../apps/api/internal/workers/lifecycleRunner.go). Its `RunLifecycle` method opens one transaction per page and passes it to the [registered handler](../../apps/api/internal/workers/lifecycle.go).

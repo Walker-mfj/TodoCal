@@ -37,22 +37,32 @@ func domainError(w http.ResponseWriter, err error) {
 	}
 }
 
+// Include the HTTP method and route in the digest so another app or action
+// cannot replay a successful receipt for the same account and request key.
+func mutationInput(w http.ResponseWriter, r *http.Request) (string, string, []byte, bool) {
+	key := r.Header.Get("Idempotency-Key")
+	if len(key) < 16 || len(key) > 128 || strings.TrimSpace(key) != key {
+		fail(w, 422, "idempotency_key", "Provide an Idempotency-Key of 16–128 characters")
+		return "", "", nil, false
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
+	if err != nil {
+		fail(w, 422, "validation", "Request body is too large")
+		return "", "", nil, false
+	}
+	hash := tokenHash(r.Method + "\n" + r.URL.RequestURI() + "\n" + string(raw))
+	return key, hash, raw, true
+}
+
 func (s *Server) mutate(w http.ResponseWriter, r *http.Request, op services.Operation) {
 	p, ok := s.authenticate(w, r)
 	if !ok {
 		return
 	}
-	key := r.Header.Get("Idempotency-Key")
-	if len(key) < 16 || len(key) > 128 || strings.TrimSpace(key) != key {
-		fail(w, 422, "idempotency_key", "Provide an Idempotency-Key of 16–128 characters")
+	key, hash, raw, ok := mutationInput(w, r)
+	if !ok {
 		return
 	}
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
-	if err != nil {
-		fail(w, 422, "validation", "Request body is too large")
-		return
-	}
-	hash := tokenHash(r.Method + "\n" + r.URL.RequestURI() + "\n" + string(raw))
 	body, status, err := services.Execute(r.Context(), s.pool, s.now, p, key, hash, dto.Command(raw), parameters(r), op)
 	if err != nil {
 		domainError(w, err)

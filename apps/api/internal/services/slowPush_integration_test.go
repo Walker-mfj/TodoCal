@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"focuscalendar/internal/database"
+	"focuscalendar/internal/identity"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/services"
 
@@ -57,8 +58,8 @@ func TestSlowPushAllowsRefreshButSerializesLogout(t *testing.T) {
 	exec("TRUNCATE users,auth_attempts CASCADE")
 	now := time.Date(2030, 5, 1, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	auth := services.Auth{Pool: pool, Now: clock}
-	login, err := auth.Register(ctx, services.Credentials{Email: "slow@example.test", Password: "correct horse battery", Timezone: "UTC"}, "slow-push")
+	auth := services.NewAuth(pool, clock)
+	login, err := auth.Register(ctx, identity.Credentials{Email: "slow@example.test", Password: "correct horse battery", Timezone: "UTC"}, "slow-push")
 	if err != nil {
 		t.Fatal(err)
 	}

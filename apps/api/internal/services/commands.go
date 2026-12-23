@@ -2,12 +2,10 @@ package services
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"time"
 
 	"focuscalendar/internal/models"
-	"focuscalendar/internal/repository"
+	"focuscalendar/internal/platform"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,37 +19,11 @@ func Execute(ctx context.Context, pool *pgxpool.Pool, clock func() time.Time, p 
 	var body []byte
 	var status models.Outcome
 	err := WithTx(ctx, pool, p.ID, clock, func(tx pgx.Tx, zone string, now time.Time) error {
-		var valid bool
-		if e := repository.ValidateOwnedSession(ctx, tx, p.SessionID, now, p.ID, &valid); e != nil {
-			return e
-		}
-		if !valid {
-			return &Fault{Code: "unauthenticated", Message: "Please sign in"}
-		}
-		var previous string
-		var e error
-		previous, status, body, e = repository.ReadReceipt(ctx, tx, p.ID, key)
-		if e == nil {
-			if previous != hash {
-				return &Fault{Code: "idempotency_conflict", Message: "This request key was already used for different input"}
-			}
-			return nil
-		}
-		if !errors.Is(e, pgx.ErrNoRows) {
-			return e
-		}
-		// History is settled by WithTx before this command executes.
-		out, code, e := op(ctx, tx, p, zone, now, input, params)
-		if e != nil {
-			return e
-		}
-		body, e = json.Marshal(out)
-		if e != nil {
-			return e
-		}
-		status = code
-		_, e = repository.InsertReceipt(ctx, tx, p.ID, key, hash, status, body, now)
-		return e
+		var err error
+		body, status, err = platform.Apply(ctx, tx, p, key, hash, now, func(tx pgx.Tx, stamp time.Time) (any, models.Outcome, error) {
+			return op(ctx, tx, p, zone, stamp, input, params)
+		})
+		return err
 	})
 	return body, status, err
 }

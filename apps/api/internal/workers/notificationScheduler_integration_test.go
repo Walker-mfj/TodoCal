@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"focuscalendar/internal/database"
+	"focuscalendar/internal/identity"
 	"focuscalendar/internal/models"
 	"focuscalendar/internal/services"
 	"github.com/google/uuid"
@@ -45,8 +46,8 @@ func TestNotificationSchedulerDatabase(t *testing.T) {
 	}
 	now := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	auth := services.Auth{Pool: pool, Now: clock}
-	session, err := auth.Register(ctx, services.Credentials{Email: "scheduler@example.com", Password: "correct horse battery", Timezone: "UTC"}, "scheduler-test")
+	auth := services.NewAuth(pool, clock)
+	session, err := auth.Register(ctx, identity.Credentials{Email: "scheduler@example.com", Password: "correct horse battery", Timezone: "UTC"}, "scheduler-test")
 	if err != nil {
 		t.Fatal(err)
 	}

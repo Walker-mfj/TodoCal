@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: DigitalHome identity
+  version: 1.0.0
+  description: Shared account endpoints. TodoCal also consumes the settings returned by /auth/me.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /auth/register:
+    $ref: './openapi.yaml#/paths/~1auth~1register'
+  /auth/login:
+    $ref: './openapi.yaml#/paths/~1auth~1login'
+  /auth/me:
+    $ref: './openapi.yaml#/paths/~1auth~1me'
+  /auth/refresh:
+    $ref: './openapi.yaml#/paths/~1auth~1refresh'
+  /auth/logout:
+    $ref: './openapi.yaml#/paths/~1auth~1logout'
+  /auth/password:
+    $ref: './openapi.yaml#/paths/~1auth~1password'
+components:
+  securitySchemes:
+    sessionCookie:
+      $ref: './openapi.yaml#/components/securitySchemes/sessionCookie'
+  schemas:
+    Session:
+      $ref: './openapi.yaml#/components/schemas/Session'
+    Credentials:
+      $ref: './openapi.yaml#/components/schemas/Credentials'

@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@digitalhome/api-client": "0.1.0",
+    "@digitalhome/auth-client": "0.1.0",
     "@digitalhome/design-tokens": "0.1.0",
     "@digitalhome/ui": "0.1.0",
     "@digitalhome/utils": "0.1.0",

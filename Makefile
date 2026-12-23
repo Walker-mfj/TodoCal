@@ -8,7 +8,7 @@ API_ADDR ?= 127.0.0.1:8080
 
 .PHONY: help db-up migrate api-dev test-go test-integration build-api
 help:
-	@echo 'Commands: db-up migrate api-dev test-go test-integration build-api web-dev typecheck test-web build-web test-e2e lint-go format-go-check check-go-architecture check-web-architecture'
+	@echo 'Commands: db-up migrate api-dev test-go test-integration build-api web-dev typecheck test-web build-web check-workspace test-e2e lint-go format-go-check check-go-architecture check-web-architecture'
 db-up:
 	docker compose up -d --wait
 migrate:
@@ -23,17 +23,19 @@ build-api:
 	mkdir -p .local
 	cd apps/api && go build -o ../../.local/focus-api ./cmd/api
 
-.PHONY: web-dev typecheck test-web build-web generate-api-types
+.PHONY: web-dev typecheck test-web build-web generate-api-types check-workspace
 web-dev:
-	cd apps/web && npm run dev
+	npm run dev:web
 typecheck:
-	cd apps/web && npm run typecheck
+	npm run typecheck
 test-web:
-	cd apps/web && npm test
+	npm run test:web
 build-web:
-	cd apps/web && npm run build
+	npm run build:web
 generate-api-types:
-	cd apps/web && npm run generate:api
+	npm run generate:api
+check-workspace:
+	npm run check
 
 .PHONY: test-e2e
 test-e2e:
@@ -61,4 +63,4 @@ check-go-architecture: $(GO_LINT_BIN)
 	cd apps/api && ../../$(GO_LINT_BIN) run --enable-only depguard ./...
 	python3 -B scripts/testGoArchitecture.py $(GO_LINT_BIN)
 check-web-architecture:
-	cd apps/web && npm run check:architecture
+	npm run check:architecture

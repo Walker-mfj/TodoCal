@@ -1,0 +1,46 @@
+{
+  "name": "digitalhome",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "npm run dev:web",
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build:web",
+    "build:web": "npm run build -w apps/web",
+    "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:web": "vitest run apps/web/src",
+    "format": "npm run format -w apps/web",
+    "format:check": "npm run format:check -w apps/web",
+    "lint": "npm run lint -w apps/web",
+    "lint:fix": "npm run lint:fix -w apps/web",
+    "check:ui": "npm run check:ui -w apps/web",
+    "check:architecture": "npm run check:architecture -w apps/web",
+    "test:quality-tools": "npm run test:quality-tools -w apps/web",
+    "generate:api": "npm run generate:api -w apps/web",
+    "check": "npm run format:check && npm run lint && npm run check:architecture && npm run test:quality-tools && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.8",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "jsdom": "30.1.3",
+    "oxfmt": "0.76.0",
+    "oxlint": "1.91.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "5.9.3",
+    "vitest": "5.0.5"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

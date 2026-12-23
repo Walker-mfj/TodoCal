@@ -17,35 +17,32 @@ jobs:
   web:
     name: Web (format, lint, architecture, typecheck, test, build)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache-dependency-path: package-lock.json
       - name: Verify shared timezone alias maps
-        run: node ../../scripts/generateTimezoneAliases.mjs --check
+        run: node scripts/generateTimezoneAliases.mjs --check
       - name: Test timezone alias generation
-        run: node --test ../../scripts/generateTimezoneAliases.test.mjs
+        run: node --test scripts/generateTimezoneAliases.test.mjs
       - name: Verify E2E runner lifecycle
-        run: python3 ../../scripts/testE2eRunner.py
+        run: python3 scripts/testE2eRunner.py
       - run: npm ci
       - name: Verify generated OpenAPI types
         run: |
-          git ls-files --error-unmatch -- src/shared/api/apiTypes.generated.ts
+          git ls-files --error-unmatch -- apps/web/src/shared/api/apiTypes.generated.ts
           npm run generate:api
-          git diff --exit-code -- src/shared/api/apiTypes.generated.ts
+          git diff --exit-code -- apps/web/src/shared/api/apiTypes.generated.ts
       - run: npm run format:check
       - run: npm run lint
       - run: npm run test:quality-tools
       - run: npm run check:architecture
       - run: npm run typecheck
       - run: npm test
-      - run: node --test ../../deploy/cloudflare/*.test.mjs
+      - run: node --test deploy/cloudflare/*.test.mjs
       - run: npm run build
 
   api:
@@ -171,9 +168,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
-        working-directory: apps/web
       - name: Pull prebuilt Playwright image
         id: playwright-image
         working-directory: apps/web

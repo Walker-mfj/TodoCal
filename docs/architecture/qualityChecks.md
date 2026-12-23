@@ -8,7 +8,7 @@ Run these commands from the repository root:
 
 | Check | Command |
 |---|---|
-| Install frontend dependencies | `(cd apps/web && npm ci)` |
+| Install frontend dependencies | `npm ci` |
 | Web format and lint | `(cd apps/web && npm run format:check && npm run lint)` |
 | Architecture and regression fixtures | `make check-web-architecture check-go-architecture` |
 | Web types, unit tests and build | `make typecheck test-web build-web` |

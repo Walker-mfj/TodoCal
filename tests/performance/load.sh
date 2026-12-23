@@ -20,13 +20,18 @@ k6_bin=$(command -v k6)
 python3 - <<'PY'
 import socket
 with socket.socket() as s:
+    # Match Go's TCP listener when read leaves connections in TIME_WAIT.
+    # listen() still rejects another active listener on the same address.
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(('127.0.0.1', 55440))
+    s.listen()
 PY
 pending=$(mktemp -d .local/performance/.load.XXXXXX)
-server=''; sampler=''
+server=''; sampler=''; raw_summary=''
 cleanup() {
   status=$?
   trap - EXIT
+  if [[ -n $raw_summary ]]; then rm -f "$raw_summary"; fi
   if [[ -n $sampler ]]; then kill "$sampler" 2>/dev/null || true; wait "$sampler" 2>/dev/null || true; fi
   if [[ -n $server ]]; then kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; fi
   if [[ -f $pending/manifest.json ]]; then
@@ -86,12 +91,26 @@ done
 ) > "$pending/api-resources.txt" &
 sampler=$!
 printf '{}\n' > "$pending/k6-config.json"
+# k6 exports setup_data (including disposable sessions). Keep the raw file
+# outside the artifact tree even when the run fails or is interrupted.
+raw_summary=$(mktemp "${TMPDIR:-/tmp}/todocal-k6.XXXXXX")
+run_status=0
 # An empty environment prevents inherited K6_OUT/cloud credentials/debug options,
 # HTTP proxies or arbitrary remote targets from altering this local experiment.
 env -i PATH="$PATH" HOME="$HOME" PERF_MANIFEST="$(pwd)/$pending/manifest.json" \
   PERF_SCENARIO="$profile" PERF_VUS="$vus" PERF_DURATION="$duration" PERF_LATENCY_MODE="$latency_mode" \
-  "$k6_bin" run --config "$pending/k6-config.json" --summary-export "$pending/summary.json" \
-  tests/performance/k6/workload.js 2>&1 | tee "$pending/k6.txt"
+  "$k6_bin" run --config "$pending/k6-config.json" --summary-export "$raw_summary" \
+  tests/performance/k6/workload.js 2>&1 | tee "$pending/k6.txt" || run_status=$?
+if [[ -s $raw_summary ]]; then
+  python3 - "$raw_summary" "$pending/summary.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as source:
+    summary = json.load(source)
+with open(sys.argv[2], 'w') as target:
+    json.dump({key: summary[key] for key in ('metrics', 'root_group')}, target)
+PY
+fi
+if [[ $run_status != 0 ]]; then exit "$run_status"; fi
 kill "$server"
 wait "$server"
 server=''

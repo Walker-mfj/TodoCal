@@ -1,8 +1,8 @@
-import { FormLabel } from "../../../../shared/components/FormField";
-import { Select } from "../../../../shared/components/Select";
-import { Button } from "../../../../shared/components/Button";
-import { LoadingSummary } from "../../../../shared/components/LoadingRegion";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { FormLabel } from "@digitalhome/ui/FormField";
+import { Select } from "@digitalhome/ui/Select";
+import { Button } from "@digitalhome/ui/Button";
+import { LoadingSummary } from "@digitalhome/ui/LoadingRegion";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./TimerTaskPicker.module.css";
 import type { Task } from "../../../../shared/api/domainTypes";
 import type { useFocusTasks } from "../../hooks/useFocusTasks";

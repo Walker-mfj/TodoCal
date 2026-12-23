@@ -25,8 +25,8 @@
   white-space: nowrap;
 }
 .priority-high {
-  color: var(--priority-high-ink);
-  background: var(--priority-high-bg);
+  color: var(--color-danger-ink);
+  background: var(--color-danger-soft);
 }
 .priority-medium {
   color: var(--priority-medium-ink);

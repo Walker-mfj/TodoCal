@@ -1,7 +1,7 @@
 "use client";
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
-import { Skeleton } from "../../../../shared/components/Skeleton";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
+import { Skeleton } from "@digitalhome/ui/Skeleton";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import dynamic from "next/dynamic";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);

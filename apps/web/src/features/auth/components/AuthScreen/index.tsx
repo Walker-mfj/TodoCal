@@ -1,16 +1,17 @@
 "use client";
-import { Alert } from "../../../../shared/components/Alert";
-import { FormField } from "../../../../shared/components/FormField";
-import { Input } from "../../../../shared/components/Input";
-import { Button } from "../../../../shared/components/Button";
+import { Alert } from "@digitalhome/ui/Alert";
+import { FormField } from "@digitalhome/ui/FormField";
+import { Input } from "@digitalhome/ui/Input";
+import { Button } from "@digitalhome/ui/Button";
 
-import { LoadingPage } from "../../../../shared/components/LoadingPage";
+import { LoadingPage } from "@digitalhome/ui/LoadingPage";
 
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
+import brandStyles from "../../../../shared/styles/brand.module.css";
 import styles from "./index.module.css";
-const cx = bindStyles(styles);
+const cx = bindStyles({ ...brandStyles, ...styles });
 
-import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
+import { ValidatedForm } from "@digitalhome/ui/ValidatedForm";
 import { useState } from "react";
 import Image from "next/image";
 import todoCalLogo from "../../../../../assets/brand/todocalLogo.webp";

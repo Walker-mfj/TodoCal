@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../../tests/web/requiredAt";
 import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { beforeEach, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";

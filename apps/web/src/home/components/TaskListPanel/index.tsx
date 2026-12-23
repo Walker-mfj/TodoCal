@@ -1,21 +1,14 @@
 "use client";
-import {
-  CardHeading,
-  ContentCard,
-} from "../../../shared/components/ContentCard";
-import { Alert } from "../../../shared/components/Alert";
-import { Switch } from "../../../shared/components/Switch";
-import { FormField } from "../../../shared/components/FormField";
-import { Select } from "../../../shared/components/Select";
-import { Button } from "../../../shared/components/Button";
-import { LoadingRegion } from "../../../shared/components/LoadingRegion";
+import { CardHeading, ContentCard } from "@digitalhome/ui/ContentCard";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Switch } from "@digitalhome/ui/Switch";
+import { FormField } from "@digitalhome/ui/FormField";
+import { Select } from "@digitalhome/ui/Select";
+import { Button } from "@digitalhome/ui/Button";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
 
-import {
-  Skeleton,
-  SkeletonRow,
-  SkeletonStack,
-} from "../../../shared/components/Skeleton";
-import { bindStyles } from "../../../shared/utils/classNames";
+import { Skeleton, SkeletonRow, SkeletonStack } from "@digitalhome/ui/Skeleton";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { ListTodo } from "lucide-react";

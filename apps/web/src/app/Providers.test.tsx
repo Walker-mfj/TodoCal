@@ -1,5 +1,5 @@
-import { requiredAt } from "../../tests/requiredAt";
-import { Button } from "../shared/components/Button";
+import { requiredAt } from "../../../../tests/web/requiredAt";
+import { Button } from "@digitalhome/ui/Button";
 import { it, expect, vi } from "vitest";
 import {
   act,

@@ -1,6 +1,6 @@
 "use client";
-import { Button } from "../../../../shared/components/Button";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { Button } from "@digitalhome/ui/Button";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type CSSProperties,
 } from "react";
-import { useConfirm } from "../../../../shared/components/AppDialog";
+import { useConfirm } from "@digitalhome/ui/AppDialog";
 import { Pause, Play, Repeat2 } from "lucide-react";
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import type { Task } from "../../../../shared/api/domainTypes";

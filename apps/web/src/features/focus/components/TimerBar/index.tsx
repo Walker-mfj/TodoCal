@@ -1,10 +1,10 @@
 "use client";
-import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
+import { usePendingAction } from "@digitalhome/ui/usePendingAction";
 
-import { LoadingIndicator } from "../../../../shared/components/LoadingIndicator";
-import { Button } from "../../../../shared/components/Button";
+import { LoadingIndicator } from "@digitalhome/ui/LoadingIndicator";
+import { Button } from "@digitalhome/ui/Button";
 
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const confirmingText = "Confirming completion…";
 const cx = bindStyles(styles);

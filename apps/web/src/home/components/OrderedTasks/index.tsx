@@ -9,7 +9,7 @@ import {
   type PointerEvent,
 } from "react";
 import { TaskRow } from "../../../features/tasks";
-import { Button } from "../../../shared/components/Button";
+import { Button } from "@digitalhome/ui/Button";
 import type { Group, Task } from "../../../shared/api/domainTypes";
 import styles from "./index.module.css";
 

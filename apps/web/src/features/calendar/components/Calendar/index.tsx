@@ -1,7 +1,7 @@
 "use client";
-import { Button } from "../../../../shared/components/Button";
-import { Skeleton } from "../../../../shared/components/Skeleton";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { Button } from "@digitalhome/ui/Button";
+import { Skeleton } from "@digitalhome/ui/Skeleton";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
@@ -29,10 +29,7 @@ import { MoreLabel } from "./MoreLabel";
 import { calendarEvents } from "../../utils/calendarEvents";
 import { initialCalendarScrollTime } from "../../utils/initialScrollTime";
 import interactionPlugin from "@fullcalendar/interaction";
-import {
-  completionRatio,
-  progressLevel,
-} from "../../../../shared/utils/progress";
+import { completionRatio, progressLevel } from "@digitalhome/utils/progress";
 import {
   type Day,
   type Group,

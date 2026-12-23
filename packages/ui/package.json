@@ -1,0 +1,23 @@
+{
+  "name": "@digitalhome/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./classNames": "./src/utils/classNames.ts",
+    "./usePendingAction": "./src/hooks/usePendingAction.ts",
+    "./*": "./src/components/*/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@digitalhome/design-tokens": "0.1.0",
+    "@digitalhome/utils": "0.1.0",
+    "lucide-react": "1.60.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

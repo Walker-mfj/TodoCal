@@ -12,17 +12,17 @@ test("form controls preserve keyboard focus and native select roles", async ({
       ? "Alt+Tab"
       : "Tab";
   const { Input } = await layoutComponent<
-    typeof import("../../src/shared/components/Input")
-  >("/src/shared/components/Input/index.tsx");
+    typeof import("@digitalhome/ui/Input")
+  >("/packages/ui/src/components/Input/index.tsx");
   const { Select } = await layoutComponent<
-    typeof import("../../src/shared/components/Select")
-  >("/src/shared/components/Select/index.tsx");
+    typeof import("@digitalhome/ui/Select")
+  >("/packages/ui/src/components/Select/index.tsx");
   const { TextArea } = await layoutComponent<
-    typeof import("../../src/shared/components/TextArea")
-  >("/src/shared/components/TextArea/index.tsx");
+    typeof import("@digitalhome/ui/TextArea")
+  >("/packages/ui/src/components/TextArea/index.tsx");
   const { Checkbox } = await layoutComponent<
-    typeof import("../../src/shared/components/Checkbox")
-  >("/src/shared/components/Checkbox/index.tsx");
+    typeof import("@digitalhome/ui/Checkbox")
+  >("/packages/ui/src/components/Checkbox/index.tsx");
   const markup = renderToStaticMarkup(
     <form>
       <Input aria-label="Title" aria-invalid="true" />
@@ -43,10 +43,10 @@ test("form controls preserve keyboard focus and native select roles", async ({
     </form>,
   );
   const styles = layoutStyles(
-    "src/shared/components/Input/index.module.css",
-    "src/shared/components/Select/index.module.css",
-    "src/shared/components/TextArea/index.module.css",
-    "src/shared/components/Checkbox/index.module.css",
+    "../../packages/ui/src/components/Input/index.module.css",
+    "../../packages/ui/src/components/Select/index.module.css",
+    "../../packages/ui/src/components/TextArea/index.module.css",
+    "../../packages/ui/src/components/Checkbox/index.module.css",
   );
   for (const mode of ["light", "dark"]) {
     await page.setContent(

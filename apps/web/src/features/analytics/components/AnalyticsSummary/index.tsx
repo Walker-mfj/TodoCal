@@ -1,6 +1,6 @@
 "use client";
-import { Button } from "../../../../shared/components/Button";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { Button } from "@digitalhome/ui/Button";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
@@ -14,13 +14,10 @@ import {
 } from "lucide-react";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import type { components } from "../../../../shared/api/apiTypes.generated";
-import {
-  completionRatio,
-  progressLevel,
-} from "../../../../shared/utils/progress";
+import { completionRatio, progressLevel } from "@digitalhome/utils/progress";
 import { dateLabel } from "../../../../shared/utils/dateUtils";
-import { Ring } from "../../../../shared/components/ProgressRing";
-import { Skeleton } from "../../../../shared/components/Skeleton";
+import { Ring } from "@digitalhome/ui/ProgressRing";
+import { Skeleton } from "@digitalhome/ui/Skeleton";
 export type PeriodReport = components["schemas"]["PeriodReport"];
 export type AnalyticsDay = components["schemas"]["AnalyticsDay"];
 export function duration(seconds: number) {

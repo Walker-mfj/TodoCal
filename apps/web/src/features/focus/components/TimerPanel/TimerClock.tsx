@@ -1,5 +1,5 @@
-import { LoadingIndicator } from "../../../../shared/components/LoadingIndicator";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { LoadingIndicator } from "@digitalhome/ui/LoadingIndicator";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./TimerClock.module.css";
 import { timerLabel } from "../../utils/clock";
 import type { FocusState } from "../../hooks/useFocus";

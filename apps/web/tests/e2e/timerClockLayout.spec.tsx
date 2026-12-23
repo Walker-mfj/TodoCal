@@ -5,7 +5,7 @@ import { layoutComponent, layoutStyles } from "./layoutStyles";
 test("focus settlement spinner respects reduced motion", async ({ page }) => {
   const { TimerClock } = await layoutComponent<
     typeof import("../../src/features/focus/components/TimerPanel/TimerClock")
-  >("/src/features/focus/components/TimerPanel/TimerClock.tsx");
+  >("/apps/web/src/features/focus/components/TimerPanel/TimerClock.tsx");
   const markup = renderToStaticMarkup(
     <TimerClock
       seconds={0}
@@ -20,7 +20,7 @@ test("focus settlement spinner respects reduced motion", async ({ page }) => {
     />,
   );
   await page.setContent(
-    `<html><head><style>${layoutStyles("src/features/focus/components/TimerPanel/TimerClock.module.css", "src/shared/components/LoadingIndicator/index.module.css")}</style></head><body>${markup}</body></html>`,
+    `<html><head><style>${layoutStyles("src/features/focus/components/TimerPanel/TimerClock.module.css", "../../packages/ui/src/components/LoadingIndicator/index.module.css")}</style></head><body>${markup}</body></html>`,
   );
   const spinner = page.locator(".focus-clock small svg");
   await expect(page.locator(".focus-clock small")).toHaveText(

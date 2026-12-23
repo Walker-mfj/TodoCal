@@ -1,12 +1,12 @@
 "use client";
-import { Alert } from "../../../../shared/components/Alert";
-import { FormLabel } from "../../../../shared/components/FormField";
-import { Input } from "../../../../shared/components/Input";
-import { Button } from "../../../../shared/components/Button";
+import { Alert } from "@digitalhome/ui/Alert";
+import { FormLabel } from "@digitalhome/ui/FormField";
+import { Input } from "@digitalhome/ui/Input";
+import { Button } from "@digitalhome/ui/Button";
 
-import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
+import { usePendingAction } from "@digitalhome/ui/usePendingAction";
 
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 

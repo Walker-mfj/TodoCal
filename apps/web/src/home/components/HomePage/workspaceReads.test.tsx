@@ -8,7 +8,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { SessionProvider } from "../../../features/auth";
-import { AppDialogProvider } from "../../../shared/components/AppDialog";
+import { AppDialogProvider } from "@digitalhome/ui/AppDialog";
 import { today } from "../../../shared/utils/dateUtils";
 import HomePage from "./index";
 

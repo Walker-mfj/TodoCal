@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { subscribeToFocusAndVisibility } from "../../shared/utils/focusAndVisibility";
-import { handleBackgroundTask } from "../../shared/utils/handleBackgroundTask";
+import { subscribeToFocusAndVisibility } from "@digitalhome/utils/focusAndVisibility";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
 
 export function useFrontendVersion() {
   const current = process.env["NEXT_PUBLIC_BUILD_ID"];

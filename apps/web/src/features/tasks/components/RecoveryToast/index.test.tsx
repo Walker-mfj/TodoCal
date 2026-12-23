@@ -2,7 +2,7 @@ import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { ToastProvider } from "../../../../shared/components/Toast";
+import { ToastProvider } from "@digitalhome/ui/Toast";
 import { RecoveryToast } from "./index";
 
 it("restores the deleted revision and dismisses only after success", async () => {

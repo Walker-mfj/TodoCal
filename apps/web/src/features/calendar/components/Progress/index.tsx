@@ -1,21 +1,18 @@
 "use client";
-import { Button } from "../../../../shared/components/Button";
-import { LoadingRegion } from "../../../../shared/components/LoadingRegion";
+import { Button } from "@digitalhome/ui/Button";
+import { LoadingRegion } from "@digitalhome/ui/LoadingRegion";
 
-import { Skeleton } from "../../../../shared/components/Skeleton";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { Skeleton } from "@digitalhome/ui/Skeleton";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
 import { DateTime } from "luxon";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import { dateLabel } from "../../../../shared/utils/dateUtils";
-import {
-  progressLevel,
-  completionRatio,
-} from "../../../../shared/utils/progress";
+import { progressLevel, completionRatio } from "@digitalhome/utils/progress";
 import { type Day } from "../../../../shared/api/domainTypes";
-import { Ring } from "../../../../shared/components/ProgressRing";
+import { Ring } from "@digitalhome/ui/ProgressRing";
 export function DailyProgress({
   day,
   onOpen,

@@ -1,10 +1,10 @@
 "use client";
-import { Alert } from "../../../shared/components/Alert";
-import { Button } from "../../../shared/components/Button";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Button } from "@digitalhome/ui/Button";
 import { type ReactNode, useState } from "react";
 import { useSession } from "../../../features/auth";
 import { SettingsForm } from "../../../features/settings";
-import { ContentCard } from "../../../shared/components/ContentCard";
+import { ContentCard } from "@digitalhome/ui/ContentCard";
 import { errorMessage } from "../../../shared/api/apiClient";
 import { browserCompatibleTimezone } from "../../../shared/utils/timezone";
 import { WorkspaceMain } from "../WorkspaceLayout";

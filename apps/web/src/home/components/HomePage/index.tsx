@@ -30,9 +30,9 @@ import {
 } from "../../../features/tasks";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type { Task } from "../../../shared/api/domainTypes";
-import { Button } from "../../../shared/components/Button";
-import { LoadingIndicator } from "../../../shared/components/LoadingIndicator";
-import { ToastProvider, ToastNotice } from "../../../shared/components/Toast";
+import { Button } from "@digitalhome/ui/Button";
+import { LoadingIndicator } from "@digitalhome/ui/LoadingIndicator";
+import { ToastProvider, ToastNotice } from "@digitalhome/ui/Toast";
 import { useToday } from "../../../shared/hooks/useToday";
 import { useDayRollover } from "../../hooks/useDayRollover";
 import { useWorkspacePanels } from "../../hooks/useWorkspacePanels";

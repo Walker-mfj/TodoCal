@@ -1,16 +1,16 @@
 "use client";
-import { Alert } from "../../../../shared/components/Alert";
-import { Fieldset } from "../../../../shared/components/Fieldset";
-import { Button, IconButton } from "../../../../shared/components/Button";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Fieldset } from "@digitalhome/ui/Fieldset";
+import { Button, IconButton } from "@digitalhome/ui/Button";
 
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 
-import { SidebarPanel } from "../../../../shared/components/SidebarPanel";
-import { useConfirm } from "../../../../shared/components/AppDialog";
+import { SidebarPanel } from "@digitalhome/ui/SidebarPanel";
+import { useConfirm } from "@digitalhome/ui/AppDialog";
 import { sessionStore } from "../../../../shared/utils/sessionStorage";
-import { ValidatedForm } from "../../../../shared/components/ValidatedForm";
+import { ValidatedForm } from "@digitalhome/ui/ValidatedForm";
 import { useEffect, useRef, useState } from "react";
 import { Repeat2, X } from "lucide-react";
 import { useRecurrenceEditing } from "../../hooks/useRecurrenceEditing";

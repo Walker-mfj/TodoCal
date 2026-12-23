@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
 import { captureException } from "@sentry/browser";
-import { Button } from "../shared/components/Button";
+import { Button } from "@digitalhome/ui/Button";
 
 function subscribe(listener: () => void) {
   window.addEventListener("online", listener);

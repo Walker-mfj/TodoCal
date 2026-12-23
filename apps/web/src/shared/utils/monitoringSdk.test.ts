@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../tests/requiredAt";
+import { requiredAt } from "../../../../../tests/web/requiredAt";
 import { afterEach, expect, test, vi } from "vitest";
 import * as Sentry from "@sentry/browser";
 afterEach(async () => {

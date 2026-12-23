@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../../tests/web/requiredAt";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { DayStrip, DayStripSkeleton } from "./index";

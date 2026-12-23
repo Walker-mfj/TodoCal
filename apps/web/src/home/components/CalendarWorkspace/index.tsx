@@ -1,7 +1,7 @@
 "use client";
-import { Collapsible } from "../../../shared/components/Collapsible";
-import { Alert } from "../../../shared/components/Alert";
-import { Button } from "../../../shared/components/Button";
+import { Collapsible } from "@digitalhome/ui/Collapsible";
+import { Alert } from "@digitalhome/ui/Alert";
+import { Button } from "@digitalhome/ui/Button";
 import {
   useEffect,
   useLayoutEffect,
@@ -12,14 +12,14 @@ import {
 import { ArrowUpRight, Inbox } from "lucide-react";
 import { ProgressLegend } from "../../../features/calendar";
 import { OrderedTasks } from "../OrderedTasks";
-import { ToastNotice } from "../../../shared/components/Toast";
+import { ToastNotice } from "@digitalhome/ui/Toast";
 import { errorMessage } from "../../../shared/api/apiClient";
 import type {
   CalendarRange,
   Group,
   Task,
 } from "../../../shared/api/domainTypes";
-import { bindStyles } from "../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 

@@ -1,4 +1,4 @@
-import { bindStyles } from "../../utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
 import { ArrowUp, ArrowDown, Minus } from "lucide-react";

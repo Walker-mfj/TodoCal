@@ -1,4 +1,4 @@
-import { requiredAt } from "../../../../../tests/requiredAt";
+import { requiredAt } from "../../../../../../../tests/web/requiredAt";
 import { it, expect, vi } from "vitest";
 import {
   render as renderWithProvider,
@@ -16,7 +16,7 @@ import { ApiError } from "../../../../shared/api/apiClient";
 import { SettingsForm as WorkspaceSettingsForm } from "./index";
 import type { Settings } from "../../../../shared/api/domainTypes";
 import { notificationQueryKey } from "../../../notifications";
-import { ToastProvider } from "../../../../shared/components/Toast";
+import { ToastProvider } from "@digitalhome/ui/Toast";
 
 function testClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });

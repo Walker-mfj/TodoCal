@@ -1,10 +1,11 @@
 "use client";
 import { UpdateButton } from "./UpdateButton";
-import { Switch } from "../../../shared/components/Switch";
-import { Button } from "../../../shared/components/Button";
-import { bindStyles } from "../../../shared/utils/classNames";
+import { Switch } from "@digitalhome/ui/Switch";
+import { Button } from "@digitalhome/ui/Button";
+import { bindStyles } from "@digitalhome/ui/classNames";
+import brandStyles from "../../../shared/styles/brand.module.css";
 import styles from "./index.module.css";
-const cx = bindStyles(styles);
+const cx = bindStyles({ ...brandStyles, ...styles });
 import Image from "next/image";
 import calendarCheckmark from "../../../../assets/brand/calendarCheckmark.webp";
 import {

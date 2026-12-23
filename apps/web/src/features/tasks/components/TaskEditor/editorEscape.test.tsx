@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { AppDialogProvider } from "../../../../shared/components/AppDialog";
+import { AppDialogProvider } from "@digitalhome/ui/AppDialog";
 import { QueryProvider } from "../../../../shared/components/QueryProvider";
 import { TaskEditor } from "./index";
 vi.mock("../../../auth", () => ({

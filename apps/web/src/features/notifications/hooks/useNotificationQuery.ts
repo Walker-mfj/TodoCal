@@ -1,5 +1,5 @@
 "use client";
-import { handleBackgroundTask } from "../../../shared/utils/handleBackgroundTask";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
 import { useEffect } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type {
@@ -7,7 +7,7 @@ import type {
   NotificationState,
 } from "../types/notificationTypes";
 import type { Execute } from "../../../shared/api/apiClient";
-import { ownedQueryOptions } from "../../../shared/api/ownedQueryOptions";
+import { ownedQueryOptions } from "@digitalhome/api-client/ownedQueryOptions";
 
 // A PATCH receipt can arrive after the cached device list was evicted.
 type NotificationData =

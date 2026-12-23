@@ -1,13 +1,13 @@
 "use client";
-import { bindStyles } from "../../../../shared/utils/classNames";
+import { bindStyles } from "@digitalhome/ui/classNames";
 import styles from "./index.module.css";
 const cx = bindStyles(styles);
-import { usePendingAction } from "../../../../shared/hooks/usePendingAction";
-import { Button } from "../../../../shared/components/Button";
+import { usePendingAction } from "@digitalhome/ui/usePendingAction";
+import { Button } from "@digitalhome/ui/Button";
 
 import { PriorityBadge } from "../../../../shared/components/PriorityBadge";
 import { useEffect, useRef, type ReactNode } from "react";
-import { handleBackgroundTask } from "../../../../shared/utils/handleBackgroundTask";
+import { handleBackgroundTask } from "@digitalhome/utils/handleBackgroundTask";
 import { Check, Eye, EyeOff, Repeat2 } from "lucide-react";
 import { supportedBrowserTimezone } from "../../../../shared/utils/timezone";
 import { recurrenceSummary } from "../../utils/recurrenceSummary";

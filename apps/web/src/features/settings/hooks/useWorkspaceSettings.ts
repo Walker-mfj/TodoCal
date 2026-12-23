@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { errorMessage, type Execute } from "../../../shared/api/apiClient";
 import type { Settings } from "../../../shared/api/domainTypes";
-import { useSuccessToast } from "../../../shared/components/Toast";
+import { useSuccessToast } from "@digitalhome/ui/Toast";
 import {
   useDurableMutation,
   useCommandAdmission,

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { AppDialogProvider } from "../../../shared/components/AppDialog";
+import { AppDialogProvider } from "@digitalhome/ui/AppDialog";
 import { QueryProvider } from "../../../shared/components/QueryProvider";
 import { UpdateButton } from "./UpdateButton";
 

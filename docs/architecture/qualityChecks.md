@@ -59,6 +59,6 @@ Run `npm run generate:api` from the root after a change to any of the three Open
 
 ## Integrated release checks
 
-`E2E_APP=ecosystem make test-e2e` starts the isolated API, TodoCal and a second Next.js server on 3004. It mounts Expense at `/expense`. The browser job runs this suite and then the independent Expense suite. To focus on session sharing use `E2E_APP=ecosystem sh scripts/testE2e.sh --project=chromium ecosystem.spec.ts`.
+`E2E_APP=ecosystem make test-e2e` starts the isolated API, TodoCal and a second Next.js server on 3004. It mounts Expense at `/expense`. CI runs the full TodoCal, integrated and Expense suites in separate databases so their registrations never share rate-limit state. To focus on session sharing use `E2E_APP=ecosystem sh scripts/testE2e.sh --project=chromium ecosystem.spec.ts`.
 
 Exercise deployment routing with `node --test deploy/cloudflare/*.test.mjs`. See [Expense deployment](../../deploy/expense/README.md) for local export verification and activation order.

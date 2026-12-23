@@ -1,14 +1,10 @@
-import { test, expect } from "./fixtures";
+import { test, expect } from "../e2e/fixtures";
 
 test("sign in once, switch apps, receive budget warnings and sign out everywhere", async ({
   page,
   account,
   context,
 }) => {
-  test.skip(
-    process.env["E2E_APP"] !== "ecosystem",
-    "Requires both frontend servers",
-  );
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Account: " + account.email).click();

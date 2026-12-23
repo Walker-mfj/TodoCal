@@ -178,7 +178,11 @@ jobs:
           image="mcr.microsoft.com/playwright:v${version}-noble"
           docker pull "$image"
           echo "image=$image" >> "$GITHUB_OUTPUT"
-      - name: Test TodoCal and shared sign-in with the integrated Expense frontend
+      - name: Run the complete TodoCal suite against its own database
+        env:
+          E2E_PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
+        run: sh scripts/testE2e.sh --project=${{ matrix.browser }}
+      - name: Test shared sign-in with a fresh API database
         env:
           E2E_APP: ecosystem
           E2E_PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}

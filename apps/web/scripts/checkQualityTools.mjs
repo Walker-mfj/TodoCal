@@ -8,10 +8,14 @@ import { fileURLToPath } from "node:url";
 const web = fileURLToPath(new URL("../", import.meta.url));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "todocal-quality-"));
 function run(binary, args, status, rule) {
-  const result = spawnSync(path.join(web, "node_modules/.bin", binary), args, {
-    cwd: web,
-    encoding: "utf8",
-  });
+  const result = spawnSync(
+    path.join(web, "../../node_modules/.bin", binary),
+    args,
+    {
+      cwd: web,
+      encoding: "utf8",
+    },
+  );
   assert.equal(
     result.status,
     status,

@@ -3,6 +3,11 @@ set -eu
 cd "$(dirname "$0")/.."
 # This run owns exactly one database; never remove the shared Postgres volume.
 e2e_db="focus_web_test_$(node -p "require('node:crypto').randomBytes(12).toString('hex')")"
+case "${E2E_APP:-web}" in
+  web) app_dir=apps/web ;;
+  expense) app_dir=apps/expense ;;
+  *) echo 'Expected E2E_APP=web or E2E_APP=expense' >&2; exit 2 ;;
+esac
 db_created=false
 api_pid=''
 web_pid=''
@@ -51,11 +56,11 @@ export API_ADDR=127.0.0.1:18080 APP_ORIGIN=http://127.0.0.1:3002 COOKIE_SECURE=f
 export API_URL=http://127.0.0.1:18080 E2E_BASE_URL=http://127.0.0.1:3002
 . ./scripts/e2ePushEnv.sh
 .local/focus-api-e2e -migrate
-(cd apps/web && npm run build)
+(cd "$app_dir" && npm run build)
 .local/focus-api-e2e > .local/e2e-api.log 2>&1 &
 api_pid=$!
-next_cli=$(node -p "require.resolve('next/dist/bin/next', {paths: ['./apps/web']})")
-node "$next_cli" start apps/web --hostname 127.0.0.1 --port 3002 > .local/e2e-web.log 2>&1 &
+next_cli=$(node -p "require.resolve('next/dist/bin/next', {paths: ['./$app_dir']})")
+node "$next_cli" start "$app_dir" --hostname 127.0.0.1 --port 3002 > .local/e2e-web.log 2>&1 &
 web_pid=$!
 attempt=0
 until curl -fsS "$API_URL/readyz" >/dev/null 2>&1 && curl -fsS "$E2E_BASE_URL" >/dev/null 2>&1; do
@@ -76,12 +81,12 @@ run_browser_tests() {
     echo "Running Playwright in prebuilt image: $E2E_PLAYWRIGHT_IMAGE"
     # GitHub's Linux host network lets the container reach 127.0.0.1 test servers.
     docker run --rm --init --ipc=host --network=host \
-      --volume "$PWD:/workspace" --workdir /workspace/apps/web \
+      --volume "$PWD:/workspace" --workdir "/workspace/$app_dir" \
       --env E2E_BASE_URL="$E2E_BASE_URL" --env API_URL="$API_URL" \
       --env CI="${CI:-true}" \
       "$E2E_PLAYWRIGHT_IMAGE" npm run test:e2e -- "$@"
   else
-    (cd apps/web && npm run test:e2e -- "$@")
+    (cd "$app_dir" && npm run test:e2e -- "$@")
   fi
 }
 if [ "$#" -eq 0 ]; then

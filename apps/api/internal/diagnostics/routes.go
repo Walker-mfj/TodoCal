@@ -2,6 +2,8 @@ package diagnostics
 
 // Registered templates only. Keep in sync with internal/router.
 var routes = map[string]struct{}{
+	"GET /api/v1/expenses":                              {},
+	"POST /api/v1/expenses":                             {},
 	"PATCH /api/v1/settings/workspace":                  {},
 	"GET /api/v1/tasks/{id}/following-deletion-preview": {},
 	"GET /api/v1/notifications":                         {},

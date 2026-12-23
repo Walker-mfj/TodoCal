@@ -10,6 +10,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Expense
 
-Follow the [workspace rules](../../AGENTS.md). Keep the interface in Vietnamese, amounts in whole VND and dates in the user's local calendar. Expense runs independently of TodoCal and its API.
+Follow the [workspace rules](../../AGENTS.md). Keep the interface in Vietnamese, amounts in whole VND and dates in the user's local calendar. Treat server revisions as authoritative. Bind commands to the active account, preserve idempotency keys on uncertain retries, and exclude transfers from income and expenses. Keep anonymous browser entries separate from account data.
 
 Preserve existing entries when local storage is unavailable or unreadable. Cover data changes with `npm run test:expense` and verify the browser workflow with `npm run test:e2e:expense` from the repository root.

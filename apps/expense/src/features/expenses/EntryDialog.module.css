@@ -1,0 +1,9 @@
+.form input,
+.form select {
+  font-size: 16px;
+  font-weight: 400;
+  min-height: 44px;
+}
+.form fieldset > :last-child {
+  margin-bottom: 0;
+}

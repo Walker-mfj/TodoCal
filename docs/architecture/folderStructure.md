@@ -1,4 +1,4 @@
-# TodoCal — Folder Structure Guide
+# DigitalHome — Folder Structure Guide
 
 > **Purpose:** A practical reference for file placement, module ownership, and dependency boundaries.
 
@@ -6,7 +6,7 @@
 
 | Area | Rule |
 |---|---|
-| Repository | Keep one monorepo with `apps/web` (Next.js) and `apps/api` (Go) |
+| Repository | Use npm workspaces for TodoCal, Expense and shared frontend packages. Keep the Go module in `apps/api` |
 | Frontend | **Feature-first:** code for a feature lives together; use `components`, `hooks`, `utils`, `types`, `constants` as needed |
 | Component styling | A styled component owns a colocated `.module.css` file; no shared dumping ground for component-specific CSS |
 | Main screen | `home` composes the workspace; browser route remains `/` |
@@ -24,7 +24,8 @@ TodoCal/
 ├── .github/workflows/            CI, deployment and performance automation
 ├── api/openapi.yaml              Public REST contract
 ├── apps/
-│   ├── web/                      Next.js user interface
+│   ├── web/                      TodoCal Next.js app
+│   ├── expense/                  Expense Next.js app
 │   └── api/                      Go REST API with embedded scheduler
 ├── deploy/
 │   ├── cloudflare/               Frontend build, reverse proxy, Wrangler
@@ -35,12 +36,32 @@ TodoCal/
 ├── docs/
 │   ├── architecture/             Cross-cutting engineering conventions
 │   └── features/                 Feature behavior and acceptance contracts
+├── packages/
+│   ├── ui/                       Shared React controls, styles and assets
+│   ├── design-tokens/            CSS tokens, light/dark themes and reset
+│   ├── api-client/               JSON transport and query options
+│   ├── tooling/                  Workspace quality checks and fixtures
+│   └── utils/                    Shared utilities
 ├── scripts/                      Integration, E2E, load, operations
+├── tests/web/                    Shared Vitest setup and Playwright browsers
 ├── tests/performance/            Isolated harness, workloads, regression budgets and CI policy
+├── package.json                  Frontend workspaces, scripts and development tools
+├── package-lock.json             Shared frontend dependency lockfile
+├── AGENTS.md                     Shared implementation and UI rules
 ├── compose.yaml                  Local PostgreSQL
 ├── Makefile                      Local build/test/dev entry points
 └── README.md                     Start here
 ```
+
+### Workspace boundaries
+
+Run `npm ci` at the root. Use `npm install <dependency> -w apps/<name>` to add an application dependency. Keep the Cloudflare toolchain and the Go module independent.
+
+- Apps import packages through their public `@digitalhome/*` exports. Packages can use other packages through their declared dependencies. Never import another app or reach across workspaces with relative source paths.
+- Each Next.js layout loads `@digitalhome/design-tokens/tokens.css` and `@digitalhome/design-tokens/reset.css` before its own document styles. Use `@digitalhome/ui/Button` and the other component subpaths for controls.
+- TodoCal configures `createApiClient` from `@digitalhome/api-client` with its own base path and error policy. Session renewal, authorization, generated types and service endpoints belong to TodoCal.
+- Expense keeps its VND ledger, validation and local persistence in `apps/expense/src/features/expenses`. Its browser storage key is `digitalhome:expense:v1`. It runs without the Go API or a TodoCal account.
+- Follow the [add-app guide](../../.agents/skills/digitalhome-add-app/SKILL.md) to set up another application.
 
 ### Generated files
 
@@ -91,16 +112,13 @@ apps/web/
 │       ├── hooks/
 │       ├── utils/
 │       └── styles/
-│           ├── reset.css
-│           ├── tokens.css
+│           ├── todoCalTokens.css   TodoCal calendar, Focus and brand colors
 │           └── globals.css
 ├── assets/                       Imported brand/icons
-└── tests/
-    ├── e2e/                      Full Playwright workflows
-    └── setup.ts                   Shared test setup
+└── tests/e2e/                    TodoCal Playwright workflows
 ```
 
-The workspace shell, sidebar, heading, task list, filters, progress and day details have component-owned modules under `home/components`. Task editor draft/save hooks live under `features/tasks/hooks`; Calendar event/interaction mapping stays under `features/calendar/utils`. Feature `index.ts` files form deliberate public boundaries. Import components by their folder (e.g. `@/shared/components/LoadingIndicator`).
+The workspace shell, sidebar, heading, task list, filters, progress and day details have component-owned modules under `home/components`. Task editor draft/save hooks live under `features/tasks/hooks`; Calendar event/interaction mapping stays under `features/calendar/utils`. Feature `index.ts` files form deliberate public boundaries. Import components by their folder (e.g. `@digitalhome/ui/LoadingIndicator`).
 
 Use the same base name for a named component, its CSS Module and its test (e.g. `TimerClock.tsx`, `TimerClock.module.css` and `TimerClock.test.tsx`). Helpers and scenario-specific tests retain descriptive camelCase names inside the owner folder. Do not create empty CSS or test files.
 
@@ -115,7 +133,7 @@ Use the same base name for a named component, its CSS Module and its test (e.g. 
 | `features/<feature>/utils/` | Pure validation, payload transformations and calculations |
 | `features/<feature>/types/` | Feature-local types; reuse OpenAPI-generated types rather than copy them |
 | `features/<feature>/constants/` | Meaningful shared feature constants; not every literal |
-| `shared/` | Reusable components, hooks, styles, API transport and utilities across features |
+| `shared/` | TodoCal-specific controls, hooks, styles, API configuration and utilities used across features |
 
 ```text
 app/ → home/ → features/ → shared/
@@ -124,14 +142,14 @@ app/ → home/ → features/ → shared/
 
 - **`shared` must never import `features`, `home` or `app`.** Features must not import `home` or `app`.
 - Compose cross-feature workflows in `home` where possible; avoid deep imports of private components, hooks and editor-only types across features. Prefer small props/callbacks or a stable public feature API for deliberate dependencies; avoid circular feature imports.
-- **Promote code to `shared` after real reuse, or for explicitly approved domain-neutral UI primitives:** it must have no dependency on feature-private logic. Combobox and Switch are approved reusable primitives with a single initial consumer and independent component tests. Keep Task, Calendar and Focus business-specific behavior with its owning feature.
-- The session provider and `useOwnedQuery` stay in `features/auth`. Provider composition stays in `app/Providers.tsx`. Features that already have an authenticated reader can pass it to `ownedQueryOptions([owner, name, path], read)` in `shared/api/ownedQueryOptions.ts`. Use `mappedOwnedQueryOptions` to transform a snapshot before caching it. Keep revision reconciliation, permissions and retry policy with the feature.
+- Move reusable TodoCal logic to `shared` once multiple features need it. Put domain-neutral UI primitives in `packages/ui` with independent tests. Keep Task, Calendar and Focus business-specific behavior with its owning feature.
+- The session provider and `useOwnedQuery` stay in `features/auth`. Provider composition stays in `app/Providers.tsx`. Features that already have an authenticated reader can pass it to `ownedQueryOptions([owner, name, path], read)` in `@digitalhome/api-client/ownedQueryOptions`. Use `mappedOwnedQueryOptions` to transform a snapshot before caching it. Keep revision reconciliation, permissions and retry policy with the feature.
 - The server owns task state, recurrence, scheduling, Focus time and analytics. React may manage drafts, UI state and cache invalidation, not duplicate server-authoritative business rules.
 - `apiTypes.generated.ts` is generated from `api/openapi.yaml`; **never edit generated types directly**.
 
 ### Choosing a shared component
 
-Import named components from their owner folder under `src/shared/components`. Pass layout classes through `className` and leave the component’s internal selectors in its CSS Module.
+Import named components from `@digitalhome/ui/<Component>`. Keep product-specific controls such as `PriorityBadge` in the app. Pass layout classes through `className` and leave the component’s internal selectors in its CSS Module.
 
 | Need | Shared API | Caller responsibilities |
 |---|---|---|
@@ -143,20 +161,20 @@ Import named components from their owner folder under `src/shared/components`. P
 | Short loading placeholder | `LoadingSummary` from `LoadingRegion` | Give the two-line placeholder a descriptive status label. Compose other shapes with `LoadingRegion` and `Skeleton`. |
 | Percentage | `Ring` from `ProgressRing` | Choose `size` (small, medium or large). Pass the unrounded percentage as `ratio` for color bands. Supply `completionLabel` when 100% should display a check mark. |
 
-For browser refresh events, `subscribeToFocusAndVisibility(callback)` in `shared/utils/focusAndVisibility.ts` returns the cleanup function. It forwards focus and both visibility transitions. The consumer decides when to run the first check and whether to skip hidden tabs.
+For browser refresh events, `subscribeToFocusAndVisibility(callback)` in `@digitalhome/utils/focusAndVisibility` returns the cleanup function. It forwards focus and both visibility transitions. The consumer decides when to run the first check and whether to skip hidden tabs.
 
 ### Styling rules
 
 1. **Colocation:** `index.module.css` belongs beside `index.tsx`; a component with no unique styles does not require an empty CSS file.
 2. **CSS class casing:** use kebab-case, e.g. `.task-title` and `.is-active`. With CSS Modules, reference as `styles["task-title"]` (or the repository's existing class-name binding helper).
-3. **Global stylesheet scope:** `tokens.css` owns tokens/theme, `reset.css` owns reset, `globals.css` owns document foundations (e.g. `html`/`body`). Shared buttons, form controls, alerts, disclosures, comboboxes, switches, dialogs and toasts own their module styles, not component selectors in globals. Keep only reusable utilities in `uiPrimitives.module.css`; `bindStyles` takes a single class-name argument and components own their semantic hooks.
+3. **Global stylesheet scope:** `tokens.css` owns shared themes, `todoCalTokens.css` owns product-specific colors, `reset.css` owns reset, `globals.css` owns document foundations (e.g. `html`/`body`). Shared buttons, form controls, alerts, disclosures, comboboxes, switches, dialogs and toasts own their module styles, not component selectors in globals. Keep only reusable utilities in `uiPrimitives.module.css`; `bindStyles` takes a single class-name argument and components own their semantic hooks.
 4. **Third-party styling:** scope FullCalendar overrides **inside the owning Calendar CSS Module**, under a local wrapper and only use `:global(...)` for third-party class selectors. Do not style all calendars globally.
 5. **Regression checks:** dark/light mode, breakpoints, portal/dialog stacking, hover/focus states, drag-and-drop and Calendar rendering. Dynamic values may use CSS custom properties or inline styles; static layout rules belong in CSS Modules.
 
 ### Testing
 
 - Keep unit/component tests **next to the implementation** (`*.test.ts` / `*.test.tsx`).
-- Keep E2E workflows in `apps/web/tests/e2e/` and shared setup in `tests/setup.ts`.
+- Keep E2E workflows in `apps/<app>/tests/e2e/` and shared setup in `tests/web/setup.ts`.
 - New/relocated tests must be discoverable by Vitest; do not rely on their old directory.
 - A component split is not complete until it builds, typechecks and preserves its visible states. Split by coherent responsibility, not an arbitrary line limit; preserve one owner for drafts, session state and commands. Move styles and tests with the owning component.
 
@@ -262,10 +280,11 @@ On case-insensitive macOS filesystems, a case-only rename may need a **temporary
 | Task edit dialog or task-only helper | `src/features/tasks/components` / `utils` |
 | Calendar event UI or drag interaction | `src/features/calendar/components` / `hooks` / `utils` |
 | Timer UI and lifecycle hook | `src/features/focus/components` / `hooks` |
-| Reusable dialog/toast/form primitive | `src/shared/components` |
+| Reusable dialog/toast/form primitive | `packages/ui/src/components` |
 | Account login/session behavior | `src/features/auth` |
 | Cross-feature screen composition | `src/home` |
-| Typed API client, generated API models | `src/shared/api` |
+| JSON transport and query helpers | `packages/api-client` |
+| TodoCal API configuration and generated models | `apps/web/src/shared/api` |
 | New REST endpoint | `apps/api/internal/router` + `controllers` (+ DTO) |
 | Validation, recurrence, planning or Focus business rule | `apps/api/internal/services` |
 | SQL for account-owned entity | `apps/api/internal/repository` |
@@ -321,6 +340,6 @@ Track maintained guides in `docs/architecture/` and `docs/features/` normally. L
 - [Technology stack & dependencies](techStack.md) — technologies, library ownership, quality checks, and dependency policy.
 - [OpenAPI contract](../../api/openapi.yaml)
 - [Deployment guide](../../deploy/README.md)
-- [Web tooling instructions](../../apps/web/AGENTS.md)
+- [Workspace rules](../../AGENTS.md), [TodoCal rules](../../apps/web/AGENTS.md) and [Expense rules](../../apps/expense/AGENTS.md)
 
 **Maintenance:** Update this guide when file ownership, naming rules, dependency direction or repo top-level structure changes. Keep detailed product behavior in `docs/features/`; avoid repeating every file from the live tree.

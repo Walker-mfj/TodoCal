@@ -182,6 +182,13 @@ jobs:
         env:
           E2E_PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
         run: sh scripts/testE2e.sh --project=${{ matrix.browser }}
+      - name: Run standalone Expense journey
+        env:
+          PLAYWRIGHT_IMAGE: ${{ steps.playwright-image.outputs.image }}
+        run: |
+          npm run build:expense
+          docker run --rm --init --ipc=host --volume "$PWD:/workspace" --workdir /workspace \
+            --env CI=true "$PLAYWRIGHT_IMAGE" npm run test:e2e -w apps/expense -- --project=${{ matrix.browser }}
       - name: Retain browser traces and server logs
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -189,6 +196,7 @@ jobs:
           name: browser-${{ matrix.browser }}
           path: |
             apps/web/test-results/
+            apps/expense/test-results/
             .local/e2e-api.log
             .local/e2e-web.log
           if-no-files-found: ignore

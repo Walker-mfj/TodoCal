@@ -1,10 +1,12 @@
-# TodoCal — Technology Stack & Dependency Guidelines
+# DigitalHome — Technology Stack & Dependency Guidelines
 
 > **Purpose:** Describe the technologies already used by TodoCal, what each dependency owns, and the checks required when adding or changing code.
 >
 > **Scope:** Frontend, Go backend, PostgreSQL, API contract, monitoring, tests, deployment and dependency governance. This is a **current-implementation reference**; future recommendations are labeled explicitly. See [qualityChecks.md](qualityChecks.md) for the implemented local and CI commands.
 
 ## 1. Architecture overview
+
+The root npm workspace manages Next.js applications and shared frontend packages. Expense (`apps/expense`) uses shared UI and design tokens. Its ledger stays in browser local storage. TodoCal uses all four packages and the Go service shown below.
 
 ```text
 Browser / installable web app
@@ -26,7 +28,7 @@ Go net/http REST API (apps/api)
 Production uses **Cloudflare Workers/static assets** and private Workers VPC over Cloudflare Tunnel to **AWS Lightsail**, where Docker Compose runs Nginx, Blue/Green Go API slots, PostgreSQL and the deployment receiver. GitHub Actions publishes tested API images to GHCR and delivers signed deployment events. Local development uses Docker Compose for PostgreSQL. The embedded scheduler has one leader during slot overlap. See [production deployment](../../deploy/README.md) and [end-to-end architecture flows](productionArchitecture.md).
 
 **Version sources of truth:**
-- `apps/web/package.json` and `package-lock.json`: frontend dependencies and pinned resolutions.
+- `package.json`, `apps/*/package.json` and `packages/*/package.json` declare workspace tooling and dependencies. The root `package-lock.json` pins their resolutions.
 - `apps/api/go.mod` and `apps/api/go.sum`: Go module/toolchain requirements and dependencies.
 - `deploy/cloudflare/package.json` and lockfile: edge deployment dependencies.
 - `api/openapi.yaml`: HTTP schema; generated TypeScript types are output, not an independent contract.
@@ -42,13 +44,13 @@ Avoid duplicating exhaustive dependency-version lists in this document. Review t
 | **TanStack Query** | Account-scoped reads and runtime mutations for workspace Settings, Groups and notification devices | The existing QueryClient owns pending requests across navigation. SessionProvider publishes account settings. The notification query owns preferences and device subscriptions. |
 | **FullCalendar** | Day/Week/Month views, event rendering, drag/drop and resize | Keep the adapter in `features/calendar`. Maintain server-backed scheduling/Undo, account-local wall-time behavior and locally scoped `:global(...)` CSS overrides. |
 | **Luxon** | IANA timezones, local dates, deadline and event transformations | Use timezone-aware conversions for business-facing dates. Avoid fixed 24-hour assumptions around DST; the Go API remains authoritative for business validation. |
-| **CSS Modules + CSS tokens** | Component-specific styles, shared colors/themes/reset | Co-locate `*.module.css` with styled components. Reserve `shared/styles` for reset/tokens/global foundations; custom class names use kebab-case. |
+| **CSS Modules + CSS tokens** | Component-specific styles, shared colors/themes/reset | Co-locate `*.module.css` with styled components. Use `packages/design-tokens` for reset and themes. Keep document foundations in each app. Custom class names use kebab-case. |
 | **Lucide React** | UI icons | Reuse existing icons and shared controls; icons alone must not express essential status. |
 | **Sentry browser SDK** | Client error capture, scrubbed before API relay | `instrumentation-client.ts` relays only sanitized errors to the API; do not send credentials, private task text, or user data to monitoring. |
 | **openapi-typescript** | Generates `shared/api/apiTypes.generated.ts` from `api/openapi.yaml` | Regenerate with `make generate-api-types` when the API contract changes; **never hand-edit** generated types. |
 
 **Data and request rules:**
-- Use the existing `shared/api/apiClient.ts` and authenticated session/command/query abstractions. Do not create a second `fetch` wrapper for each feature.
+- In TodoCal, use `shared/api/apiClient.ts` backed by `@digitalhome/api-client` and authenticated session/command/query abstractions. Do not create a second `fetch` wrapper for each feature.
 - Server writes use the established **CSRF**, **Idempotency-Key**, ownership and `expectedRevision` contract. Keep exact request/key on uncertain retries.
 - Use `useOwnedQuery` for subscribed API reads and `queryClient.fetchQuery` with `ownedQueryOptions` for user-triggered reads. Both use the same account-scoped TanStack Query cache. Day reports and recurrence series each have one query key per account and resource.
 - Authenticated cached data and drafts must remain account-isolated and cleared appropriately on logout/switch.
@@ -120,11 +122,10 @@ This table reports **configuration that exists in the repository**, not confirma
 
 ```bash
 # Frontend: run from repo root
-(cd apps/web && npm run format:check && npm run lint)
-make check-web-architecture
-make typecheck
-make test-web
-make build-web
+npm ci
+npm run check
+npm run build
+npm run test:e2e:expense
 make test-e2e
 
 # Go backend: run from repo root
@@ -140,7 +141,7 @@ The `format` script uses oxfmt and modifies files; `format:check` is read-only. 
 
 ### Implemented quality gates
 
-- Oxfmt and Oxlint versions are pinned in the frontend manifest/lockfile. The existing formatter width is explicit, and generated API output remains deterministic.
+- Oxfmt and Oxlint versions are pinned in the root manifest and lockfile. The existing formatter width is explicit, and generated API output remains deterministic.
 - Hook ordering and exhaustive dependencies are enforced. React Compiler-specific rules are not prerequisites because the app does not enable React Compiler.
 - The TypeScript import checker resolves relative paths, aliases, CSS imports and cross-feature cycles; only public feature exports may be used by other features.
 - `make check-go-architecture` uses `go list` to reject forbidden package edges; the compiler also catches package cycles.
@@ -171,7 +172,7 @@ The integrated refactor implemented these tooling checks; exact commands and loc
 ## 8. Related files
 
 - [Folder structure](folderStructure.md) — module ownership, naming and dependencies.
-- [Web package manifest](../../apps/web/package.json) — frontend dependency definitions and scripts.
+- [Workspace manifest](../../package.json), [TodoCal](../../apps/web/package.json) and [Expense](../../apps/expense/package.json) — frontend dependencies and scripts.
 - [Go module](../../apps/api/go.mod) — backend dependencies and toolchain.
 - [CI workflow](../../.github/workflows/ci.yml) — currently configured checks.
 - [Frontend deployment workflow](../../.github/workflows/deployFrontend.yml) — production web deployment gates.

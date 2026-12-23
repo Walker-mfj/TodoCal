@@ -14,7 +14,7 @@ The favicon contains 16×16, 32×32, and 48×48 images exported from `icons/andr
 
 ## Asset inventory and URL contracts
 
-Follow [UI005 in AGENTS.md](../AGENTS.md#todocal-ui-rules).
+Follow [UI005 in AGENTS.md](../../../AGENTS.md#frontend-ui-rules).
 
 - [Shared chevron](../../../packages/ui/assets/icons/chevronDown.svg): monochrome CSS mask stencil; its black stroke defines opacity only. Shared select wrappers provide semantic paint, with ButtonText in forced-colors mode. The bundler emits the URL for normal and static builds.
 - `public/sw.js`: stable `/sw.js` URL for service worker registration and scope. Document new stable URLs and their consumers/cache policy here.

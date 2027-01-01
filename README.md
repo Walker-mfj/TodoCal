@@ -22,7 +22,7 @@ make api-dev
 In a second terminal, start the frontend from the repository root.
 
 ```sh
-npm ci --prefix apps/web
+npm ci
 make web-dev
 ```
 

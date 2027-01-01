@@ -54,7 +54,8 @@ export API_URL=http://127.0.0.1:18080 E2E_BASE_URL=http://127.0.0.1:3002
 (cd apps/web && npm run build)
 .local/focus-api-e2e > .local/e2e-api.log 2>&1 &
 api_pid=$!
-node apps/web/node_modules/next/dist/bin/next start apps/web --hostname 127.0.0.1 --port 3002 > .local/e2e-web.log 2>&1 &
+next_cli=$(node -p "require.resolve('next/dist/bin/next', {paths: ['./apps/web']})")
+node "$next_cli" start apps/web --hostname 127.0.0.1 --port 3002 > .local/e2e-web.log 2>&1 &
 web_pid=$!
 attempt=0
 until curl -fsS "$API_URL/readyz" >/dev/null 2>&1 && curl -fsS "$E2E_BASE_URL" >/dev/null 2>&1; do

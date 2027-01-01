@@ -40,14 +40,14 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
-            apps/web/package-lock.json
+            package-lock.json
             deploy/cloudflare/package-lock.json
       - name: Install frontend dependencies
-        run: npm ci --prefix apps/web
+        run: npm ci
       - name: Install deployment dependencies
         run: npm ci --prefix deploy/cloudflare
       - name: Test frontend
-        run: npm test --prefix apps/web
+        run: npm run test:web
       - name: Test API proxy
         run: npm test --prefix deploy/cloudflare
       - name: Build frontend and prepare private source maps
@@ -62,7 +62,7 @@ jobs:
       - name: Preserve the previous two static dependency sets
         run: node deploy/cloudflare/release.mjs retain
       - name: Check types
-        run: npm run typecheck --prefix apps/web
+        run: npm run typecheck -w apps/web
       - name: Validate deployment credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

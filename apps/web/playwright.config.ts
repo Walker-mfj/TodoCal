@@ -1,3 +1,4 @@
+import { browsers } from "../../tests/web/browsers";
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -10,10 +11,6 @@ export default defineConfig({
     timezoneId: "Asia/Tokyo",
     trace: "retain-on-failure",
   },
-  projects: [
-    { name: "chromium", use: { browserName: "chromium", channel: "chromium" } },
-    { name: "firefox", use: { browserName: "firefox" } },
-    { name: "webkit", use: { browserName: "webkit" } },
-  ],
+  projects: browsers,
   reporter: "list",
 });
